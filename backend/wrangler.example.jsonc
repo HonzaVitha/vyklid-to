@@ -1,6 +1,30 @@
 {
-"name":"vyresime-to","main":"worker.mjs","compatibility_date":"2026-12-10",
-"assets":{"directory":"./public","binding":"ASSETS","run_worker_first":true},
-"vars":{"INQUIRIES_ENABLED":"false"},
-"d1_databases":[{"binding":"DB","database_name":"vyresime-to","database_id":"REPLACE_WITH_REAL_D1_ID","migrations_dir":"migrations"}]
+  "name": "vyresime-to",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-10",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "vars": {
+    "INQUIRIES_ENABLED": "false",
+    "TURNSTILE_SITE_KEY": "",
+    "PRIVACY_URL": "",
+    "MAIL_FROM": "",
+    "OPERATOR_EMAIL": ""
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vyresime-to",
+      "database_id": "REPLACE_WITH_REAL_D1_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  }
 }
