@@ -1,9 +1,7 @@
 # Backend and acquisition launch
-Current status: repository code only, not deployed. GitHub Pages is demo and remains noindex.
-## Local setup
-Copy index.html and agent-info.json plus required public image assets into backend/public (not the whole repository). Copy wrangler.example.jsonc to wrangler.jsonc, configure real D1 binding, run migrations via wrangler, then deploy. Keep INQUIRIES_ENABLED=false until privacy notice, operator identity, actual prices/tax treatment, coverage, secure staff access, retention/deletion policy, Turnstile site key and secret, same-origin frontend submission, and end-to-end testing are complete. Never commit secrets.
-Run node backend/worker.test.mjs. Test real D1 migrations locally, duplicate submit, invalid input, spam protection, frontend/server quote parity, mobile behavior and failure states.
-API estimate is read-only and demo; inquiries endpoint exists but is disabled by default. Frontend still saves only demo jobs locally; do not send real contacts. Attachments are not uploaded. The inquiries table is a staging intake, not yet linked to jobs/quotes. No availability, MCP or notification service is deployed.
+
+Aktuální stav převzetí, nasazení a přejímky je v [preproduction.md](preproduction.md); stack a skutečné příkazy jsou v [README](../README.md). Následující část je plán budoucí akvizice.
+
 ## Conversion definitions
 page_view (consented analytics), estimate_completed (deduplicated per deliberate calculation), inquiry_start, generate_lead (ONLY after server confirms a new persisted inquiry), qualified_lead, job_won, job_completed. Do not send contact details or photo contents to analytics. Separate demo events from production; no demo lead conversion. Use inquiry_id as event ID for deduplication (Meta browser/CAPI event name + ID); store click attribution only if appropriate consent. Google Ads primary conversion: persisted lead; later import qualified/won jobs with lawful consent and verified attribution. Sklik conversion code and Meta Pixel only after consent and actual IDs. No third-party scripts loaded yet. Consent control in demo is a prototype, not a production CMP; production must distinguish analytics and advertising preferences, support withdrawal, and record appropriate consent evidence.
 ## Advertising architecture

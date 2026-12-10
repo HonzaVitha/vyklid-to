@@ -1,232 +1,137 @@
 [
   {
-    "persona": "Student",
-    "request": {
-      "service": "item",
-      "size": 1,
-      "fill": 1,
-      "floor": 0,
-      "elevator": "none",
-      "carry": 0,
-      "name": "TEST Student",
-      "phone": "000000000",
-      "email": "test0@example.invalid",
-      "postcode": "37001",
-      "timing": "flexible",
-      "privacy_ack": true,
-      "request_key": "test-persona-0",
-      "turnstile_token": "mock"
-    }
+    "test": "TEST 01",
+    "via": "browser UI only",
+    "service": "moving",
+    "name": "TEST 01",
+    "phone": "+420000000001",
+    "email": "controlled test-mailbox alias for this test (private runtime configuration)",
+    "note": "TEST 01 – testovací poptávka, neprovádět zakázku",
+    "size": "Jednotlivé kusy nábytku",
+    "distance_km": 5,
+    "timing": "asap",
+    "from_floor": 0,
+    "to_floor": 1
   },
   {
-    "persona": "Rodina 2+1",
-    "request": {
-      "service": "flat",
-      "size": 15,
-      "fill": 1,
-      "floor": 3,
-      "elevator": "small",
-      "carry": 1,
-      "name": "TEST Rodina 2+1",
-      "phone": "000000000",
-      "email": "test1@example.invalid",
-      "postcode": "37001",
-      "timing": "flexible",
-      "privacy_ack": true,
-      "request_key": "test-persona-1",
-      "turnstile_token": "mock"
-    }
+    "test": "TEST 02",
+    "via": "browser UI only",
+    "service": "moving",
+    "name": "TEST 02",
+    "phone": "+420000000002",
+    "email": "controlled test-mailbox alias for this test (private runtime configuration)",
+    "note": "TEST 02 – testovací poptávka, neprovádět zakázku",
+    "size": "1+kk / 1+1",
+    "distance_km": 30,
+    "timing": "week",
+    "from_floor": 2,
+    "to_floor": 0
   },
   {
-    "persona": "Dědictví",
-    "request": {
-      "service": "house",
-      "size": 36,
-      "fill": 1.5,
-      "floor": 1,
-      "elevator": "none",
-      "carry": 2,
-      "name": "TEST Dědictví",
-      "phone": "000000000",
-      "email": "test2@example.invalid",
-      "postcode": "37001",
-      "timing": "flexible",
-      "privacy_ack": true,
-      "request_key": "test-persona-2",
-      "turnstile_token": "mock"
-    }
+    "test": "TEST 03",
+    "via": "browser UI only",
+    "service": "moving",
+    "name": "TEST 03",
+    "phone": "+420000000003",
+    "email": "controlled test-mailbox alias for this test (private runtime configuration)",
+    "note": "TEST 03 – testovací poptávka, neprovádět zakázku",
+    "size": "2+kk / 2+1",
+    "distance_km": null,
+    "timing": "specific",
+    "from_floor": 3,
+    "to_floor": 4
   },
   {
-    "persona": "Senior",
-    "request": {
-      "service": "cellar",
-      "size": 3,
-      "fill": 0.65,
-      "floor": -1,
-      "elevator": "none",
-      "carry": 1,
-      "name": "TEST Senior",
-      "phone": "000000000",
-      "email": "test3@example.invalid",
-      "postcode": "37001",
-      "timing": "flexible",
-      "privacy_ack": true,
-      "request_key": "test-persona-3",
-      "turnstile_token": "mock"
-    }
+    "test": "TEST 04",
+    "via": "browser UI only",
+    "service": "moving",
+    "name": "TEST 04",
+    "phone": "+420000000004",
+    "email": "controlled test-mailbox alias for this test (private runtime configuration)",
+    "note": "TEST 04 – testovací poptávka, neprovádět zakázku",
+    "size": "3+kk / 3+1",
+    "distance_km": 150,
+    "timing": "flexible",
+    "from_floor": 1,
+    "to_floor": 2
   },
   {
-    "persona": "Pronajímatel",
-    "request": {
-      "service": "flat",
-      "size": 10,
-      "fill": 0.35,
-      "floor": 0,
-      "elevator": "none",
-      "carry": 0,
-      "name": "TEST Pronajímatel",
-      "phone": "000000000",
-      "email": "test4@example.invalid",
-      "postcode": "37001",
-      "timing": "flexible",
-      "privacy_ack": true,
-      "request_key": "test-persona-4",
-      "turnstile_token": "mock"
-    }
+    "test": "TEST 05",
+    "via": "browser UI only",
+    "service": "moving",
+    "name": "TEST 05",
+    "phone": "+420000000005",
+    "email": "controlled test-mailbox alias for this test (private runtime configuration)",
+    "note": "TEST 05 – testovací poptávka, neprovádět zakázku",
+    "size": "Kancelář",
+    "distance_km": 10,
+    "timing": "specific",
+    "from_floor": -1,
+    "to_floor": 0
   },
   {
-    "persona": "Správce domu",
-    "request": {
-      "service": "cellar",
-      "size": 20,
-      "fill": 2,
-      "floor": -2,
-      "elevator": "none",
-      "carry": 3,
-      "name": "TEST Správce domu",
-      "phone": "000000000",
-      "email": "test5@example.invalid",
-      "postcode": "37001",
-      "timing": "flexible",
-      "privacy_ack": true,
-      "request_key": "test-persona-5",
-      "turnstile_token": "mock"
-    }
+    "test": "TEST 06",
+    "via": "browser UI only",
+    "service": "clearance",
+    "name": "TEST 06",
+    "phone": "+420000000006",
+    "email": "controlled test-mailbox alias for this test (private runtime configuration)",
+    "note": "TEST 06 – testovací poptávka, neprovádět zakázku",
+    "space": "Byt",
+    "timing": "specific",
+    "floor": 3,
+    "lift": "small"
   },
   {
-    "persona": "Rodina stěhování",
-    "request": {
-      "service": "moving",
-      "size": 2,
-      "fill": 1,
-      "km": 25,
-      "from": {
-        "floor": 0,
-        "lift": 0,
-        "carry": 1
-      },
-      "to": {
-        "floor": 1,
-        "lift": 1,
-        "carry": 0
-      },
-      "from_address": "TEST obec A",
-      "to_address": "TEST obec B",
-      "name": "TEST Rodina stěhování",
-      "phone": "000000000",
-      "email": "test6@example.invalid",
-      "postcode": "37001",
-      "timing": "flexible",
-      "privacy_ack": true,
-      "request_key": "test-persona-6",
-      "turnstile_token": "mock"
-    }
+    "test": "TEST 07",
+    "via": "browser UI only",
+    "service": "clearance",
+    "name": "TEST 07",
+    "phone": "+420000000007",
+    "email": "controlled test-mailbox alias for this test (private runtime configuration)",
+    "note": "TEST 07 – testovací poptávka, neprovádět zakázku",
+    "space": "Dům",
+    "timing": "week",
+    "floor": 0,
+    "lift": "none"
   },
   {
-    "persona": "Student stěhování",
-    "request": {
-      "service": "moving",
-      "size": 0,
-      "fill": 0,
-      "km": 5,
-      "from": {
-        "floor": 0,
-        "lift": 0,
-        "carry": 1
-      },
-      "to": {
-        "floor": 1,
-        "lift": 1,
-        "carry": 0
-      },
-      "from_address": "TEST obec A",
-      "to_address": "TEST obec B",
-      "name": "TEST Student stěhování",
-      "phone": "000000000",
-      "email": "test7@example.invalid",
-      "postcode": "37001",
-      "timing": "flexible",
-      "privacy_ack": true,
-      "request_key": "test-persona-7",
-      "turnstile_token": "mock"
-    }
+    "test": "TEST 08",
+    "via": "browser UI only",
+    "service": "clearance",
+    "name": "TEST 08",
+    "phone": "+420000000008",
+    "email": "controlled test-mailbox alias for this test (private runtime configuration)",
+    "note": "TEST 08 – testovací poptávka, neprovádět zakázku",
+    "space": "Sklep / garáž",
+    "timing": "flexible",
+    "floor": -1,
+    "lift": "none"
   },
   {
-    "persona": "Velký dům",
-    "request": {
-      "service": "moving",
-      "size": 5,
-      "fill": 2,
-      "km": 100,
-      "from": {
-        "floor": 3,
-        "lift": 0,
-        "carry": 1
-      },
-      "to": {
-        "floor": 1,
-        "lift": 1,
-        "carry": 0
-      },
-      "from_address": "TEST obec A",
-      "to_address": "TEST obec B",
-      "name": "TEST Velký dům",
-      "phone": "000000000",
-      "email": "test8@example.invalid",
-      "postcode": "37001",
-      "timing": "flexible",
-      "privacy_ack": true,
-      "request_key": "test-persona-8",
-      "turnstile_token": "mock"
-    }
+    "test": "TEST 09",
+    "via": "browser UI only",
+    "service": "clearance",
+    "name": "TEST 09",
+    "phone": "+420000000009",
+    "email": "controlled test-mailbox alias for this test (private runtime configuration)",
+    "note": "TEST 09 – testovací poptávka, neprovádět zakázku",
+    "space": "Nábytek",
+    "timing": "asap",
+    "floor": 2,
+    "lift": "large"
   },
   {
-    "persona": "Bez znalosti trasy",
-    "request": {
-      "service": "moving",
-      "size": 1,
-      "fill": 1,
-      "km": null,
-      "from": {
-        "floor": 0,
-        "lift": 0,
-        "carry": 1
-      },
-      "to": {
-        "floor": 1,
-        "lift": 1,
-        "carry": 0
-      },
-      "from_address": "TEST obec A",
-      "to_address": "TEST obec B",
-      "name": "TEST Bez znalosti trasy",
-      "phone": "000000000",
-      "email": "test9@example.invalid",
-      "postcode": "37001",
-      "timing": "flexible",
-      "privacy_ack": true,
-      "request_key": "test-persona-9",
-      "turnstile_token": "mock"
-    }
+    "test": "TEST 10",
+    "via": "browser UI only",
+    "service": "clearance",
+    "name": "TEST 10",
+    "phone": "+420000000010",
+    "email": "controlled test-mailbox alias for this test (private runtime configuration)",
+    "note": "TEST 10 – testovací poptávka, neprovádět zakázku",
+    "space": "Byt",
+    "timing": "specific",
+    "floor": 5,
+    "lift": "large"
   }
 ]
