@@ -17,7 +17,7 @@ export function estimate(x){
 }
 export default {async fetch(req,env){
  const u=new URL(req.url);
- if(u.pathname==='/api/health')return json({status:'ok',inquiries_enabled:env.INQUIRIES_ENABLED==='true'&&!!env.DB&&!!env.TURNSTILE_SECRET});
+ if(u.pathname==='/api/health')return json({status:'ok',inquiries_enabled:env.INQUIRIES_ENABLED==='true'&&!!env.DB&&!!env.TURNSTILE_SECRET&&!!env.TURNSTILE_SITE_KEY&&!!env.PRIVACY_URL,turnstile_site_key:env.TURNSTILE_SITE_KEY||null,privacy_url:env.PRIVACY_URL||null});
  if(u.pathname==='/robots.txt')return new Response('User-agent: *\nDisallow: /api/\n',{headers:{'Content-Type':'text/plain'}});
  if(!u.pathname.startsWith('/api/')){const res=await env.ASSETS.fetch(req);const headers=new Headers(res.headers);headers.set('X-Robots-Tag','noindex');return new Response(res.body,{status:res.status,headers})}
  if(req.method!=='POST')return json({error:'Method not allowed'},405);
@@ -27,7 +27,7 @@ export default {async fetch(req,env){
  let q;try{q=estimate(x)}catch(e){return json({error:e.message},400)}
  if(u.pathname==='/api/estimate')return json(q);
  if(u.pathname!=='/api/inquiries')return json({error:'Not found'},404);
- if(env.INQUIRIES_ENABLED!=='true'||!env.DB||!env.TURNSTILE_SECRET)return json({error:'Inquiry service not enabled'},503);
+ if(env.INQUIRIES_ENABLED!=='true'||!env.DB||!env.TURNSTILE_SECRET||!env.TURNSTILE_SITE_KEY||!env.PRIVACY_URL)return json({error:'Inquiry service not enabled'},503);
  const str=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
  if(!str(x.name,100)||!str(x.phone,20)||!/^\+?[0-9 ()-]{9,20}$/.test(x.phone)||!/^\d{5}$/.test(x.postcode)||!str(x.request_key,80)||!str(x.turnstile_token,2048)||!['asap','week','flexible','specific'].includes(x.timing)||x.privacy_ack!==true)return json({error:'Invalid inquiry'},400);
  if(x.email&&(!str(x.email,254)||!/^\S+@\S+\.\S+$/.test(x.email)))return json({error:'Invalid email'},400);
@@ -36,7 +36,7 @@ export default {async fetch(req,env){
  try{
  const verify=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:new URLSearchParams({secret:env.TURNSTILE_SECRET,response:x.turnstile_token})});
  const proof=await verify.json();if(!proof.success||proof.hostname!==u.hostname||proof.action!=='inquiry')return json({error:'Verification failed'},403);
- const id=crypto.randomUUID(),scope=JSON.stringify({size:x.size,fill:x.fill,floor:x.floor,elevator:x.elevator,carry:x.carry,combined:x.combined===true});
+ const id=crypto.randomUUID(),scope=JSON.stringify({size:x.size,fill:x.fill,floor:x.floor,elevator:x.elevator,carry:x.carry,combined:x.combined===true,locality:typeof x.locality==='string'&&/^[a-z0-9-]{1,80}$/.test(x.locality)?x.locality:null});
  const attr={};if(x.marketing_consent===true)for(const k of ['utm_source','utm_medium','utm_campaign','utm_content','gclid','fbclid','sznclid'])if(typeof x.attribution?.[k]==='string')attr[k]=x.attribution[k].slice(0,200);
  await env.DB.prepare('INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,email,timing,preferred_date,note,attribution_json,marketing_consent) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(request_key) DO NOTHING').bind(id,x.request_key,x.service,x.postcode,scope,q.min_czk,q.max_czk,version,x.name,x.phone,x.email||null,x.timing,x.timing==='specific'?x.date:null,x.note||null,JSON.stringify(attr),x.marketing_consent===true?1:0).run();
  const row=await env.DB.prepare('SELECT id FROM inquiries WHERE request_key=?').bind(x.request_key).first();
