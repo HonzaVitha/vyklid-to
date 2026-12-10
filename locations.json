@@ -1,0 +1,899 @@
+{
+  "version": 1,
+  "population_date": "2026-01-01",
+  "source": "https://csu.gov.cz/jhc/mesta-a-obce",
+  "prague_source": "https://csu.gov.cz/pha/administrativni-a-uzemni-cleneni-prahy",
+  "status": "planned_coverage_not_verified",
+  "locations": [
+    {
+      "id": "ceske-budejovice",
+      "name": "České Budějovice",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 97128
+    },
+    {
+      "id": "tabor",
+      "name": "Tábor",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 34339
+    },
+    {
+      "id": "pisek",
+      "name": "Písek",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 31002
+    },
+    {
+      "id": "strakonice",
+      "name": "Strakonice",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 22275
+    },
+    {
+      "id": "jindrichuv-hradec",
+      "name": "Jindřichův Hradec",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 20369
+    },
+    {
+      "id": "cesky-krumlov",
+      "name": "Český Krumlov",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 12658
+    },
+    {
+      "id": "prachatice",
+      "name": "Prachatice",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 11036
+    },
+    {
+      "id": "trebon",
+      "name": "Třeboň",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 8249
+    },
+    {
+      "id": "milevsko",
+      "name": "Milevsko",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 7956
+    },
+    {
+      "id": "tyn-nad-vltavou",
+      "name": "Týn nad Vltavou",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 7728
+    },
+    {
+      "id": "kaplice",
+      "name": "Kaplice",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 7547
+    },
+    {
+      "id": "vodnany",
+      "name": "Vodňany",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 7464
+    },
+    {
+      "id": "vimperk",
+      "name": "Vimperk",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 7270
+    },
+    {
+      "id": "sezimovo-usti",
+      "name": "Sezimovo Ústí",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 7131
+    },
+    {
+      "id": "dacice",
+      "name": "Dačice",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 7118
+    },
+    {
+      "id": "sobeslav",
+      "name": "Soběslav",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 6979
+    },
+    {
+      "id": "blatna",
+      "name": "Blatná",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 6679
+    },
+    {
+      "id": "veseli-nad-luznici",
+      "name": "Veselí nad Lužnicí",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 6492
+    },
+    {
+      "id": "hluboka-nad-vltavou",
+      "name": "Hluboká nad Vltavou",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 5679
+    },
+    {
+      "id": "trhove-sviny",
+      "name": "Trhové Sviny",
+      "region": "south_bohemia",
+      "kind": "city",
+      "population": 5292
+    },
+    {
+      "id": "praha-1",
+      "name": "Praha 1",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-2",
+      "name": "Praha 2",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-3",
+      "name": "Praha 3",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-4",
+      "name": "Praha 4",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-5",
+      "name": "Praha 5",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-6",
+      "name": "Praha 6",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-7",
+      "name": "Praha 7",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-8",
+      "name": "Praha 8",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-9",
+      "name": "Praha 9",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-10",
+      "name": "Praha 10",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-11",
+      "name": "Praha 11",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-12",
+      "name": "Praha 12",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-13",
+      "name": "Praha 13",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-14",
+      "name": "Praha 14",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-15",
+      "name": "Praha 15",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-16",
+      "name": "Praha 16",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-17",
+      "name": "Praha 17",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-18",
+      "name": "Praha 18",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-19",
+      "name": "Praha 19",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-20",
+      "name": "Praha 20",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-21",
+      "name": "Praha 21",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-22",
+      "name": "Praha 22",
+      "region": "prague",
+      "kind": "administrative_district"
+    },
+    {
+      "id": "praha-stare-mesto",
+      "name": "Staré Město",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-nove-mesto",
+      "name": "Nové Město",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-mala-strana",
+      "name": "Malá Strana",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-hradcany",
+      "name": "Hradčany",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-josefov",
+      "name": "Josefov",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-vinohrady",
+      "name": "Vinohrady",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-zizkov",
+      "name": "Žižkov",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-smichov",
+      "name": "Smíchov",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-karlin",
+      "name": "Karlín",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-dejvice",
+      "name": "Dejvice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-holesovice",
+      "name": "Holešovice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-letna",
+      "name": "Letná",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-vrsovice",
+      "name": "Vršovice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-strasnice",
+      "name": "Strašnice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-nusle",
+      "name": "Nusle",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-pankrac",
+      "name": "Pankrác",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-podoli",
+      "name": "Podolí",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-branik",
+      "name": "Braník",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-krc",
+      "name": "Krč",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-liben",
+      "name": "Libeň",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-vysocany",
+      "name": "Vysočany",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-prosek",
+      "name": "Prosek",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-strizkov",
+      "name": "Střížkov",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-kobylisy",
+      "name": "Kobylisy",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-bohnice",
+      "name": "Bohnice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-troja",
+      "name": "Troja",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-brevnov",
+      "name": "Břevnov",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-stresovice",
+      "name": "Střešovice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-ruzyne",
+      "name": "Ruzyně",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-vokovice",
+      "name": "Vokovice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-veleslavin",
+      "name": "Veleslavín",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-repy",
+      "name": "Řepy",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-motol",
+      "name": "Motol",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-kosire",
+      "name": "Košíře",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-jinonice",
+      "name": "Jinonice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-radlice",
+      "name": "Radlice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-hlubocepy",
+      "name": "Hlubočepy",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-barrandov",
+      "name": "Barrandov",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-stodulky",
+      "name": "Stodůlky",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-luziny",
+      "name": "Lužiny",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-reporyje",
+      "name": "Řeporyje",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-zlicin",
+      "name": "Zličín",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-radotin",
+      "name": "Radotín",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-modrany",
+      "name": "Modřany",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-komorany",
+      "name": "Komorany",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-chodov",
+      "name": "Chodov",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-haje",
+      "name": "Háje",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-kunratice",
+      "name": "Kunratice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-libus",
+      "name": "Libuš",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-lhotka",
+      "name": "Lhotka",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-michle",
+      "name": "Michle",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-zabehlice",
+      "name": "Záběhlice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-hostivar",
+      "name": "Hostivař",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-malesice",
+      "name": "Malešice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-hrdlorezy",
+      "name": "Hrdlořezy",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-cerny-most",
+      "name": "Černý Most",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-hloubetin",
+      "name": "Hloubětín",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-kyje",
+      "name": "Kyje",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-letnany",
+      "name": "Letňany",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-kbely",
+      "name": "Kbely",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-cakovice",
+      "name": "Čakovice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-uhrineves",
+      "name": "Uhříněves",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-ujezd-nad-lesy",
+      "name": "Újezd nad Lesy",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-horni-pocernice",
+      "name": "Horní Počernice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-dolni-pocernice",
+      "name": "Dolní Počernice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-bechovice",
+      "name": "Běchovice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-klanovice",
+      "name": "Klánovice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-satalice",
+      "name": "Satalice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-vinor",
+      "name": "Vinoř",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-petrovice",
+      "name": "Petrovice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-dubec",
+      "name": "Dubeč",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-sterboholy",
+      "name": "Štěrboholy",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-kolovraty",
+      "name": "Kolovraty",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-suchdol",
+      "name": "Suchdol",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-lysolaje",
+      "name": "Lysolaje",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-nebusice",
+      "name": "Nebušice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-predni-kopanina",
+      "name": "Přední Kopanina",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-velka-chuchle",
+      "name": "Velká Chuchle",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-slivenec",
+      "name": "Slivenec",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-zbraslav",
+      "name": "Zbraslav",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-lipence",
+      "name": "Lipence",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-lochkov",
+      "name": "Lochkov",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-kralovice",
+      "name": "Královice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-nedvezi",
+      "name": "Nedvězí",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-benice",
+      "name": "Benice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-kolodeje",
+      "name": "Koloděje",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-dolni-chabry",
+      "name": "Dolní Chabry",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-dablice",
+      "name": "Ďáblice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-brezineves",
+      "name": "Březiněves",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-treboradice",
+      "name": "Třeboradice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-miskovice",
+      "name": "Miškovice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-seberov",
+      "name": "Šeberov",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-ujezd-u-pruhonic",
+      "name": "Újezd u Průhonic",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-kreslice",
+      "name": "Křeslice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-pitkovice",
+      "name": "Pitkovice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-pisnice",
+      "name": "Písnice",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-tocna",
+      "name": "Točná",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-hodkovicky",
+      "name": "Hodkovičky",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-kamyk",
+      "name": "Kamýk",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-hajek-u-uhrinevsi",
+      "name": "Hájek u Uhříněvsi",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-holyne",
+      "name": "Holyně",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-sobin",
+      "name": "Sobín",
+      "region": "prague",
+      "kind": "search_locality"
+    },
+    {
+      "id": "praha-trebonice",
+      "name": "Třebonice",
+      "region": "prague",
+      "kind": "search_locality"
+    }
+  ]
+}
