@@ -1,0 +1,9 @@
+node_modules/
+backend/public/
+backend/.wrangler/
+.wrangler/
+backend/wrangler.jsonc
+.env*
+.dev.vars*
+*.secret
+test-results/
