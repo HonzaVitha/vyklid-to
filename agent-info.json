@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0",
+  "brand": "Vyřešíme.to",
+  "status": "demo",
+  "language": "cs-CZ",
+  "currency": "CZK",
+  "coverage": {
+    "planned": [
+      "Jihočeský kraj",
+      "Praha"
+    ],
+    "availability_verified": false
+  },
+  "services": [
+    {
+      "id": "clearance",
+      "name": "Vyklízení",
+      "status": "demo",
+      "inputs": [
+        "dispozice nebo počet místností",
+        "zaplněnost",
+        "patro",
+        "výtah",
+        "vzdálenost k vozidlu",
+        "PSČ"
+      ],
+      "quote": "orientační kalkulace v prohlížeči"
+    },
+    {
+      "id": "moving",
+      "name": "Stěhování",
+      "status": "planned"
+    },
+    {
+      "id": "cleaning",
+      "name": "Úklid",
+      "status": "demo"
+    },
+    {
+      "id": "garden",
+      "name": "Údržba zahrad",
+      "status": "demo"
+    },
+    {
+      "id": "removal",
+      "name": "Odvoz odpadu",
+      "status": "demo"
+    }
+  ],
+  "actions": {
+    "live_api": false,
+    "live_booking": false,
+    "inquiry_submission": false,
+    "photo_analysis": false
+  },
+  "notice": "Testovací projekt. Neposílejte osobní údaje. Ceny nejsou závazné. Žádné skutečné rezervace."
+}
