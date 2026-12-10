@@ -1,3 +1,4 @@
+import {portal} from './portal.mjs';
 const version='demo-size-v4';
 const sizes={item:[1,2.5,4,8],flat:[7,10,15,20,26,34],house:[15,24,36,48],cellar:[3,6,12,20],clean:[30,60,90,150],garden:[50,150,300,600],green:[1,3,6,12],rubble:[.5,1,2,4]};
 const rates={item:[1200,590],flat:[1200,590],house:[1200,590],cellar:[1200,590],clean:[800,55],garden:[1200,22],green:[1200,650],rubble:[1800,2200]};
@@ -19,6 +20,7 @@ export function estimate(x){
 }
 export default {async fetch(req,env){
  const u=new URL(req.url);
+ if(u.pathname.startsWith('/api/portal/'))return portal(req,env);
  if(u.pathname==='/api/health')return json({status:'ok',inquiries_enabled:env.INQUIRIES_ENABLED==='true'&&!!env.DB&&!!env.TURNSTILE_SECRET&&!!env.TURNSTILE_SITE_KEY&&!!env.PRIVACY_URL&&!!env.MAIL_API_KEY&&!!env.MAIL_FROM&&!!env.OPERATOR_EMAIL,turnstile_site_key:env.TURNSTILE_SITE_KEY||null,privacy_url:env.PRIVACY_URL||null});
  if(u.pathname==='/robots.txt')return new Response('User-agent: *\nDisallow: /api/\n',{headers:{'Content-Type':'text/plain'}});
  if(!u.pathname.startsWith('/api/')){const res=await env.ASSETS.fetch(req);const headers=new Headers(res.headers);headers.set('X-Robots-Tag','noindex');return new Response(res.body,{status:res.status,headers})}
