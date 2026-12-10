@@ -1,0 +1,57 @@
+// Server-side portal authorization. Never trust a browser-supplied role.
+const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'}});
+const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
+export async function identity(req,env){
+ if(env.PORTALS_ENABLED!=='true'||!env.DB||!env.ACCESS_TEAM||!env.ACCESS_AUD)return null;
+ if(!/^[a-z0-9-]+$/.test(env.ACCESS_TEAM))return null;
+ const token=req.headers.get('Cf-Access-Jwt-Assertion');if(!token||token.length>12000)return null;
+ try{const [h,p,s,...extra]=token.split('.');if(extra.length||!s)return null;
+ const head=JSON.parse(new TextDecoder().decode(decode(h))),claims=JSON.parse(new TextDecoder().decode(decode(p)));
+ const issuer='https://'+env.ACCESS_TEAM+'.cloudflareaccess.com',now=Math.floor(Date.now()/1000);
+ if(head.alg!=='RS256'||typeof head.kid!=='string'||claims.iss!==issuer||!Array.isArray(claims.aud)||!claims.aud.includes(env.ACCESS_AUD)||!Number.isFinite(claims.exp)||claims.exp<=now||!Number.isFinite(claims.iat)||claims.iat>now+60||(claims.nbf!==undefined&&(!Number.isFinite(claims.nbf)||claims.nbf>now))||typeof claims.sub!=='string')return null;
+ const res=await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'error'});if(!res.ok)return null;const keys=await res.json();const jwk=keys.keys?.find(k=>k.kid===head.kid&&k.kty==='RSA');if(!jwk)return null;
+ const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(s),new TextEncoder().encode(h+'.'+p)))return null;
+ return await env.DB.prepare("SELECT u.subject,u.role,u.partner_id FROM portal_users u LEFT JOIN partners p ON p.id=u.partner_id WHERE u.subject=? AND u.enabled=1 AND (u.role='admin' OR (u.role='partner' AND p.status='approved' AND p.contract_accepted_at IS NOT NULL))").bind(claims.sub).first();
+ }catch{return null}
+}
+export async function portal(req,env,actorOverride){
+ const url=new URL(req.url);const actor=actorOverride||await identity(req,env);if(!actor)return reply({error:'Authentication required'},401);const admin=actor.role==='admin';if(!admin&&actor.role!=='partner')return reply({error:'Forbidden'},403);
+ const path=url.pathname;
+ try{
+ if(req.method==='GET'){
+ if(path==='/api/portal/me')return reply({role:actor.role});
+ if(path==='/api/portal/jobs'){
+ const fields="j.id,j.status,j.price_czk,j.fee_czk,j.scheduled_at,j.revision,i.service,i.postcode,i.estimate_min_czk,i.estimate_max_czk";
+ const rows=admin?await env.DB.prepare("SELECT "+fields+",j.partner_id,i.name,i.phone,i.email,i.scope_json,i.note FROM jobs j JOIN inquiries i ON i.id=j.inquiry_id ORDER BY j.created_at DESC LIMIT 200").all():await env.DB.prepare("SELECT "+fields+",CASE WHEN j.partner_id=? THEN i.scope_json ELSE NULL END AS scope_json,CASE WHEN j.partner_id=? THEN i.name ELSE NULL END AS name,CASE WHEN j.partner_id=? THEN i.phone ELSE NULL END AS phone,CASE WHEN j.partner_id=? THEN i.email ELSE NULL END AS email FROM jobs j JOIN inquiries i ON i.id=j.inquiry_id WHERE j.partner_id=? OR (j.status='offered' AND EXISTS(SELECT 1 FROM job_offers o WHERE o.job_id=j.id AND o.partner_id=? AND o.status='open')) ORDER BY j.created_at DESC LIMIT 200").bind(actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id).all();
+ return reply({jobs:rows.results||[]});
+ }
+ if(path==='/api/portal/inquiries'&&admin){const r=await env.DB.prepare("SELECT i.id,i.service,i.created_at,i.postcode,i.name,i.phone,i.email,i.scope_json,i.estimate_min_czk,i.estimate_max_czk FROM inquiries i WHERE NOT EXISTS(SELECT 1 FROM jobs j WHERE j.inquiry_id=i.id) ORDER BY i.created_at DESC LIMIT 200").all();return reply({inquiries:r.results||[]})}
+ if(path==='/api/portal/partners'&&admin){const r=await env.DB.prepare("SELECT id,company_name,company_id,status,contract_accepted_at FROM partners ORDER BY company_name LIMIT 200").all();return reply({partners:r.results||[]})}
+ if(path==='/api/portal/invoices'){const r=admin?await env.DB.prepare("SELECT id,job_id,partner_id,fee_czk,status,invoice_number,due_at FROM commission_invoices ORDER BY id LIMIT 200").all():await env.DB.prepare("SELECT id,job_id,fee_czk,status,invoice_number,due_at FROM commission_invoices WHERE partner_id=? ORDER BY id LIMIT 200").bind(actor.partner_id).all();return reply({invoices:r.results||[]})}
+ return reply({error:'Not found'},404)
+ }
+ if(req.method!=='POST')return reply({error:'Method not allowed'},405);
+ if(req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.startsWith('application/json'))return reply({error:'Invalid origin or content type'},403);
+ const raw=await req.text();if(raw.length>10000)return reply({error:'Too large'},413);let x;try{x=JSON.parse(raw)}catch{return reply({error:'Invalid JSON'},400)}if(!x||typeof x!=='object')return reply({error:'Invalid data'},400);
+ const id=typeof x.id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(x.id)?x.id:null;if(!id)return reply({error:'Invalid ID'},400);
+ if(path==='/api/portal/jobs/create'&&admin){
+ if(!Number.isSafeInteger(x.price_czk)||x.price_czk<1||x.price_czk>10000000||!Number.isSafeInteger(x.fee_czk)||x.fee_czk<0||x.fee_czk>x.price_czk)return reply({error:'Invalid price'},400);
+ const job=crypto.randomUUID();const r=await env.DB.prepare("INSERT INTO jobs(id,inquiry_id,price_czk,fee_czk) SELECT ?,id,?,? FROM inquiries WHERE id=? ON CONFLICT(inquiry_id) DO NOTHING").bind(job,x.price_czk,x.fee_czk,id).run();return r.meta?.changes===1?reply({id:job},201):reply({error:'Inquiry missing or already converted'},409)
+ }
+ if(path==='/api/portal/jobs/offer'&&admin){
+ if(typeof x.partner_id!=='string'||x.partner_id.length>80||!Number.isSafeInteger(x.revision)||x.revision<0)return reply({error:'Invalid offer'},400);
+ const results=await env.DB.batch([env.DB.prepare("UPDATE jobs SET status='offered',revision=revision+1 WHERE id=? AND revision=? AND status IN ('new','offered') AND EXISTS(SELECT 1 FROM partners WHERE id=? AND status='approved' AND contract_accepted_at IS NOT NULL)").bind(id,x.revision,x.partner_id),env.DB.prepare("INSERT INTO job_offers(job_id,partner_id) SELECT id,? FROM jobs WHERE id=? AND status='offered' AND revision=? AND changes()=1 ON CONFLICT(job_id,partner_id) DO UPDATE SET status='open'").bind(x.partner_id,id,x.revision+1)]);
+ return results[0].meta?.changes===1?reply({ok:true}):reply({error:'Offer conflict'},409)
+ }
+ if(path==='/api/portal/jobs/accept'&&!admin){
+ const r=await env.DB.prepare("UPDATE jobs SET status='assigned',partner_id=?,revision=revision+1 WHERE id=? AND status='offered' AND partner_id IS NULL AND EXISTS(SELECT 1 FROM job_offers WHERE job_id=? AND partner_id=? AND status='open')").bind(actor.partner_id,id,id,actor.partner_id).run();return r.meta?.changes===1?reply({ok:true}):reply({error:'Unavailable'},409)
+ }
+ if(path==='/api/portal/jobs/complete'&&!admin){const r=await env.DB.prepare("UPDATE jobs SET status='confirm',completed_at=CURRENT_TIMESTAMP,revision=revision+1 WHERE id=? AND partner_id=? AND status='assigned'").bind(id,actor.partner_id).run();return r.meta?.changes===1?reply({ok:true}):reply({error:'Unavailable'},409)}
+ if(path==='/api/portal/jobs/confirm'&&admin){
+ if(x.customer_confirmation_verified!==true||typeof x.evidence!=='string'||x.evidence.trim().length<5||x.evidence.length>500)return reply({error:'Customer confirmation evidence required'},400);
+ const r=await env.DB.batch([env.DB.prepare("UPDATE jobs SET status='done',revision=revision+1 WHERE id=? AND status='confirm'").bind(id),env.DB.prepare("INSERT INTO job_events(id,job_id,actor_subject,event_type,detail_json) SELECT ?,id,?,'customer_confirmation_verified',? FROM jobs WHERE id=? AND status='done' AND changes()=1").bind(crypto.randomUUID(),actor.subject,JSON.stringify({evidence:x.evidence}),id),env.DB.prepare("INSERT INTO commission_invoices(id,job_id,partner_id,fee_czk) SELECT ?,id,partner_id,fee_czk FROM jobs WHERE id=? AND status='done' ON CONFLICT(job_id) DO NOTHING").bind(crypto.randomUUID(),id)]);
+ return r[0].meta?.changes===1?reply({ok:true,invoice_status:'draft'}):reply({error:'Unavailable'},409)
+ }
+ return reply({error:'Forbidden or unknown action'},403);
+ }catch{return reply({error:'Portal temporarily unavailable'},503)}
+}
