@@ -19,7 +19,7 @@ export function estimate(x){
 }
 export default {async fetch(req,env){
  const u=new URL(req.url);
- if(u.pathname==='/api/health')return json({status:'ok',inquiries_enabled:env.INQUIRIES_ENABLED==='true'&&!!env.DB&&!!env.TURNSTILE_SECRET&&!!env.TURNSTILE_SITE_KEY&&!!env.PRIVACY_URL,turnstile_site_key:env.TURNSTILE_SITE_KEY||null,privacy_url:env.PRIVACY_URL||null});
+ if(u.pathname==='/api/health')return json({status:'ok',inquiries_enabled:env.INQUIRIES_ENABLED==='true'&&!!env.DB&&!!env.TURNSTILE_SECRET&&!!env.TURNSTILE_SITE_KEY&&!!env.PRIVACY_URL&&!!env.MAIL_API_KEY&&!!env.MAIL_FROM&&!!env.OPERATOR_EMAIL,turnstile_site_key:env.TURNSTILE_SITE_KEY||null,privacy_url:env.PRIVACY_URL||null});
  if(u.pathname==='/robots.txt')return new Response('User-agent: *\nDisallow: /api/\n',{headers:{'Content-Type':'text/plain'}});
  if(!u.pathname.startsWith('/api/')){const res=await env.ASSETS.fetch(req);const headers=new Headers(res.headers);headers.set('X-Robots-Tag','noindex');return new Response(res.body,{status:res.status,headers})}
  if(req.method!=='POST')return json({error:'Method not allowed'},405);
@@ -29,7 +29,7 @@ export default {async fetch(req,env){
  let q;try{q=estimate(x)}catch(e){return json({error:e.message},400)}
  if(u.pathname==='/api/estimate')return json(q);
  if(u.pathname!=='/api/inquiries')return json({error:'Not found'},404);
- if(env.INQUIRIES_ENABLED!=='true'||!env.DB||!env.TURNSTILE_SECRET||!env.TURNSTILE_SITE_KEY||!env.PRIVACY_URL)return json({error:'Inquiry service not enabled'},503);
+ if(env.INQUIRIES_ENABLED!=='true'||!env.DB||!env.TURNSTILE_SECRET||!env.TURNSTILE_SITE_KEY||!env.PRIVACY_URL||!env.MAIL_API_KEY||!env.MAIL_FROM||!env.OPERATOR_EMAIL)return json({error:'Inquiry service not enabled'},503);
  const str=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
  if(!str(x.name,100)||!str(x.phone,20)||!/^\+?[0-9 ()-]{9,20}$/.test(x.phone)||!/^\d{5}$/.test(x.postcode)||!str(x.request_key,80)||!str(x.turnstile_token,2048)||!['asap','week','flexible','specific'].includes(x.timing)||x.privacy_ack!==true)return json({error:'Invalid inquiry'},400);
  if(x.email&&(!str(x.email,254)||!/^\S+@\S+\.\S+$/.test(x.email)))return json({error:'Invalid email'},400);
@@ -43,6 +43,20 @@ export default {async fetch(req,env){
  const attr={};if(x.marketing_consent===true)for(const k of ['utm_source','utm_medium','utm_campaign','utm_content','gclid','fbclid','sznclid'])if(typeof x.attribution?.[k]==='string')attr[k]=x.attribution[k].slice(0,200);
  await env.DB.prepare('INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,email,timing,preferred_date,note,attribution_json,marketing_consent) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(request_key) DO NOTHING').bind(id,x.request_key,x.service,x.postcode,scope,q.min_czk??0,q.max_czk??0,q.pricing_version,x.name,x.phone,x.email||null,x.timing,x.timing==='specific'?x.date:null,x.note||null,JSON.stringify(attr),x.marketing_consent===true?1:0).run();
  const row=await env.DB.prepare('SELECT id FROM inquiries WHERE request_key=?').bind(x.request_key).first();
+ // Durable notification outbox; no confirmation is claimed until mail delivery is attempted.
+ await env.DB.prepare("INSERT INTO notification_outbox(inquiry_id,kind) VALUES (?, 'operator') ON CONFLICT(inquiry_id,kind) DO NOTHING").bind(row.id).run();
+ if(x.email)await env.DB.prepare("INSERT INTO notification_outbox(inquiry_id,kind) VALUES (?, 'customer') ON CONFLICT(inquiry_id,kind) DO NOTHING").bind(row.id).run();
  return json({inquiry_id:row.id,accepted:true,new_inquiry:row.id===id},row.id===id?201:200)
  }catch{return json({error:'Inquiry temporarily unavailable'},503)}
- }};
+ },async scheduled(_event,env,ctx){ctx.waitUntil(deliverNotifications(env));}};
+export async function deliverNotifications(env){
+ if(!env.DB||!env.MAIL_API_KEY||!env.MAIL_FROM||!env.OPERATOR_EMAIL)return;
+ const rows=await env.DB.prepare("SELECT o.inquiry_id,o.kind,i.email FROM notification_outbox o JOIN inquiries i ON i.id=o.inquiry_id WHERE o.sent_at IS NULL AND o.attempts<10 AND (o.last_attempt IS NULL OR o.last_attempt<datetime('now','-2 minutes')) AND o.created_at>datetime('now','-23 hours') ORDER BY o.created_at LIMIT 20").all();
+ for(const row of rows.results||[]){
+ const claim=await env.DB.prepare("UPDATE notification_outbox SET attempts=attempts+1,last_attempt=CURRENT_TIMESTAMP WHERE inquiry_id=? AND kind=? AND sent_at IS NULL AND attempts<10 AND (last_attempt IS NULL OR last_attempt<datetime('now','-2 minutes'))").bind(row.inquiry_id,row.kind).run();if(claim.meta?.changes!==1)continue;
+ const customer=row.kind==='customer';const recipient=customer?row.email:env.OPERATOR_EMAIL;if(!recipient)continue;
+ const subject=customer?'Děkujeme za Vaši poptávku – Vyřešíme.to':'Nová poptávka – Vyřešíme.to';
+ const body=customer?'Dobrý den,\\n\\nděkujeme za Vaši poptávku. V pořádku jsme ji obdrželi a co nejdříve se jí budeme věnovat. Ozveme se Vám s dalším postupem.\\n\\nTým Vyřešíme.to\\nČíslo poptávky: '+row.inquiry_id:'Nová poptávka byla uložena do evidence. Číslo: '+row.inquiry_id+'. Přihlaste se do schválené interní evidence.';
+ try{const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':'inquiry/'+row.inquiry_id+'/'+row.kind},body:JSON.stringify({from:env.MAIL_FROM,to:[recipient],subject,text:body})});if(response.ok)await env.DB.prepare("UPDATE notification_outbox SET sent_at=CURRENT_TIMESTAMP WHERE inquiry_id=? AND kind=?").bind(row.inquiry_id,row.kind).run()}catch{/* retained for bounded retry */}
+ }
+}
