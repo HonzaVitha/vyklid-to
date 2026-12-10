@@ -7,7 +7,7 @@ const receipt=document.getElementById(moving?'moving-receipt':'receipt');
 if(moving)form.querySelector('button[type=submit]').after(receipt);
 const live=document.getElementById(moving?'moving-live':'live-inquiry');
 const widgetElement=document.getElementById(moving?'moving-turnstile':'turnstile');
-let config=null,widget=null,busy=false,complete=false;
+let config=null,widget=null,busy=false,complete=false,proofReady=false;
 send.disabled=true;send.classList.add('intake-send');
 receipt.classList.add('intake-status');
 const status=(message,state='info')=>{receipt.textContent=message;receipt.dataset.state=state;};
@@ -32,7 +32,7 @@ function scope(){
  return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:field('combined').checked,locality:value('locality'),address:value('address')};
 }
 function allowedService(){const id=moving?'moving':document.querySelector('.option.active').dataset.type;return config?.services.includes(id);}
-function updateSend(){send.disabled=busy||complete||!config||!allowedService();if(config&&!allowedService())status('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.','info');}
+function updateSend(){send.disabled=busy||complete||!config||!allowedService()||!proofReady;if(config&&!allowedService())status('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.','info');}
 
 if(moving){
  const calculateButton=form.querySelector('button[type=submit]');
@@ -79,9 +79,11 @@ async function initialize(){
 }
 function ensureWidget(){
  if(!config||widget!==null)return;
+ status('Probíhá automatické ověření proti spamu. Tlačítko odeslání se poté zpřístupní.');
  widget=window.turnstile.render(widgetElement,{sitekey:config.turnstile_site_key,action:'inquiry',language:'cs',
-  'error-callback':()=>{status('Ověření proti spamu se nepodařilo. Zkontrolujte připojení a zkuste odeslání znovu.','error');},
-  'expired-callback':()=>{status('Ověření proti spamu vypršelo. Obnovuje se.');window.turnstile.reset(widget);}
+  callback:()=>{proofReady=true;updateSend();if(!busy&&!complete&&(receipt.dataset.state!=='error'||receipt.textContent.startsWith('Ověření proti spamu')))status('Ověření dokončeno. Můžete odeslat nezávaznou poptávku.');},
+  'error-callback':()=>{proofReady=false;updateSend();status('Ověření proti spamu se nepodařilo. Zkontrolujte připojení; ověření se pokusí obnovit.','error');},
+  'expired-callback':()=>{proofReady=false;updateSend();status('Ověření proti spamu vypršelo. Obnovuje se.');window.turnstile.reset(widget);}
  });
 }
 async function stableKey(payload){
@@ -116,7 +118,7 @@ async function submit(e){
   const another=document.createElement('a');another.href=moving?'./stehovani.html#rozsah':'./#kalkulace';another.textContent='Zadat další poptávku';another.onclick=()=>location.reload();receipt.after(another);
   receipt.focus({preventScroll:true});receipt.scrollIntoView({block:'nearest'});
  }catch(error){status(error.message==='Failed to fetch'||error.name==='TimeoutError'?'Přijetí se nepodařilo potvrdit kvůli připojení. Zkuste znovu odeslat stejné údaje; případnou duplicitu sloučíme.':error.message,'error');}
- finally{busy=false;updateSend();if(widget!==null&&!complete)window.turnstile.reset(widget);}
+ finally{busy=false;if(widget!==null&&!complete){proofReady=false;window.turnstile.reset(widget);}updateSend();}
 }
 if(moving)send.addEventListener('click',submit);else form.addEventListener('submit',submit);
 initialize();

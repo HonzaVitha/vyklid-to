@@ -16,7 +16,7 @@ export function inquirySummary(row){
   'Další služby: '+(s.extras?.join(', ')||'žádné')
  ]:[
   'Místo realizace: '+s.address,'Rozsah: '+clearanceSizes[row.service]?.[s.size],
-  'Zaplněnost: '+({'.35':'Téměř prázdné','.65':'Částečně vybavené',1:'Běžně vybavené',1.5:'Hodně vybavené',2:'Silně zaplněné'}[s.fill]||s.fill),
+  'Zaplněnost: '+({0.35:'Téměř prázdné',0.65:'Částečně vybavené',1:'Běžně vybavené',1.5:'Hodně vybavené',2:'Silně zaplněné'}[s.fill]||s.fill),
   access('Přístup',{floor:s.floor,lift:{none:0,small:1,large:2}[s.elevator],carry:s.carry}),
   'Zájem o další služby: '+(s.combined?'ano – viz poznámka':'ne')
  ];

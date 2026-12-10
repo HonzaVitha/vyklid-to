@@ -6,6 +6,7 @@ Zákaznický web Jana Vithy (IČO 88542190) pro získávání nezávazných popt
 
 - Předprodukční adresa: https://vyresime-to-preprod.honzavitha.workers.dev/
 - Doména `vyresime.to` zatím není připojená. Indexování a reklamní měření jsou vypnuté.
+- Přejímka 11.12.2026: 10/10 skutečných UI odeslání, 10/10 v D1, 10/10 operátorských e-mailů a 10/10 zákaznických poděkování ověřeno ve schránce.
 - Aktuální důkazy a zbývající kroky: [docs/preproduction.md](docs/preproduction.md).
 - Hotovo znamená: 5 stěhování + 5 vyklízení odeslaných skutečnými formuláři, uložených v D1 a ověřených ve schránce provozovatele. Samotné unit testy nebo stav poskytovatele e-mailů tuto přejímku nenahrazují.
 
@@ -25,6 +26,7 @@ npm run dev
 ## Soubory
 
 - `index.html`, `calculator.js`: původní vzhled a kalkulačka vyklízení.
+- `hosting.js`: převádí původní GitHub Pages testovací adresu na funkční Worker se zachováním stránky a parametrů.
 - `stehovani.html`, `intake.js`, `intake.css`: zákaznický postup, kontakty, termín, ochrana před spamem a skutečné odeslání obou formulářů.
 - `pricing.js`: společný výpočet frontend/backend. Vzdálenost u stěhování není povinná; bez ní je cena výslovně bez dopravy.
 - `privacy.html`: informace správce, zpracování údajů a kontakt.

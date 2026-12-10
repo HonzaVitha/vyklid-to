@@ -7,21 +7,43 @@ Vlastník realizace: aktuální relace Codex. Zadavatel/provozovatel: Jan Vitha.
 - GitHub přístup k `HonzaVitha/vyklid-to`; výchozí commit `0b21b58239687e3f3e8d99ff5e63063ed9d961ce`. Původní pracovní strom byl čistý.
 - Cloudflare OAuth funguje; původně Worker ani D1 pro tento projekt neexistovaly. Vytvořen samostatný Worker `vyresime-to-preprod` a databáze stejného názvu v WEUR.
 - D1: všech šest migrací prošlo lokálně i na vzdálené nové databázi. Opravena kolize původních dvou tabulek `jobs`; původní tabulky nejsou mazané.
-- Resend: přihlášení do Janova existujícího účtu a ověřená odesílací doména `letenky.calverdeneditorial.com`. Zapojen ostrý Turnstile widget s přesným hostname. Vyhrazený sending-only klíč je připraven k potvrzení; zatím není vytvořený.
+- Resend: přihlášení do Janova existujícího účtu a ověřená odesílací doména `letenky.calverdeneditorial.com`. Zapojen ostrý Turnstile widget s přesným hostname. Jan 11.12.2026 výslovně schválil vytvoření vyhrazeného sending-only klíče. Klíč „Vyřešíme.to – odesílání Worker“ byl vytvořen pro tuto doménu a uložen jako MAIL_API_KEY do Cloudflare Secrets; hodnota nebyla zveřejněna ani uložena do repozitáře. Nepoužitý klíč z prvního pokusu o přenos byl zrušen.
 - Čtení cílové schránky přes připojený Gmail účet funguje. Nejde zatím o důkaz doručení nových testů.
 - ARES REST potvrdil provozovatele, IČO a sídlo. Jan dodal jméno a IČO v tomto chatu.
-- `npm test`: 12 úspěšných testů. Zahrnují skutečný SQLite schema/batch rollback, opakování po ztracené odpovědi, duplicitu z jiné karty, ochranu původu, Turnstile hostname/action, limity, výpadek poskytovatele, dlouhou frontu, nejisté doručení a uzavřené staff API.
+- `npm test`: 13 úspěšných testů. Zahrnují skutečný SQLite schema/batch rollback, opakování po ztracené odpovědi, duplicitu z jiné karty, ochranu původu, Turnstile hostname/action, limity, výpadek poskytovatele, dlouhou frontu, nejisté doručení a uzavřené staff API.
 - `npm run check`: úspěšný build a Wrangler dry-run. Skutečné prohlížečové testy se evidují níže samostatně.
 
-## Aktuální přejímka
+## Dokončená přejímka – 11.12.2026
 
-- Veřejná adresa existuje. Příjem je zatím vypnutý do bezpečného zapojení klíče a reálné přejímky.
-- Mobilní prohlížeč: skutečný viewport 390 × 844, bez vodorovného přetékání na obou stránkách; navigace ze společné úvodní stránky na stěhování prošla. Odhad bez vzdálenosti ukázal cenu s upozorněním na nezahrnutou dopravu.
-- Veřejná D1 čtecí kontrola: 0 poptávek před zahájením přejímky. Neproběhlo žádné nahrazení UI testů API voláním.
-- TEST 01–05 stěhování: NEPROVEDENO.
-- TEST 06–10 vyklízení: NEPROVEDENO.
-- Uložení 10/10 a doručení 10/10: NEOVĚŘENO, zatím netvrdit hotovo.
-- Nejbližší krok: dokončit schválené odesílání, zapnout příjem, odeslat deset fiktivních poptávek přes UI a porovnat jejich UUID s D1 a skutečnými e-maily.
+- **10/10** poptávek odeslaných skutečnými veřejnými formuláři: 5 stěhování a 5 vyklízení. Žádné přímé API odeslání ani ruční e-mail nenahrazovaly UI.
+- **10/10** odpovídajících trvale uložených řádků v D1; žádný testovací duplikát.
+- **10/10** úplných operátorských e-mailů fyzicky načtených ve schránce provozovatele; **10/10** poděkování načtených na kontrolovaných testovacích zákaznických aliasech. Všech 20 zpráv je v Doručených. Fronta má 20 potvrzených provider ID, 0 neodeslaných a 0 čekajících na dohledání.
+- Každé viditelné UUID z browseru bylo porovnáno s D1 a oběma e-maily. Kontrola zahrnovala adresáta, Reply-To, kontakty, termín, adresy, přístup, zaplněnost, doplňkové požadavky, poznámku, orientační cenu i SPF/DKIM.
+- Poslední TEST10 ověřil finální klientské vydání `39199974-36dc-44ad-bda3-aa242f913d88`: skutečný viewport **390 × 844**, scrollWidth390 před i po odeslání, živý Turnstile a jediný klik po automatickém zpřístupnění tlačítka. Bez konzolových chyb aplikačního originu; viewport obnoven.
+- `npm run check` prošel i pro finální klientskou verzi. Veřejný intake.js byl zpětně porovnán hashem se zdrojem.
+
+| Test | Služba | Viditelné UUID | D1 | Operátorský e-mail | Poděkování |
+|---|---|---|---|---|---|
+| TEST 01 | Stěhování | `578f52b2-7dfb-44ed-b102-0734f7037604` | ano | ano | ano |
+| TEST 02 | Stěhování | `5f8c8c4f-9829-47c3-9bd9-3e441b6cfd3a` | ano | ano | ano |
+| TEST 03 | Stěhování | `998cd4af-eaa6-4896-b595-b17b0e714e34` | ano | ano | ano |
+| TEST 04 | Stěhování | `3354a1d3-1a17-4b33-af28-be3b12750226` | ano | ano | ano |
+| TEST 05 | Stěhování | `c8b82e7d-d31c-4676-8f34-48c4d8512a99` | ano | ano | ano |
+| TEST 06 | Vyklízení | `dfcfd8f2-e41a-4749-a002-988dc57a8c6f` | ano | ano | ano |
+| TEST 07 | Vyklízení | `1cf66156-9ff1-4496-9037-2a177b38dc6a` | ano | ano | ano |
+| TEST 08 | Vyklízení | `8894e684-4be8-46e9-8da5-5084540fb56f` | ano | ano | ano |
+| TEST 09 | Vyklízení | `ada83531-2d4d-4ec1-9815-e34e846e290f` | ano | ano | ano |
+| TEST 10 | Vyklízení | `a313bae6-cd10-4ce0-8318-0cda4864d9f0` | ano | ano | ano |
+
+Jde výhradně o fiktivní kontakty TEST01–10 s poznámkou, že zakázka nemá být realizována. Soukromá podrobná evidence mimo repozitář: `outputs/vyresime-acceptance-20261211/browser-results.json`, `d1-evidence.json`, `mail-evidence.json`, `delivery-verification.json` v nadřazeném pracovním prostoru. E-mailová těla, Gmail IDs a zákaznické aliasy nejsou součástí veřejného repozitáře.
+
+### Nález a náprava doručitelnosti
+
+První tři dvojice zpráv dorazily do spamu, přestože SPF i DKIM prošly. Po ověření skutečného odesílatele byly cíleně přesunuty do Doručených. Nebyl vytvořen plošný antispamový filtr ani rozšiřována OAuth oprávnění.
+
+V DNS před úpravou neexistoval DMARC pro odesílací doménu ani její parent. Přidán jediný nový TXT `_dmarc.letenky.calverdeneditorial.com` s obsahem `v=DMARC1; p=none;`; původní SPF/DKIM zůstaly zachované. Nejde o zamítací politiku. Zápis byl zpětně ověřen v Cloudflare a ve veřejném DNS. Poslední dvojice TEST10 už v Gmail hlavičkách prošla i DMARC. TEST04–10 byly od začátku v Doručených bez ručního přesouvání. Kombinace opravy DNS a pozitivního zařazení prvních zpráv není důkazem, který z těchto kroků samostatně způsobil změnu; budoucí klasifikaci všech cizích schránek nelze zaručit.
+
+Při přejímce byl doladěn čitelný popis částečného zaplnění v e-mailu a zpřístupnění tlačítka po dokončení Turnstile. Zbylým plánovaným krokem je připojení vlastní domény a následná kontrola indexování a případných reklamních účtů.
 
 ## Nasazení
 

@@ -82,6 +82,14 @@ test('ambiguous outcome retries under same key, but past provider idempotency wi
  let sends=0;await deliverNotifications(env,async()=>{sends++;return Response.json({id:'unexpected'});});assert.equal(sends,0);assert.equal(db.sql.prepare('SELECT needs_review FROM notification_outbox').get().needs_review,1);assert.equal(count(db,'inquiries'),1);
 });
 test('staff APIs stay inaccessible without explicit enablement and Access identity',async()=>{const result=await worker.fetch(new Request('https://preprod.example/api/portal/inquiries'),{});assert.equal(result.status,401);});
+test('operator summary translates partial furnishing values into understandable labels',async t=>{
+ const db=database();t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ await worker.fetch(request(payload({fill:0.65,email:''})),environment(db));
+ const row=db.sql.prepare('SELECT id AS inquiry_id,* FROM inquiries').get();
+ assert.match(inquirySummary(row),/Zaplněnost: Částečně vybavené/);
+ row.scope_json=JSON.stringify({...JSON.parse(row.scope_json),fill:0.35});
+ assert.match(inquirySummary(row),/Zaplněnost: Téměř prázdné/);
+});
 test('one damaged notification is retained for review without blocking another inquiry',async t=>{
  const db=database();t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);const env=environment(db);
  await worker.fetch(request(payload({email:''})),env);await worker.fetch(request(payload({email:'',name:'TEST 02',phone:'+420000000002'})),env);

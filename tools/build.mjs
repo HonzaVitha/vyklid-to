@@ -9,7 +9,7 @@ if((await lstat(outputPath).catch(()=>null))?.isSymbolicLink())throw Error('Publ
 await rm(outputPath,{recursive:true,force:true});
 await mkdir(out,{recursive:true});
 // Explicit allowlist: never publish backend source, docs, secrets or staff interfaces.
-for(const name of ['index.html','stehovani.html','brand.svg','intake.js','intake.css','calculator.js','pricing.js','privacy.html','locations.json','lokality.html','agent-info.json'])
+for(const name of ['index.html','stehovani.html','brand.svg','intake.js','intake.css','calculator.js','hosting.js','pricing.js','privacy.html','locations.json','lokality.html','agent-info.json'])
   await copyFile(new URL(name,root),new URL(name,out));
 await cp(new URL('assets/',root),new URL('assets/',out),{recursive:true});
 await cp(new URL('lokalni/',root),new URL('lokalni/',out),{recursive:true});
