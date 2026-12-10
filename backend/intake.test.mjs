@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,readdirSync} from 'node:fs';
+import worker,{normalizeInquiry,PRIVACY_VERSION} from './worker.mjs';
+import {deliverNotifications,inquirySummary} from './notifications.mjs';
+
+function database(){
+ const sql=new DatabaseSync(':memory:');
+ for(const name of readdirSync(new URL('./migrations/',import.meta.url)).sort())sql.exec(readFileSync(new URL('./migrations/'+name,import.meta.url),'utf8'));
+ const db={sql,prepare(query){let args=[];const stmt={bind(...a){args=a;return stmt;},async first(){return sql.prepare(query).get(...args)||null;},async all(){return {results:sql.prepare(query).all(...args)};},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}};},runSync(){return sql.prepare(query).run(...args);}};return stmt;},async batch(statements){sql.exec('BEGIN');try{const results=statements.map(s=>s.runSync());sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}}};
+ return db;
+}
+const payload=(changes={})=>({service:'flat',size:15,fill:1,floor:3,elevator:'small',carry:1,locality:'trebon',address:'TEST ulice 1, Třeboň',postcode:'37901',name:'TEST 01',phone:'+420 000 000 001',email:'test01@example.com',timing:'specific',date:'2099-01-15',note:'TEST – neprovádět zakázku',privacy_ack:true,privacy_version:PRIVACY_VERSION,request_key:crypto.randomUUID(),turnstile_token:'unit-test-token',...changes});
+const environment=DB=>({DB,INQUIRIES_ENABLED:'true',TURNSTILE_SECRET:'unit-only',TURNSTILE_SITE_KEY:'unit-only',PRIVACY_URL:'/privacy.html',MAIL_API_KEY:'unit-only',MAIL_FROM:'TEST <test@example.com>',OPERATOR_EMAIL:'operator@example.com'});
+const request=(x,changes={})=>new Request('https://preprod.example/api/inquiries',{method:'POST',headers:{Origin:'https://preprod.example','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1',...changes},body:JSON.stringify(x)});
+const proof=()=>Response.json({success:true,hostname:'preprod.example',action:'inquiry'});
+const count=(db,table)=>db.sql.prepare('SELECT count(*) AS n FROM '+table).get().n;
+
+test('all migrations apply together without replacing legacy jobs',()=>{const db=database();assert.equal(count(db,'jobs'),0);assert.equal(count(db,'partner_jobs'),0);db.sql.close();});
+test('normalization rejects dates, wrong access and unsupported services',()=>{
+ assert.throws(()=>normalizeInquiry(payload({date:'2099-02-31'})));
+ assert.throws(()=>normalizeInquiry(payload({date:'2000-01-01'})));
+ assert.throws(()=>normalizeInquiry(payload({phone:'hello'})));
+ assert.throws(()=>normalizeInquiry(payload({privacy_version:'old'})));
+ assert.throws(()=>normalizeInquiry(payload({floor:99})));
+ assert.throws(()=>normalizeInquiry(payload({service:'clean'})));
+ assert.equal(normalizeInquiry(payload()).phone,'+420000000001');
+});
+test('real SQL intake commits an inquiry and both outbox rows; retries and new-tab duplicates converge',async t=>{
+ const db=database(),env=environment(db);t.after(()=>db.sql.close());let verifications=0;
+ t.mock.method(globalThis,'fetch',async()=>{verifications++;return proof();});
+ const x=payload();const first=await worker.fetch(request(x),env);assert.equal(first.status,201);const accepted=await first.json();
+ assert.equal(count(db,'inquiries'),1);assert.equal(count(db,'notification_outbox'),2);
+ const retry=await worker.fetch(request({...x,turnstile_token:''}),env);assert.equal(retry.status,200);assert.equal((await retry.json()).inquiry_id,accepted.inquiry_id);assert.equal(verifications,1);
+ const duplicate=await worker.fetch(request({...x,request_key:crypto.randomUUID()}),env);assert.equal(duplicate.status,200);assert.equal((await duplicate.json()).inquiry_id,accepted.inquiry_id);
+ assert.equal(count(db,'inquiries'),1);assert.equal(count(db,'notification_outbox'),2);assert.equal(count(db,'intake_requests'),2);
+ const changed=await worker.fetch(request({...x,note:'different'}),env);assert.equal(changed.status,409);
+});
+test('outbox failure rolls back the inquiry',async t=>{
+ const db=database();t.after(()=>db.sql.close());db.sql.exec("CREATE TRIGGER reject_outbox BEFORE INSERT ON notification_outbox BEGIN SELECT RAISE(FAIL,'unit failure'); END");t.mock.method(globalThis,'fetch',proof);
+ const result=await worker.fetch(request(payload()),environment(db));assert.equal(result.status,503);assert.equal(count(db,'inquiries'),0);assert.equal(count(db,'intake_requests'),0);
+});
+test('optional email creates only operator notification; moving accepts unknown distance with an estimate',async t=>{
+ const db=database();t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ const x=payload({service:'moving',size:2,fill:1,km:null,from:{floor:2,lift:0,carry:1},to:{floor:0,lift:2,carry:0},from_address:'TEST Třeboň',to_address:'TEST Praha',email:'',extras:['Balení věcí']});
+ const response=await worker.fetch(request(x),environment(db));assert.equal(response.status,201);assert.equal(count(db,'notification_outbox'),1);
+ const row=db.sql.prepare('SELECT * FROM inquiries').get();assert.ok(row.estimate_min_czk>0);assert.match(row.scope_json,/from_address/);
+});
+test('origin, body limits, honeypot and Turnstile host/action reject unwanted submissions',async t=>{
+ const db=database();t.after(()=>db.sql.close());const env=environment(db);
+ assert.equal((await worker.fetch(request(payload(),{Origin:'https://attacker.example'}),env)).status,403);
+ assert.equal((await worker.fetch(request(payload({note:'x'.repeat(17000)})),env)).status,413);
+ assert.equal((await worker.fetch(request(payload({website:'spam'})),env)).status,400);
+ t.mock.method(globalThis,'fetch',async()=>Response.json({success:true,hostname:'attacker.example',action:'inquiry'}));
+ assert.equal((await worker.fetch(request(payload()),env)).status,403);
+ assert.equal(count(db,'inquiries'),0);
+});
+test('atomic hourly IP limit blocks excessive attempts',async t=>{
+ const db=database();t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',async()=>Response.json({success:false}));
+ for(let i=0;i<30;i++)assert.equal((await worker.fetch(request(payload()),environment(db))).status,403);
+ const result=await worker.fetch(request(payload()),environment(db));assert.equal(result.status,429);assert.equal(count(db,'inquiries'),0);
+});
+test('provider outage never loses the inquiry; retries deliver both full notifications',async t=>{
+ const db=database();t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);const env=environment(db);
+ await worker.fetch(request(payload()),env);
+ await deliverNotifications(env,async()=>new Response('{}',{status:429}));
+ assert.equal(count(db,'inquiries'),1);assert.equal(db.sql.prepare('SELECT count(*) n FROM notification_outbox WHERE sent_at IS NULL').get().n,2);
+ // Definite rejection remains retryable after long outages and more than ten attempts.
+ db.sql.exec("UPDATE notification_outbox SET attempts=30,created_at=datetime('now','-30 days'),last_attempt=NULL,next_attempt=NULL");
+ const bodies=[];await deliverNotifications(env,async(_url,options)=>{bodies.push(JSON.parse(options.body));assert.match(options.headers['Idempotency-Key'],/^inquiry\//);return Response.json({id:'resend-unit-'+bodies.length});});
+ assert.equal(bodies.length,2);assert.equal(db.sql.prepare('SELECT count(*) n FROM notification_outbox WHERE sent_at IS NOT NULL AND provider_id IS NOT NULL').get().n,2);
+ const operator=bodies.find(b=>b.to[0]==='operator@example.com');assert.match(operator.text,/TEST ulice 1/);assert.match(operator.text,/Vyklízení bytu/);assert.match(operator.text,/3\. patro/);assert.match(operator.text,/2099-01-15/);assert.match(operator.subject,/TEST 01/);
+ assert.ok(bodies.find(b=>b.to[0]==='test01@example.com').text.includes('\n\n'));assert.ok(!bodies[0].text.includes('\\n'));
+ await deliverNotifications(env,async()=>{throw Error('must not resend');});
+});
+test('ambiguous outcome retries under same key, but past provider idempotency window is retained for review',async t=>{
+ const db=database();t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);const env=environment(db);await worker.fetch(request(payload({email:''})),env);
+ const keys=[];const unavailable=async(_url,options)=>{keys.push(options.headers['Idempotency-Key']);throw Error('network timeout');};
+ await deliverNotifications(env,unavailable);db.sql.exec('UPDATE notification_outbox SET last_attempt=NULL,next_attempt=NULL');await deliverNotifications(env,unavailable);assert.equal(keys[0],keys[1]);
+ db.sql.exec("UPDATE notification_outbox SET last_attempt=NULL,next_attempt=NULL,first_attempt=datetime('now','-25 hours')");
+ let sends=0;await deliverNotifications(env,async()=>{sends++;return Response.json({id:'unexpected'});});assert.equal(sends,0);assert.equal(db.sql.prepare('SELECT needs_review FROM notification_outbox').get().needs_review,1);assert.equal(count(db,'inquiries'),1);
+});
+test('staff APIs stay inaccessible without explicit enablement and Access identity',async()=>{const result=await worker.fetch(new Request('https://preprod.example/api/portal/inquiries'),{});assert.equal(result.status,401);});
+test('one damaged notification is retained for review without blocking another inquiry',async t=>{
+ const db=database();t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);const env=environment(db);
+ await worker.fetch(request(payload({email:''})),env);await worker.fetch(request(payload({email:'',name:'TEST 02',phone:'+420000000002'})),env);
+ db.sql.prepare("UPDATE inquiries SET scope_json='invalid' WHERE name='TEST 01'").run();
+ let sends=0;await deliverNotifications(env,async()=>{sends++;return Response.json({id:'provider-valid'})});
+ assert.equal(sends,1);assert.equal(count(db,'inquiries'),2);assert.equal(db.sql.prepare('SELECT count(*) n FROM notification_outbox WHERE needs_review=1').get().n,1);
+});

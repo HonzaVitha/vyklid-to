@@ -1,0 +1,12 @@
+{
+  "name": "vyresime-to",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test backend/*.test.mjs",
+    "check": "npm run build && wrangler deploy --dry-run --config backend/wrangler.example.jsonc",
+    "dev": "npm run build && wrangler dev --config backend/wrangler.example.jsonc"
+  },
+  "devDependencies": { "wrangler": "4.151.0" }
+}

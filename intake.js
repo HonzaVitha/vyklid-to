@@ -1,0 +1,122 @@
+import {estimate} from './pricing.js';
+
+const moving=!!document.getElementById('moving');
+const form=document.getElementById(moving?'moving':'result');
+const send=moving?document.getElementById('moving-send'):form.querySelector('button[type=submit]');
+const receipt=document.getElementById(moving?'moving-receipt':'receipt');
+if(moving)form.querySelector('button[type=submit]').after(receipt);
+const live=document.getElementById(moving?'moving-live':'live-inquiry');
+const widgetElement=document.getElementById(moving?'moving-turnstile':'turnstile');
+let config=null,widget=null,busy=false,complete=false;
+send.disabled=true;send.classList.add('intake-send');
+receipt.classList.add('intake-status');
+const status=(message,state='info')=>{receipt.textContent=message;receipt.dataset.state=state;};
+const field=(name)=>moving?form.elements[name]:document.getElementById(name);
+const value=name=>field(name).value.trim();
+const pick=name=>field(name).selectedIndex;
+const consent=document.querySelector(moving?'input[name=privacy]':'#privacy-ack');
+const privacyLink=document.getElementById(moving?'moving-privacy':'privacy-link');
+const honeypot=document.createElement('label');honeypot.className='intake-honeypot';honeypot.setAttribute('aria-hidden','true');
+honeypot.innerHTML='Toto pole nevyplňujte<input name="website" tabindex="-1" autocomplete="off">';
+form.append(honeypot);
+const date=field('date');date.min=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Prague'});
+
+// First-party events only. No trackers, click IDs, contacts or cookies are sent to ad vendors.
+window.dataLayer=window.dataLayer||[];
+window.dataLayer.push(['consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'}]);
+function event(name,service,id){window.dataLayer.push({event:name,service,environment:'preproduction',...(id?{event_id:id}:{})});}
+
+function scope(){
+ if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i),carry:pick('carry'+i)});return {service:'moving',size:pick('size'),fill:pick('fill'),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:value('locality'),extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
+ const service=document.querySelector('.option.active').dataset.type;
+ return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:field('combined').checked,locality:value('locality'),address:value('address')};
+}
+function allowedService(){const id=moving?'moving':document.querySelector('.option.active').dataset.type;return config?.services.includes(id);}
+function updateSend(){send.disabled=busy||complete||!config||!allowedService();if(config&&!allowedService())status('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.','info');}
+
+if(moving){
+ const calculateButton=form.querySelector('button[type=submit]');
+ calculateButton.type='button';
+ const timing=field('timing');
+ timing.onchange=()=>{const specific=pick('timing')===3;date.disabled=!specific;date.required=specific;document.getElementById('date-label').hidden=!specific;if(!specific)date.value='';};
+ const contactNames=['customer','phone','email','postcode','note','privacy'];
+ contactNames.forEach(name=>field(name).disabled=true);
+ field('phone').pattern='[+0-9 ()-]{9,24}';field('postcode').pattern='[0-9]{3} ?[0-9]{2}';field('postcode').autocomplete='postal-code';
+ const calculate=e=>{
+  e.preventDefault();
+  if(!['from','to','km','date'].every(name=>field(name).reportValidity()))return;
+  let quote;try{quote=estimate(scope());}catch{status('Zkontrolujte rozsah, vzdálenost a přístup do obou míst.','error');return;}
+  const result=document.getElementById('result');result.hidden=false;
+  result.textContent='Orientační cena: '+quote.min_czk.toLocaleString('cs-CZ')+'–'+quote.max_czk.toLocaleString('cs-CZ')+' Kč'+(quote.transport_excluded?' bez dopravy (vzdálenost upřesníme)':'')+'. Konečnou nabídku včetně daní a dalších služeb potvrdíme individuálně.';
+  event('estimate_completed','moving');
+  if(config){live.hidden=false;contactNames.forEach(name=>field(name).disabled=false);['customer','phone','postcode','privacy'].forEach(name=>field(name).required=true);ensureWidget();event('inquiry_start','moving');}
+  result.focus({preventScroll:true});result.scrollIntoView({block:'nearest'});
+ };
+ calculateButton.addEventListener('click',calculate);
+ form.onsubmit=e=>{e.preventDefault();if(config&&!live.hidden)submit(e);else calculate(e);};
+}else{
+ document.getElementById('next').addEventListener('click',()=>{if(form.style.display==='block'){ensureWidget();event('inquiry_start',document.querySelector('.option.active').dataset.type);}});
+ document.querySelectorAll('.option').forEach(button=>button.addEventListener('click',updateSend));
+}
+
+async function initialize(){
+ try{
+  const response=await fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(12000)});
+  if(!response.ok)throw Error();
+  const cfg=await response.json();
+  if(!cfg.inquiries_enabled||!cfg.turnstile_site_key||!cfg.privacy_version)throw Error();
+  const privacy=new URL(cfg.privacy_url,location.origin);
+  if(privacy.origin!==location.origin)throw Error();
+  const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;
+  await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;document.head.append(script);});
+  config=cfg;privacyLink.href=privacy.href;consent.required=true;
+  if(!moving)live.hidden=false;
+  status('Poptávku odešleme bezpečně k individuálnímu potvrzení ceny a termínu.');updateSend();
+ }catch{
+  status('Online odesílání je nyní nedostupné. Vyplněné údaje ponechte na stránce a zkuste znovu načíst připojení.','error');
+  const retry=document.createElement('button');retry.type='button';retry.textContent='Znovu ověřit připojení';retry.onclick=()=>{retry.remove();initialize();};receipt.after(retry);
+ }
+}
+function ensureWidget(){
+ if(!config||widget!==null)return;
+ widget=window.turnstile.render(widgetElement,{sitekey:config.turnstile_site_key,action:'inquiry',language:'cs',
+  'error-callback':()=>{status('Ověření proti spamu se nepodařilo. Zkontrolujte připojení a zkuste odeslání znovu.','error');},
+  'expired-callback':()=>{status('Ověření proti spamu vypršelo. Obnovuje se.');window.turnstile.reset(widget);}
+ });
+}
+async function stableKey(payload){
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload)));
+ const signature=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+ const storageKey='vyresime.pending.'+(moving?'moving':'clearance');
+ let saved;try{saved=JSON.parse(sessionStorage.getItem(storageKey));}catch{}
+ if(saved?.signature!==signature)saved={key:crypto.randomUUID(),signature};
+ try{sessionStorage.setItem(storageKey,JSON.stringify(saved));}catch{}
+ return saved.key;
+}
+async function submit(e){
+ e.preventDefault();
+ if(busy||complete)return;
+ if(!config||!allowedService()){updateSend();return;}
+ if(!form.reportValidity())return;
+ ensureWidget();
+ const token=widget!==null?window.turnstile.getResponse(widget):'';
+ if(!token){status('Počkejte prosím na dokončení ověření proti spamu.','error');return;}
+ if(!consent.checked){status('Potvrďte seznámení s informacemi o zpracování údajů.','error');consent.focus();return;}
+ const payload={...scope(),name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:value('note'),timing:moving?['asap','week','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked').value,privacy_ack:true,privacy_version:config.privacy_version,website:form.elements.website.value};
+ payload.date=payload.timing==='specific'?value('date'):null;
+ busy=true;updateSend();status('Odesíláme poptávku…');
+ try{
+  payload.request_key=await stableKey(payload);payload.turnstile_token=token;
+  const response=await fetch('/api/inquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)});
+  const result=await response.json();
+  if(!response.ok||result.accepted!==true||!result.inquiry_id)throw Error(result.error||'Přijetí se nepodařilo potvrdit. Zkuste znovu odeslat stejné údaje.');
+  complete=true;
+  status('Děkujeme, poptávku jsme přijali. Číslo: '+result.inquiry_id+'. Ozveme se s upřesněním ceny a termínu.'+(payload.email?' Potvrzení Vám pošleme také e-mailem.':''),'success');
+  if(result.new_inquiry)event('generate_lead',payload.service,result.inquiry_id);
+  const another=document.createElement('a');another.href=moving?'./stehovani.html#rozsah':'./#kalkulace';another.textContent='Zadat další poptávku';another.onclick=()=>location.reload();receipt.after(another);
+  receipt.focus({preventScroll:true});receipt.scrollIntoView({block:'nearest'});
+ }catch(error){status(error.message==='Failed to fetch'||error.name==='TimeoutError'?'Přijetí se nepodařilo potvrdit kvůli připojení. Zkuste znovu odeslat stejné údaje; případnou duplicitu sloučíme.':error.message,'error');}
+ finally{busy=false;updateSend();if(widget!==null&&!complete)window.turnstile.reset(widget);}
+}
+if(moving)send.addEventListener('click',submit);else form.addEventListener('submit',submit);
+initialize();

@@ -1,0 +1,70 @@
+const services={moving:'Stěhování',item:'Odvoz nábytku',flat:'Vyklízení bytu',house:'Vyklízení domu',cellar:'Vyklízení sklepa / garáže'};
+const timing={asap:'Co nejdříve',week:'Během týdne',flexible:'Nespěchám',specific:'Konkrétní datum'};
+const movingSizes=['Jednotlivé kusy nábytku','1+kk / 1+1','2+kk / 2+1','3+kk / 3+1','4+kk a větší','Rodinný dům','Kancelář'];
+const clearanceSizes={item:{1:'Jeden menší kus',2.5:'Sedačka / velká skříň',4:'Několik kusů nábytku',8:'Celá místnost'},flat:{7:'1+kk / 1 místnost',10:'1+1 / 2+kk',15:'2+1 / 3+kk',20:'3+1 / 4+kk',26:'4+1 / 5+kk',34:'5+1 a větší'},house:{15:'1–2 místnosti',24:'3–4 místnosti',36:'5–6 místností',48:'7 a více místností'},cellar:{3:'Malý sklep',6:'Větší sklep',12:'Garáž',20:'Velká půda / dvojgaráž'}};
+const carry=['Do 10 m','11–30 m','31–60 m','Nad 60 m / nejasné'];
+const lift=['Bez výtahu','Osobní výtah','Velký výtah'];
+export function inquirySummary(row){
+ const s=JSON.parse(row.scope_json);
+ const access=(label,a)=>`${label}: ${a.floor===0?'přízemí':a.floor+'. patro'}, ${lift[a.lift]}, vzdálenost k vozidlu ${carry[a.carry]}`;
+ const scope=row.service==='moving'?[
+  'Rozsah: '+movingSizes[s.size],
+  'Vybavení: '+['Jen část vybavení','Běžně vybavený prostor','Hodně vybavený prostor'][s.fill],
+  'Nakládka: '+s.from_address,'Vykládka: '+s.to_address,
+  'Vzdálenost: '+(s.km===null?'neznámá – odhad nezahrnuje dopravu':s.km+' km'),
+  access('Přístup při nakládce',s.from),access('Přístup při vykládce',s.to),
+  'Další služby: '+(s.extras?.join(', ')||'žádné')
+ ]:[
+  'Místo realizace: '+s.address,'Rozsah: '+clearanceSizes[row.service]?.[s.size],
+  'Zaplněnost: '+({'.35':'Téměř prázdné','.65':'Částečně vybavené',1:'Běžně vybavené',1.5:'Hodně vybavené',2:'Silně zaplněné'}[s.fill]||s.fill),
+  access('Přístup',{floor:s.floor,lift:{none:0,small:1,large:2}[s.elevator],carry:s.carry}),
+  'Zájem o další služby: '+(s.combined?'ano – viz poznámka':'ne')
+ ];
+ return [
+  'Číslo poptávky: '+row.inquiry_id,'Přijato: '+row.created_at+' UTC',
+  'Služba: '+(services[row.service]||row.service),'Jméno: '+row.name,'Telefon: '+row.phone,
+  'E-mail: '+(row.email||'neuveden'),'PSČ: '+row.postcode,'Lokalita: '+(s.locality||'jiná / neuvedena'),
+  'Požadovaný termín: '+timing[row.timing]+(row.preferred_date?' – '+row.preferred_date:''),
+  ...scope,'Orientační cena: '+row.estimate_min_czk.toLocaleString('cs-CZ')+'–'+row.estimate_max_czk.toLocaleString('cs-CZ')+' Kč',
+  'Cenu, dopravu, daňový režim a dostupnost termínu je nutné individuálně potvrdit.',
+  'Poznámka: '+(row.note||'bez poznámky'),'Verze kalkulace: '+row.pricing_version,
+  'Informace o ochraně údajů: '+row.privacy_version
+ ].join('\n');
+}
+export async function deliverNotifications(env,fetcher=fetch){
+ if(!env.DB||!env.MAIL_API_KEY||!env.MAIL_FROM||!env.OPERATOR_EMAIL)return;
+ const rows=await env.DB.prepare("SELECT o.*,i.email,i.name,i.phone,i.service,i.postcode,i.scope_json,i.timing,i.preferred_date,i.note,i.estimate_min_czk,i.estimate_max_czk,i.created_at,i.pricing_version,i.privacy_version FROM notification_outbox o JOIN inquiries i ON i.id=o.inquiry_id WHERE o.sent_at IS NULL AND o.needs_review=0 AND (o.next_attempt IS NULL OR o.next_attempt<=CURRENT_TIMESTAMP) AND (o.last_attempt IS NULL OR o.last_attempt<datetime('now','-2 minutes')) ORDER BY o.created_at,o.kind DESC LIMIT 10").all();
+ for(const row of rows.results||[]){
+  // Resend's idempotency window is 24h. Unknown outcomes past 23h need reconciliation,
+  // not a blind resend. The inquiry and notification remain permanently recorded.
+  if(row.ambiguous&&row.first_attempt&&Date.parse(row.first_attempt+'Z')<Date.now()-23*3600000){
+   await env.DB.prepare("UPDATE notification_outbox SET needs_review=1,last_error='ambiguous_delivery_review_required' WHERE inquiry_id=? AND kind=? AND sent_at IS NULL").bind(row.inquiry_id,row.kind).run();
+   console.error('notification_review_required',row.inquiry_id,row.kind);continue;
+  }
+  const claim=await env.DB.prepare("UPDATE notification_outbox SET attempts=attempts+1,last_attempt=CURRENT_TIMESTAMP,first_attempt=COALESCE(first_attempt,CURRENT_TIMESTAMP) WHERE inquiry_id=? AND kind=? AND sent_at IS NULL AND needs_review=0 AND (last_attempt IS NULL OR last_attempt<datetime('now','-2 minutes')) AND (next_attempt IS NULL OR next_attempt<=CURRENT_TIMESTAMP)").bind(row.inquiry_id,row.kind).run();
+  if(claim.meta?.changes!==1)continue;
+  const customer=row.kind==='customer';
+  const subject=customer?'Děkujeme za poptávku – Vyřešíme.to':`Nová poptávka – ${services[row.service]} – ${row.name.replace(/[\r\n]/g,' ')} – Vyřešíme.to`;
+  let summary;
+  try{summary=inquirySummary(row)}catch{
+   await env.DB.prepare("UPDATE notification_outbox SET needs_review=1,last_error='invalid_notification_data' WHERE inquiry_id=? AND kind=? AND sent_at IS NULL").bind(row.inquiry_id,row.kind).run();
+   console.error('notification_data_review_required',row.inquiry_id,row.kind);continue;
+  }
+  const body=(customer?'Dobrý den,\n\nděkujeme za Vaši poptávku. V pořádku jsme ji přijali. Ozveme se s upřesněním ceny a termínu. Poptávka je nezávazná a zatím nepotvrzuje rezervaci.\n\n':'Nová poptávka je trvale uložená v databázi.\n\n')+summary+'\n\nVyřešíme.to\nKontakt: '+env.OPERATOR_EMAIL;
+  let error='network_unknown',ambiguous=1;
+  try{
+   const response=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':'inquiry/'+row.inquiry_id+'/'+row.kind},body:JSON.stringify({from:env.MAIL_FROM,to:[customer?row.email:env.OPERATOR_EMAIL],reply_to:customer?env.OPERATOR_EMAIL:(row.email||env.OPERATOR_EMAIL),subject,text:body}),signal:AbortSignal.timeout(15000)});
+   const result=await response.json().catch(()=>null);
+   if(response.ok&&typeof result?.id==='string'){
+    await env.DB.prepare("UPDATE notification_outbox SET sent_at=CURRENT_TIMESTAMP,provider_id=?,last_error=NULL,next_attempt=NULL,ambiguous=0 WHERE inquiry_id=? AND kind=?").bind(result.id,row.inquiry_id,row.kind).run();
+    continue;
+   }
+   error='provider_http_'+response.status;
+   // Definite validation / auth / quota rejection can be retried after any outage length.
+   // Server errors and missing IDs may mean the provider accepted the message.
+   ambiguous=response.status>=400&&response.status<500&&response.status!==409?0:1;
+  }catch{/* No contacts or provider response bodies in logs. */}
+  const delay=Math.min(60,2**Math.min(row.attempts+1,6));
+  await env.DB.prepare("UPDATE notification_outbox SET last_error=?,ambiguous=MAX(ambiguous,?),next_attempt=datetime('now',?),first_attempt=CASE WHEN ambiguous=0 AND ?=0 THEN NULL ELSE first_attempt END WHERE inquiry_id=? AND kind=?").bind(error,ambiguous,'+'+delay+' minutes',ambiguous,row.inquiry_id,row.kind).run();
+ }
+}

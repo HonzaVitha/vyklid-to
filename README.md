@@ -1,0 +1,50 @@
+# Vyřešíme.to
+
+Zákaznický web Jana Vithy (IČO 88542190) pro získávání nezávazných poptávek a jejich zprostředkování externím dodavatelům. Začíná stěhováním a vyklízením v jižních Čechách a Praze. Cílem jsou domácnosti i menší firmy. UI je česky, srozumitelné, klidné; zachovává původní logo a zeleno-krémový vzhled.
+
+## Stav a přejímka
+
+- Předprodukční adresa: https://vyresime-to-preprod.honzavitha.workers.dev/
+- Doména `vyresime.to` zatím není připojená. Indexování a reklamní měření jsou vypnuté.
+- Aktuální důkazy a zbývající kroky: [docs/preproduction.md](docs/preproduction.md).
+- Hotovo znamená: 5 stěhování + 5 vyklízení odeslaných skutečnými formuláři, uložených v D1 a ověřených ve schránce provozovatele. Samotné unit testy nebo stav poskytovatele e-mailů tuto přejímku nenahrazují.
+
+## Stack a spuštění
+
+Statické HTML/CSS/JavaScript moduly, Cloudflare Workers + Assets, SQLite v Cloudflare D1, Cloudflare Turnstile a Resend. Bez aplikačního frameworku, Dockeru nebo databázového serveru. Node >=22, Wrangler 4.151.0. Veřejný formulář nevyžaduje účet; základy portálů používají Cloudflare Access a serverové role, ve veřejné předprodukci jsou vypnuté.
+
+```sh
+npm ci
+npm test
+npm run check
+npm run dev
+```
+
+`npm run check` sestaví veřejné soubory a provede zkušební build Workeru. Samostatný lint ani TypeScript projekt nepoužívá. Pro funkční lokální databázi použijte soukromou konfiguraci dle [postupu nasazení](docs/preproduction.md), poté `npx wrangler d1 migrations apply DB --local --config backend/wrangler.jsonc`. Ukázková konfigurace je úmyslně vypnutá a neobsahuje skutečné přístupy.
+
+## Soubory
+
+- `index.html`, `calculator.js`: původní vzhled a kalkulačka vyklízení.
+- `stehovani.html`, `intake.js`, `intake.css`: zákaznický postup, kontakty, termín, ochrana před spamem a skutečné odeslání obou formulářů.
+- `pricing.js`: společný výpočet frontend/backend. Vzdálenost u stěhování není povinná; bez ní je cena výslovně bez dopravy.
+- `privacy.html`: informace správce, zpracování údajů a kontakt.
+- `backend/worker.mjs`, `backend/notifications.mjs`: veřejné API, trvalé uložení a e-mailová fronta.
+- `backend/migrations/`: postupné migrace. Historické tabulky zůstávají zachované; rozpracovaný partnerský model používá `partner_jobs`.
+- `backend/portal.mjs`, `admin.html`, `partner.html`: dřívější základy portálů; nyní se dále nevyvíjejí a staff HTML se nezahrnuje do nasazení.
+- `assets/`: původní ilustrační fotografie a písma poskytovaná místně; licence písem jsou přiložené.
+- `lokalni/`: dřívější místní vstupní stránky; před veřejnou indexací vyžadují kontrolu skutečného obsahu a pokrytí.
+- `tools/build.mjs`: veřejný build podle explicitního seznamu; nikdy nekopíruje celý repozitář.
+
+## Pravidla fungování
+
+Cena i termín jsou nezávazné a potvrzují se individuálně. Žádné tvrzení o volné kapacitě, falešné recenze ani reference. Kontakty se požadují až po kalkulaci. Úklid, zahrady a samostatný odvoz odpadu jsou plánované služby.
+
+Každá přijatá poptávka má UUID a ve stejné databázové transakci vznikají potřebné e-mailové notifikace. Opakování téhož odeslání vrací stejné číslo; stejné údaje z jiné karty se během 15 minut slučují. Výpadek Resendu nebrání přijetí, pokud je konfigurace služby přítomná. Nejisté doručení po vypršení idempotentního okna vyžaduje dohledání v Resendu; záznam zůstává v D1.
+
+Dodavatelům se zpočátku neúčtují vstupní poplatky ani kredit; provize se fakturuje po dokončené zakázce. Případný kredit po 3–4 úspěšných zakázkách je budoucí možnost, nikoli nově vyvinutá funkce.
+
+## Rozhodnutí
+
+- 10.–11. 12. 2026: zachovat původní statický frontend; pro příjem poptávek využít již rozpracovaný Worker/D1/Resend. Důvod: GitHub Pages nemůže sám obsloužit serverové ukládání a tajné přístupy.
+- Samostatné předprodukční resources a vypnuté portály. Databáze je společným základem budoucích tří rozhraní; strukturované API je připravené k dalšímu rozšíření. MCP konektor nyní není implementovaný.
+- Neaktivovat sledovací skripty ani sběr reklamních identifikátorů bez skutečné konfigurace účtů a odpovídajícího výběru souhlasu. Událost `generate_lead` vzniká až po potvrzeném novém uložení a nese UUID, nikoli kontakt.
