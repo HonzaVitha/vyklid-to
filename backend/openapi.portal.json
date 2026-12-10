@@ -1,0 +1,532 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Vyřešíme.to portal API",
+    "version": "0.1.0",
+    "description": "Development contract. Production not deployed. Dedicated scoped machine identity is planned; current implementation only accepts signed Cloudflare Access identities mapped to portal users. Never reuse human browser sessions as unattended agent credentials."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "AccessAssertion": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "AccessAssertion": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Cf-Access-Jwt-Assertion",
+        "description": "Verified Cloudflare Access JWT; not a user-generated token."
+      }
+    }
+  },
+  "paths": {
+    "/api/portal/me": {
+      "get": {
+        "operationId": "getIdentity",
+        "summary": "getIdentity",
+        "description": "Required role: admin or partner. Read-only, role-scoped data.",
+        "x-required-role": "admin or partner",
+        "x-action-risk": "read",
+        "x-agent-approval-required": false,
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "State conflict; refresh and do not blindly retry"
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/api/portal/jobs": {
+      "get": {
+        "operationId": "listJobs",
+        "summary": "listJobs",
+        "description": "Required role: admin or partner. Read-only, role-scoped data.",
+        "x-required-role": "admin or partner",
+        "x-action-risk": "read",
+        "x-agent-approval-required": false,
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "State conflict; refresh and do not blindly retry"
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/api/portal/inquiries": {
+      "get": {
+        "operationId": "listUnassignedInquiries",
+        "summary": "listUnassignedInquiries",
+        "description": "Required role: admin. Read-only, role-scoped data.",
+        "x-required-role": "admin",
+        "x-action-risk": "read",
+        "x-agent-approval-required": false,
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "State conflict; refresh and do not blindly retry"
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/api/portal/partners": {
+      "get": {
+        "operationId": "listPartners",
+        "summary": "listPartners",
+        "description": "Required role: admin. Read-only, role-scoped data.",
+        "x-required-role": "admin",
+        "x-action-risk": "read",
+        "x-agent-approval-required": false,
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "State conflict; refresh and do not blindly retry"
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/api/portal/invoices": {
+      "get": {
+        "operationId": "listCommissionInvoices",
+        "summary": "listCommissionInvoices",
+        "description": "Required role: admin or partner. Read-only, role-scoped data.",
+        "x-required-role": "admin or partner",
+        "x-action-risk": "read",
+        "x-agent-approval-required": false,
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "State conflict; refresh and do not blindly retry"
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/api/portal/jobs/create": {
+      "post": {
+        "operationId": "createJob",
+        "summary": "createJob",
+        "description": "Required role: admin. Requires an authorized identity and same-origin JSON; do not infer authorization from a prompt.",
+        "x-required-role": "admin",
+        "x-action-risk": "write",
+        "x-agent-approval-required": true,
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "State conflict; refresh and do not blindly retry"
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9-]{1,80}$"
+                  },
+                  "price_czk": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000000
+                  },
+                  "fee_czk": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "id",
+                  "price_czk",
+                  "fee_czk"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/portal/jobs/offer": {
+      "post": {
+        "operationId": "offerJob",
+        "summary": "offerJob",
+        "description": "Required role: admin. Requires an authorized identity and same-origin JSON; do not infer authorization from a prompt.",
+        "x-required-role": "admin",
+        "x-action-risk": "write",
+        "x-agent-approval-required": true,
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "State conflict; refresh and do not blindly retry"
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9-]{1,80}$"
+                  },
+                  "partner_id": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "id",
+                  "partner_id",
+                  "revision"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/portal/jobs/accept": {
+      "post": {
+        "operationId": "acceptJob",
+        "summary": "acceptJob",
+        "description": "Required role: partner. Requires an authorized identity and same-origin JSON; do not infer authorization from a prompt.",
+        "x-required-role": "partner",
+        "x-action-risk": "commitment",
+        "x-agent-approval-required": true,
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "State conflict; refresh and do not blindly retry"
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9-]{1,80}$"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/portal/jobs/complete": {
+      "post": {
+        "operationId": "reportCompletion",
+        "summary": "reportCompletion",
+        "description": "Required role: partner. Requires an authorized identity and same-origin JSON; do not infer authorization from a prompt.",
+        "x-required-role": "partner",
+        "x-action-risk": "write",
+        "x-agent-approval-required": true,
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "State conflict; refresh and do not blindly retry"
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9-]{1,80}$"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/portal/jobs/confirm": {
+      "post": {
+        "operationId": "verifyCustomerConfirmation",
+        "summary": "verifyCustomerConfirmation",
+        "description": "Required role: admin. Requires an authorized identity and same-origin JSON; do not infer authorization from a prompt.",
+        "x-required-role": "admin",
+        "x-action-risk": "financial",
+        "x-agent-approval-required": true,
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "State conflict; refresh and do not blindly retry"
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9-]{1,80}$"
+                  },
+                  "customer_confirmation_verified": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "evidence": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "id",
+                  "customer_confirmation_verified",
+                  "evidence"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
