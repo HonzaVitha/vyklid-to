@@ -4,6 +4,7 @@ Zákaznický web Jana Vithy (IČO 88542190) pro získávání nezávazných popt
 
 ## Stav a přejímka
 
+- Jediný [živý projektový plán F1–F9](https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c); pravidla pro pokračování agentů jsou v [AGENTS.md](AGENTS.md).
 - Předprodukční adresa: https://vyresime-to-preprod.honzavitha.workers.dev/
 - Doména `vyresime.to` zatím není připojená. Indexování a reklamní měření jsou vypnuté.
 - Přejímka 11.12.2026: 10/10 skutečných UI odeslání, 10/10 v D1, 10/10 operátorských e-mailů a 10/10 zákaznických poděkování ověřeno ve schránce.
@@ -12,7 +13,7 @@ Zákaznický web Jana Vithy (IČO 88542190) pro získávání nezávazných popt
 
 ## Stack a spuštění
 
-Statické HTML/CSS/JavaScript moduly, Cloudflare Workers + Assets, SQLite v Cloudflare D1, Cloudflare Turnstile a Resend. Bez aplikačního frameworku, Dockeru nebo databázového serveru. Node >=22, Wrangler 4.151.0. Veřejný formulář nevyžaduje účet; základy portálů používají Cloudflare Access a serverové role, ve veřejné předprodukci jsou vypnuté.
+Statické HTML/CSS/JavaScript moduly, Cloudflare Workers + Assets, SQLite v Cloudflare D1, Cloudflare Turnstile a Resend. Bez aplikačního frameworku, Dockeru nebo databázového serveru. Node >=22.19.0 (CI: 24), Wrangler 4.173.1. Veřejný formulář nevyžaduje účet; základy portálů používají Cloudflare Access a serverové role, ve veřejné předprodukci jsou vypnuté.
 
 ```sh
 npm ci
@@ -44,6 +45,8 @@ Cena i termín jsou nezávazné a potvrzují se individuálně. Žádné tvrzen�
 Každá přijatá poptávka má UUID a ve stejné databázové transakci vznikají potřebné e-mailové notifikace. Opakování téhož odeslání vrací stejné číslo; stejné údaje z jiné karty se během 15 minut slučují. Výpadek Resendu nebrání přijetí, pokud je konfigurace služby přítomná. Nejisté doručení po vypršení idempotentního okna vyžaduje dohledání v Resendu; záznam zůstává v D1.
 
 Dodavatelům se zpočátku neúčtují vstupní poplatky ani kredit; provize se fakturuje po dokončené zakázce. Případný kredit po 3–4 úspěšných zakázkách je budoucí možnost, nikoli nově vyvinutá funkce.
+
+Jan 11.12.2026 potvrdil přímou smlouvu zákazníka s dodavatelem a roli Vyřešíme.to jako zprostředkovatele. Minimum a provize se sjednávají individuálně před každou zakázkou podle nákladů a marže. Potvrzení dodavatelé zatím nejsou; uvedené regiony jsou plánované, skutečné pokrytí se musí doložit před ostrým spuštěním. Právní kontrola smluv a pravidel zůstává ve F4.
 
 ## Rozhodnutí
 
