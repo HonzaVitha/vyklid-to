@@ -14,6 +14,7 @@ const status=(message,state='info')=>{receipt.textContent=message;receipt.datase
 const field=(name)=>moving?form.elements[name]:document.getElementById(name);
 const value=name=>field(name).value.trim();
 const pick=name=>field(name).selectedIndex;
+if(moving){const locality=new URLSearchParams(location.search).get('locality');if([...field('locality').options].some(option=>option.value===locality))field('locality').value=locality;}
 const consent=document.querySelector(moving?'input[name=privacy]':'#privacy-ack');
 const privacyLink=document.getElementById(moving?'moving-privacy':'privacy-link');
 const honeypot=document.createElement('label');honeypot.className='intake-honeypot';honeypot.setAttribute('aria-hidden','true');

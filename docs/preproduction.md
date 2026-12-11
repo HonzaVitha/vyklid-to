@@ -20,6 +20,7 @@ Vlastník realizace: aktuální relace Codex. Zadavatel/provozovatel: Jan Vitha.
 - **10/10** úplných operátorských e-mailů fyzicky načtených ve schránce provozovatele; **10/10** poděkování načtených na kontrolovaných testovacích zákaznických aliasech. Všech 20 zpráv je v Doručených. Fronta má 20 potvrzených provider ID, 0 neodeslaných a 0 čekajících na dohledání.
 - Každé viditelné UUID z browseru bylo porovnáno s D1 a oběma e-maily. Kontrola zahrnovala adresáta, Reply-To, kontakty, termín, adresy, přístup, zaplněnost, doplňkové požadavky, poznámku, orientační cenu i SPF/DKIM.
 - Poslední TEST10 ověřil finální klientské vydání `39199974-36dc-44ad-bda3-aa242f913d88`: skutečný viewport **390 × 844**, scrollWidth390 před i po odeslání, živý Turnstile a jediný klik po automatickém zpřístupnění tlačítka. Bez konzolových chyb aplikačního originu; viewport obnoven.
+- Původní GitHub Pages adresa byla po sloučení skutečně ověřena v prohlížeči: úvod i stránka stěhování přesměrují na Worker se zachováním parametrů a sekce. Předvyplnění známé lokality z odkazu (Třeboň) prošlo; neznámý parametr ponechá výchozí volbu.
 - `npm run check` prošel i pro finální klientskou verzi. Veřejný intake.js byl zpětně porovnán hashem se zdrojem.
 
 | Test | Služba | Viditelné UUID | D1 | Operátorský e-mail | Poděkování |
@@ -41,7 +42,7 @@ Jde výhradně o fiktivní kontakty TEST01–10 s poznámkou, že zakázka nemá
 
 První tři dvojice zpráv dorazily do spamu, přestože SPF i DKIM prošly. Po ověření skutečného odesílatele byly cíleně přesunuty do Doručených. Nebyl vytvořen plošný antispamový filtr ani rozšiřována OAuth oprávnění.
 
-V DNS před úpravou neexistoval DMARC pro odesílací doménu ani její parent. Přidán jediný nový TXT `_dmarc.letenky.calverdeneditorial.com` s obsahem `v=DMARC1; p=none;`; původní SPF/DKIM zůstaly zachované. Nejde o zamítací politiku. Zápis byl zpětně ověřen v Cloudflare a ve veřejném DNS. Gmail už potvrdil i DMARC u operátorských zpráv TEST06 a TEST09; při zkoušce se výsledky mezi jednotlivými doručovacími servery ještě lišily kvůli postupnému načítání nového DNS záznamu. TEST04–10 byly od začátku v Doručených bez ručního přesouvání. Kombinace opravy DNS a pozitivního zařazení prvních zpráv není důkazem, který z těchto kroků samostatně způsobil změnu; budoucí klasifikaci všech cizích schránek nelze zaručit.
+V DNS před úpravou neexistoval DMARC pro odesílací doménu ani její parent. Přidán jediný nový TXT `_dmarc.letenky.calverdeneditorial.com` s obsahem `v=DMARC1; p=none;`; původní SPF/DKIM zůstaly zachované. Nejde o zamítací politiku. Zápis byl zpětně ověřen v Cloudflare a ve veřejném DNS. Gmail už potvrdil i DMARC u operátorských zpráv TEST06 a TEST09; při zkoušce se výsledky mezi jednotlivými doručovacími servery ještě lišily a veřejné resolvery vracely během propagace rozdílné stavy DNS. TEST04–10 byly od začátku v Doručených bez ručního přesouvání. Kombinace opravy DNS a pozitivního zařazení prvních zpráv není důkazem, který z těchto kroků samostatně způsobil změnu; budoucí klasifikaci všech cizích schránek nelze zaručit.
 
 Při přejímce byl doladěn čitelný popis částečného zaplnění v e-mailu a zpřístupnění tlačítka po dokončení Turnstile. Zbylým plánovaným krokem je připojení vlastní domény a následná kontrola indexování a případných reklamních účtů.
 
