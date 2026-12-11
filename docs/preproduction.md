@@ -1,5 +1,11 @@
 # Předprodukce – evidence a provoz
 
+## Sdílení kalkulace stěhování — 11.12.2026 (předprodukce)
+
+- Nasazeno ve Worker verzi `f79e22fb-d787-443a-8640-20fa3dab4a78`, předchozí nasazení této změny `63bf66c1-9524-42a2-9d78-1eacba9349e4`. Sdílení orientační ceny je dostupné CZ/EN: kopírovací tlačítko a odkaz e-mailu vytvářejí URL se stabilními indexy voleb. Odkaz obnovuje rozsah, vzdálenost, patra, výtahy, přenášení, doplňkové služby a lokalitu a přepočítá odhad. Neobsahuje přesné adresy, kontakty, PSČ, poznámku ani termín. Příjemce může následně sám zvolit pokračování k nezávazné poptávce; potvrzovací formulář se neotevře automaticky.
+- Kontroly: `npm test` 21/21 a `npm run check` (build + Wrangler dry-run) prošly. Nasazení nevyžadovalo migraci databáze. HTTP HEAD na CZ/EN stránkách stěhování, `/intake.js` a `/api/health` vrátil 200; stránky zachovávají `X-Robots-Tag: noindex`.
+- **Prohlížečová kontrola:** skutečná předprodukční UI ověřena v CZ i EN. Odkaz s volebními indexy obnovil 2+kk, standardní vybavení, Třeboň, 20 km, oba přístupy a zobrazil orientační odhad 3 600–5 200 Kč/CZK. V EN tlačítko ohlásilo „Link copied.“; obsah schránky nebylo možné nezávisle přečíst. Sdílecí URL v kontrolovaném odkazu neobsahovala přesné adresy ani kontakty. Mobilní viewport, obsah schránky a odeslání navazující poptávky v této přejímce ověřeny nebyly. Automatické kontroly zahrnují jazykovou paritu a vyloučení soukromých polí.
+
 Vlastník realizace: aktuální relace Codex. Zadavatel/provozovatel: Jan Vitha. Cíl: skutečný veřejný příjem nezávazných poptávek, bez rozšíření administrací. Hlavní evidence tohoto převzetí; historické release dokumenty jsou starší podklady.
 
 Jan 11.12.2026 změnil hlavní milníky: F1 je celý perfektně připravený a spuštěný web včetně SEO, měření, práva a provozu; F2 reklama a sběr poptávek; následně realizace/ekonomika, administrace/automatizace a další služby. Níže uvedené starší přejímky základů a funkčního příjmu jsou dokončené dílčí výsledky nové F1. Neznamenají, že je celá nová F1 uzavřená. Aktuální přiřazení a stav vede výhradně původní živý projektový plán.

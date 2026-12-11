@@ -174,5 +174,10 @@ export const english={
  'Ověření proti spamu':'The anti-spam check',
  'Neplatný jazyk poptávky.':'Invalid enquiry language.',
  'Pro komunikaci evidujeme také zvolený jazyk formuláře (češtinu nebo angličtinu).':'We also record your chosen form language (Czech or English) for communication.',
+ 'Zkopírovat odkaz':'Copy link','Orientační kalkulace – Vyřešíme.to':'Estimate – Vyřešíme.to',
+ 'Pokračovat k nezávazné poptávce':'Continue to a no-obligation enquiry',
+ 'Posílám odkaz na orientační kalkulaci stěhování:':'Here is a link to the moving estimate:',
+ 'Odhad je nezávazný. Přesné adresy a kontaktní údaje odkaz neobsahuje.':'This estimate is non-binding. The link does not include exact addresses or contact details.',
+ 'Odkaz zkopírován.':'Link copied.','Kopírování se nepodařilo. Odkaz:':'Could not copy the link. Here it is:',
  'Verze platná od 11. prosince 2026. Předprodukční zákaznický web.':'Version effective from 11 December 2026. Preproduction customer website.'
 };

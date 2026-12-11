@@ -22,3 +22,20 @@ test('English validation retains locality and explains mismatched Czech postcode
  assert.match(translate('Zadejte platné pětimístné PSČ.','en'),/five-digit/);
  assert.equal(translate('Telefon','cs'),'Telefon');
 });
+
+test('moving estimate sharing has Czech and English controls and excludes personal addresses',()=>{
+ const intake=readFileSync(new URL('../intake.js',import.meta.url),'utf8');
+ assert.match(intake,/movingShareParams=\{size:'size',fill:'fill',km:'km',floor0:'f0',lift0:'l0',carry0:'c0',floor1:'f1',lift1:'l1',carry1:'c1'\}/);
+ assert.match(intake,/String\(input\.selectedIndex\)/);
+ assert.match(intake,/input\.selectedIndex=candidate/);
+ assert.match(intake,/t\('Zkopírovat odkaz'\)/);
+ assert.match(intake,/t\('Posílám odkaz na orientační kalkulaci stěhování:'\)/);
+ assert.doesNotMatch(intake,/url\.searchParams\.set\('(from|to|customer|phone|email|postcode|note|date)'/);
+ assert.match(intake,/!\['from','to'\]\.every\(name=>field\(name\)\.reportValidity\(\)\)/);
+ assert.match(intake,/if\(!sharedMovingUrl\)return/);
+ assert.match(intake,/Pokračovat k nezávazné poptávce/);
+ assert.match(intake,/allowedExtras\.has\(extra\)/);
+ assert.match(intake,/input\.tagName==='SELECT'/);
+ assert.match(intake,/if\(!validation\.validity\.valid\)return false/);
+ for(const [cs,en] of [['Zkopírovat odkaz','Copy link'],['Odkaz zkopírován.','Link copied.'],['Pokračovat k nezávazné poptávce','Continue to a no-obligation enquiry']])assert.equal(translate(cs,'en'),en);
+});
