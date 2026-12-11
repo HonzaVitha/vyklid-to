@@ -6,6 +6,7 @@ Zákaznický web Jana Vithy (IČO 88542190) pro získávání nezávazných popt
 
 - Jediný [živý projektový plán F1–F9](https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c); pravidla pro pokračování agentů jsou v [AGENTS.md](AGENTS.md).
 - Předprodukční adresa: https://vyresime-to-preprod.honzavitha.workers.dev/
+- Anglická zákaznická verze: https://vyresime-to-preprod.honzavitha.workers.dev/en/ (hlavní stránka a vyklízení, stěhování, výběr odvozu a informace o soukromí). Původních 725 lokálních šablon není přeloženo; anglická verze uvádí plánované oblasti bez slibu kapacit.
 - Doména `vyresime.to` zatím není připojená. Indexování a reklamní měření jsou vypnuté.
 - Přejímka 11.12.2026: 10/10 skutečných UI odeslání, 10/10 v D1, 10/10 operátorských e-mailů a 10/10 zákaznických poděkování ověřeno ve schránce.
 - Aktuální důkazy a zbývající kroky: [docs/preproduction.md](docs/preproduction.md).
@@ -31,6 +32,7 @@ npm run dev
 - `stehovani.html`, `intake.js`, `intake.css`: zákaznický postup, kontakty, termín, ochrana před spamem a skutečné odeslání obou formulářů.
 - `pricing.js`: společný výpočet frontend/backend. Vzdálenost u stěhování není povinná; bez ní je cena výslovně bez dopravy.
 - `privacy.html`: informace správce, zpracování údajů a kontakt.
+- `translations.js`, `i18n.js`, `tools/english.mjs`: společný slovník a staticky generované anglické stránky; stejné výpočty a identifikátory formulářů, zákaznický e-mail ve zvoleném jazyce.
 - `backend/worker.mjs`, `backend/notifications.mjs`: veřejné API, trvalé uložení a e-mailová fronta.
 - `backend/migrations/`: postupné migrace. Historické tabulky zůstávají zachované; rozpracovaný partnerský model používá `partner_jobs`.
 - `backend/portal.mjs`, `admin.html`, `partner.html`: dřívější základy portálů; nyní se dále nevyvíjejí a staff HTML se nezahrnuje do nasazení.

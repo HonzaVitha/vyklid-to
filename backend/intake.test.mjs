@@ -73,6 +73,29 @@ test('outbox failure rolls back the inquiry',async t=>{
  const db=database();t.after(()=>db.sql.close());db.sql.exec("CREATE TRIGGER reject_outbox BEFORE INSERT ON notification_outbox BEGIN SELECT RAISE(FAIL,'unit failure'); END");t.mock.method(globalThis,'fetch',proof);
  const result=await worker.fetch(request(payload()),environment(db));assert.equal(result.status,503);assert.equal(count(db,'inquiries'),0);assert.equal(count(db,'intake_requests'),0);
 });
+
+test('English preference persists, customer mail is English, operator mail stays Czech and language changes deduplicate',async t=>{
+ const db=database(),env=environment(db);t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ const x=payload({language:'en',name:'TEST EN 01',locality:'praha-1',postcode:'11000',address:'TEST street, Prague',note:'TEST only – do not arrange work'});
+ const response=await worker.fetch(request(x),env);assert.equal(response.status,201);const accepted=await response.json();
+ assert.equal(JSON.parse(db.sql.prepare('SELECT scope_json FROM inquiries').get().scope_json).language,'en');
+ const retry=await worker.fetch(request({...x,language:'cs',turnstile_token:''}),env);assert.equal((await retry.json()).inquiry_id,accepted.inquiry_id);
+ const duplicate=await worker.fetch(request({...x,language:'cs',request_key:crypto.randomUUID()}),env);assert.equal((await duplicate.json()).inquiry_id,accepted.inquiry_id);assert.equal(count(db,'inquiries'),1);
+ const messages=[];await deliverNotifications(env,async(_url,options)=>{messages.push(JSON.parse(options.body));return Response.json({id:'test-'+messages.length});});
+ assert.equal(messages.length,2);
+ const customer=messages.find(x=>x.to[0]===env.OPERATOR_EMAIL?false:true),operator=messages.find(x=>x.to[0]===env.OPERATOR_EMAIL);
+ assert.match(customer.subject,/Thank you for your enquiry/);assert.ok(customer.subject.includes(accepted.inquiry_id));
+ for(const part of ['Enquiry reference: '+accepted.inquiry_id,'Flat clearance','Prague 1','Postcode: 11000','Preferred timing: Specific date','Job address: TEST street, Prague','Estimated price:','CZK','non-binding'])assert.ok(customer.text.includes(part),part);
+ assert.doesNotMatch(customer.text,/Děkujeme|Přízemí|Vyklízení|Kč/);
+ assert.match(operator.text,/Jazyk komunikace: angličtina/);assert.match(operator.text,/Číslo poptávky/);assert.ok(operator.subject.includes(accepted.inquiry_id));
+});
+
+test('English moving summaries describe both access points and extras; invalid language is rejected',()=>{
+ assert.throws(()=>normalizeInquiry(payload({language:'de'})),/jazyk/);
+ const data=normalizeInquiry(payload({language:'en',service:'moving',size:2,fill:1,km:150,from:{floor:3,lift:0,carry:1},to:{floor:0,lift:2,carry:0},from_address:'TEST pickup',to_address:'TEST delivery',extras:['Balení věcí']}));
+ const result=inquirySummary({...data,inquiry_id:'TEST-EN',scope_json:JSON.stringify(data.scope),estimate_min_czk:data.quote.min_czk,estimate_max_czk:data.quote.max_czk,preferred_date:data.date,created_at:'2099-01-01',pricing_version:data.quote.pricing_version},'en');
+ for(const part of ['Pickup address: TEST pickup','Delivery address: TEST delivery','floor 3','ground floor','150 km','Packing belongings','CZK'])assert.ok(result.includes(part),part);
+});
 test('optional email creates only operator notification; moving accepts unknown distance with an estimate',async t=>{
  const db=database();t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
  const x=payload({service:'moving',size:2,fill:1,km:null,from:{floor:2,lift:0,carry:1},to:{floor:0,lift:2,carry:0},from_address:'TEST Třeboň',to_address:'TEST Praha',email:'',extras:['Balení věcí']});
