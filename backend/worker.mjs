@@ -3,7 +3,7 @@ import {estimate} from '../pricing.js';
 import {deliverNotifications} from './notifications.mjs';
 import {normalizePhone,postcodeError} from '../validation.js';
 export {estimate,deliverNotifications};
-export const PRIVACY_VERSION='2026-12-10';
+export const PRIVACY_VERSION='2026-12-11';
 const liveServices=new Set(['moving','item','flat','house','cellar']);
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex',...extra}});
 const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
@@ -15,6 +15,7 @@ const text=(v,max,required=false)=>{
 };
 export function normalizeInquiry(x){
  if(!x||!liveServices.has(x.service))throw Error('Tuto službu zatím nelze poptat.');
+ if(x.language!=null&&!['cs','en'].includes(x.language))throw Error('Neplatný jazyk poptávky.');
  const name=text(x.name,100,true),phone=normalizePhone(text(x.phone,24,true)),email=text(x.email,254).toLowerCase();
  if(!/^\d{5}$/.test(x.postcode)||email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Zkontrolujte e-mail a PSČ.');
  if(x.privacy_ack!==true||x.privacy_version!==PRIVACY_VERSION)throw Error('Potvrďte aktuální informace o zpracování údajů.');
@@ -36,6 +37,8 @@ export function normalizeInquiry(x){
   extras:Array.isArray(x.extras)?[...new Set(x.extras.map(v=>text(v,100)))].sort().slice(0,4):[],locality
  }:{size:x.size,fill:['flat','house','cellar'].includes(x.service)?x.fill:1,floor:x.floor,elevator:x.elevator,carry:x.carry,combined:x.combined===true,locality,address:text(x.address,160,true)};
  const quote=estimate({service:x.service,...scope});
+ // Presentation preference is persisted without changing the pricing or historical Czech records.
+ if(x.language==='en')scope.language='en';
  return {service:x.service,postcode:x.postcode,scope,quote,name,phone,email,timing:x.timing,date,note:text(x.note,1000),privacy_version:PRIVACY_VERSION};
 }
 async function limit(db,bucket,maximum){
@@ -82,7 +85,9 @@ export default {
   let data;
   try{data=normalizeInquiry(x)}catch(e){return json({error:e.message},400)}
   try{
-   const payloadHash=await hash(JSON.stringify(data));
+   // Changing the UI language must not create another job or invalidate an otherwise identical retry.
+   const fingerprintData={...data,scope:{...data.scope}};delete fingerprintData.scope.language;
+   const payloadHash=await hash(JSON.stringify(fingerprintData));
    // Retries after a lost response must work even when their Turnstile token is already spent.
    const previous=await env.DB.prepare('SELECT inquiry_id,payload_hash FROM intake_requests WHERE request_key=?').bind(x.request_key).first();
    if(previous){if(previous.payload_hash!==payloadHash)return json({error:'Údaje se změnily. Obnovte odeslání.'},409);return json({accepted:true,inquiry_id:previous.inquiry_id,new_inquiry:false})}

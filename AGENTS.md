@@ -2,13 +2,15 @@
 
 ## Kontext a evidence
 
-Zprostředkování nezávazných poptávek domácností a menších firem externím dodavatelům. Pilot: stěhování a vyklízení, plánovaná oblast jižní Čechy a Praha. Zákazník uzavírá smlouvu přímo s dodavatelem. UI i komunikace česky, klidně a srozumitelně. Jan chce samostatné technické řešení a doložený výsledek; jeho technickou úroveň nepředpokládej.
+Zprostředkování nezávazných poptávek domácností a menších firem externím dodavatelům. Pilot: stěhování a vyklízení, plánovaná oblast jižní Čechy a Praha. Zákazník uzavírá smlouvu přímo s dodavatelem. Výchozí UI je české, přepínatelná zákaznická verze anglická (zejména pro Prahu); tón klidný a srozumitelný. Komunikace s Janem česky. Jan chce samostatné technické řešení a doložený výsledek; jeho technickou úroveň nepředpokládej.
 
 Jediný živý plán a stav fází: https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c. Technická mapa a příkazy jsou v README.md, provozní důkazy a rollback v docs/preproduction.md. Nezakládej další TASKS ani paralelní projektovou frontu.
 
 ## Skutečný stack a ověření
 
 Statické HTML/CSS/ESM, Cloudflare Workers + Assets, D1 SQLite, Turnstile a Resend. Bez Dockeru, Reactu, Prisma, TypeScriptu či samostatného lintu. Instalace `npm ci`; testy `npm test`; veřejný build `npm run build`; build Workeru bez nasazení `npm run check`; lokální běh `npm run dev`. Ukázková konfigurace má příjem úmyslně vypnutý. Funkční konfigurace a migrace podle docs/preproduction.md, nikoli odhadem.
+
+Anglické HTML se generuje při buildu do `backend/public/en/` z českých stránek přes `tools/english.mjs` a sdílený slovník `translations.js`; ručně neupravuj generované HTML. UI texty kalkulaček používají `i18n.js`. `scope.language` uchovává angličtinu pro zákaznický e-mail; obchodní hodnoty, ceny a ID nejsou přeložené. Jazyk je vyloučen z otisku pro deduplikaci. České historické poptávky zůstávají kompatibilní. Nový zákaznický text má mít i anglický překlad a přiměřené ověření.
 
 Před úpravou přečti stav gitu a související soubory. Používej feature větev a PR do main, který má CI a publikuje původní GitHub Pages vstup. Worker se nasazuje zvlášť. Nepřepisuj cizí rozpracovanou práci. Rutinní autorizované kroky nevyžadují další potvrzení. Platby, ostrá doména a indexace čekají na Janovo schválení.
 

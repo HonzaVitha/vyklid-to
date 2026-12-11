@@ -1,10 +1,12 @@
+import {postalCodes} from '../postal-codes.js';
 const services={moving:'Stěhování',item:'Odvoz nábytku',flat:'Vyklízení bytu',house:'Vyklízení domu',cellar:'Vyklízení sklepa / garáže'};
 const timing={asap:'Co nejdříve',week:'Během týdne',flexible:'Nespěchám',specific:'Konkrétní datum'};
 const movingSizes=['Jednotlivé kusy nábytku','1+kk / 1+1','2+kk / 2+1','3+kk / 3+1','4+kk a větší','Rodinný dům','Kancelář'];
 const clearanceSizes={item:{1:'Jeden menší kus',2.5:'Sedačka / velká skříň',4:'Několik kusů nábytku',8:'Celá místnost'},flat:{7:'1+kk / 1 místnost',10:'1+1 / 2+kk',15:'2+1 / 3+kk',20:'3+1 / 4+kk',26:'4+1 / 5+kk',34:'5+1 a větší'},house:{15:'1–2 místnosti',24:'3–4 místnosti',36:'5–6 místností',48:'7 a více místností'},cellar:{3:'Malý sklep',6:'Větší sklep',12:'Garáž',20:'Velká půda / dvojgaráž'}};
 const carry=['Do 10 m','11–30 m','31–60 m','Nad 60 m / nejasné'];
 const lift=['Bez výtahu','Osobní výtah','Velký výtah'];
-export function inquirySummary(row){
+export function inquirySummary(row,language='cs'){
+ if(language==='en')return englishSummary(row);
  const s=JSON.parse(row.scope_json);
  const access=(label,a)=>`${label}: ${a.floor===0?'přízemí':a.floor+'. patro'}, ${lift[a.lift]}, vzdálenost k vozidlu ${carry[a.carry]}`;
  const scope=row.service==='moving'?[
@@ -22,13 +24,44 @@ export function inquirySummary(row){
  ];
  return [
   'Číslo poptávky: '+row.inquiry_id,'Přijato: '+row.created_at+' UTC',
-  'Služba: '+(services[row.service]||row.service),'Jméno: '+row.name,'Telefon: '+row.phone,
+  'Služba: '+(services[row.service]||row.service),...(s.language==='en'?['Jazyk komunikace: angličtina']:[]),'Jméno: '+row.name,'Telefon: '+row.phone,
   'E-mail: '+(row.email||'neuveden'),'PSČ: '+row.postcode,'Lokalita: '+(s.locality||'jiná / neuvedena'),
   'Požadovaný termín: '+timing[row.timing]+(row.preferred_date?' – '+row.preferred_date:''),
   ...scope,'Orientační cena: '+row.estimate_min_czk.toLocaleString('cs-CZ')+'–'+row.estimate_max_czk.toLocaleString('cs-CZ')+' Kč',
   'Cenu, dopravu, daňový režim a dostupnost termínu je nutné individuálně potvrdit.',
   'Poznámka: '+(row.note||'bez poznámky'),'Verze kalkulace: '+row.pricing_version,
   'Informace o ochraně údajů: '+row.privacy_version
+ ].join('\n');
+}
+function englishSummary(row){
+ const s=JSON.parse(row.scope_json);
+ const service={moving:'Moving',item:'Furniture removal',flat:'Flat clearance',house:'House clearance',cellar:'Cellar / garage clearance'};
+ const dates={asap:'As soon as possible',week:'Within a week',flexible:'Flexible / no rush',specific:'Specific date'};
+ const lifts=['No lift','Passenger lift','Large lift'],distances=['Up to 10 m','11–30 m','31–60 m','Over 60 m / unsure'];
+ const access=(label,a)=>`${label}: ${a.floor===0?'ground floor':a.floor<0?Math.abs(a.floor)+' level(s) below ground':'floor '+a.floor}, ${lifts[a.lift]}, carrying distance ${distances[a.carry]}`;
+ const sizes={item:{1:'One smaller item',2.5:'Sofa / large wardrobe',4:'Several items of furniture',8:'Contents of a whole room'},flat:{7:'Studio / one room',10:'One or two main rooms',15:'Two or three main rooms',20:'Three or four main rooms',26:'Four or five main rooms',34:'Five or more main rooms'},house:{15:'1–2 rooms',24:'3–4 rooms',36:'5–6 rooms',48:'7 or more rooms'},cellar:{3:'Small cellar',6:'Larger cellar',12:'Garage',20:'Large attic / double garage'}};
+ const extraNames={'Balení věcí':'Packing belongings','Demontáž a montáž nábytku':'Furniture disassembly and reassembly','Vyklízení nepotřebných věcí':'Clearance of unwanted items','Úklid původního bytu':'Cleaning the original flat'};
+ const details=row.service==='moving'?[
+  'Scope: '+['Individual items of furniture','Studio / one main room','Two main rooms','Three main rooms','Four or more main rooms','Family house','Office'][s.size],
+  'Amount of furniture: '+['Only some of the furniture','Normally furnished','Heavily furnished'][s.fill],
+  'Pickup address: '+s.from_address,'Delivery address: '+s.to_address,
+  'Distance: '+(s.km===null?'unknown – estimate excludes transport':s.km+' km'),
+  access('Pickup access',s.from),access('Delivery access',s.to),
+  'Additional services: '+(s.extras?.map(x=>extraNames[x]||x).join(', ')||'none')
+ ]:[
+  'Job address: '+s.address,'Scope: '+sizes[row.service]?.[s.size],
+  'Amount of contents: '+({0.35:'Almost empty',0.65:'Partly furnished',1:'Normally furnished',1.5:'Heavily furnished',2:'Very full / cluttered'}[s.fill]||s.fill),
+  access('Access',{floor:s.floor,lift:{none:0,small:1,large:2}[s.elevator],carry:s.carry}),
+  'Interested in additional services: '+(s.combined?'yes – see notes':'no')
+ ];
+ return [
+  'Enquiry reference: '+row.inquiry_id,'Received: '+row.created_at+' UTC',
+  'Service: '+(service[row.service]||row.service),'Name: '+row.name,'Phone: '+row.phone,
+  'Email: '+(row.email||'not provided'),'Postcode: '+row.postcode,'Area: '+(postalCodes[s.locality]?.name||s.locality||'other / not specified').replace(/^Praha (\d+)$/,'Prague $1'),
+  'Preferred timing: '+dates[row.timing]+(row.preferred_date?' – '+row.preferred_date:''),...details,
+  'Estimated price: '+row.estimate_min_czk.toLocaleString('en-GB')+'–'+row.estimate_max_czk.toLocaleString('en-GB')+' CZK',
+  'The price, transport, applicable taxes and availability must be confirmed individually.',
+  'Notes: '+(row.note||'none'),'Pricing version: '+row.pricing_version,'Privacy information version: '+row.privacy_version
  ].join('\n');
 }
 export async function deliverNotifications(env,fetcher=fetch){
@@ -44,13 +77,14 @@ export async function deliverNotifications(env,fetcher=fetch){
   const claim=await env.DB.prepare("UPDATE notification_outbox SET attempts=attempts+1,last_attempt=CURRENT_TIMESTAMP,first_attempt=COALESCE(first_attempt,CURRENT_TIMESTAMP) WHERE inquiry_id=? AND kind=? AND sent_at IS NULL AND needs_review=0 AND (last_attempt IS NULL OR last_attempt<datetime('now','-2 minutes')) AND (next_attempt IS NULL OR next_attempt<=CURRENT_TIMESTAMP)").bind(row.inquiry_id,row.kind).run();
   if(claim.meta?.changes!==1)continue;
   const customer=row.kind==='customer';
-  const subject=customer?'Děkujeme za poptávku – Vyřešíme.to':`Nová poptávka – ${services[row.service]} – ${row.name.replace(/[\r\n]/g,' ')} – Vyřešíme.to`;
-  let summary;
-  try{summary=inquirySummary(row)}catch{
+  let summary,englishCustomer=false;
+  try{englishCustomer=customer&&JSON.parse(row.scope_json).language==='en';summary=inquirySummary(row,englishCustomer?'en':'cs')}catch{
    await env.DB.prepare("UPDATE notification_outbox SET needs_review=1,last_error='invalid_notification_data' WHERE inquiry_id=? AND kind=? AND sent_at IS NULL").bind(row.inquiry_id,row.kind).run();
    console.error('notification_data_review_required',row.inquiry_id,row.kind);continue;
   }
-  const body=(customer?'Dobrý den,\n\nděkujeme za Vaši poptávku. V pořádku jsme ji přijali. Ozveme se s upřesněním ceny a termínu. Poptávka je nezávazná a zatím nepotvrzuje rezervaci.\n\n':'Nová poptávka je trvale uložená v databázi.\n\n')+summary+'\n\nVyřešíme.to\nKontakt: '+env.OPERATOR_EMAIL;
+  const subject=(customer?(englishCustomer?'Thank you for your enquiry – Vyřešíme.to':'Děkujeme za poptávku – Vyřešíme.to'):`Nová poptávka – ${services[row.service]} – ${row.name.replace(/[\r\n]/g,' ')} – Vyřešíme.to`)+' – '+row.inquiry_id;
+  const intro=customer?(englishCustomer?'Hello,\n\nThank you for your enquiry. We have received it and will contact you to confirm the price and date. Your enquiry is non-binding and does not confirm a booking.\n\n':'Dobrý den,\n\nděkujeme za Vaši poptávku. V pořádku jsme ji přijali. Ozveme se s upřesněním ceny a termínu. Poptávka je nezávazná a zatím nepotvrzuje rezervaci.\n\n'):'Nová poptávka je trvale uložená v databázi.\n\n';
+  const body=intro+summary+'\n\nVyřešíme.to\n'+(englishCustomer?'Contact: ':'Kontakt: ')+env.OPERATOR_EMAIL;
   let error='network_unknown',ambiguous=1;
   try{
    const response=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':'inquiry/'+row.inquiry_id+'/'+row.kind},body:JSON.stringify({from:env.MAIL_FROM,to:[customer?row.email:env.OPERATOR_EMAIL],reply_to:customer?env.OPERATOR_EMAIL:(row.email||env.OPERATOR_EMAIL),subject,text:body}),signal:AbortSignal.timeout(15000)});

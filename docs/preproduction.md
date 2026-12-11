@@ -90,7 +90,32 @@ npx wrangler d1 execute DB --remote --config backend/wrangler.jsonc --command "S
 
 Poptávky i e-mailová schránka obsahují osobní údaje. Mazání se řeší cíleně podle žádosti a skutečné nutnosti uchování; žádný plošný reset, seed ani odstranění databáze.
 
-## Metodická kontrola F1 — 11.12.2026
+## Anglická zákaznická verze — 11.12.2026
+
+Jan doplnil angličtinu do F3 zejména pro Prahu. `/en/` obsahuje hlavní stránku s vyklízením, `/en/stehovani.html` stěhování, `/en/odvoz.html` výběr typu odvozu a `/en/privacy.html` informace o soukromí. HTML vzniká z českého zdroje při buildu, oba jazyky používají stejné výpočty a obchodní hodnoty. Přepínač zachovává parametry sdílené kalkulace a sekci, nepřenáší kontakty ani poznámky. Původních 725 lokálních šablon zůstává česky; anglické stránky odkazují na vlastní přehled plánovaných oblastí. Vše nadále noindex.
+
+Anglická preference se ukládá do `scope.language`, bez SQL migrace. Jazyk je vyloučen z otisku pro deduplikaci: stejná zakázka v jiném jazyce se nesmí vytvořit podruhé. První přijetí určuje jazyk zákaznické notifikace. Starší české záznamy zůstávají kompatibilní. Operátor dostává český souhrn s upozorněním na angličtinu, zákazník úplný anglický souhrn. Předměty obou notifikací nyní obsahují číslo poptávky. Privacy verze 2026-12-11 uvádí evidenci jazyka; právní přejímka F4 tím není dokončena.
+
+Před změnou: outbox bez čekajících zpráv, D1 export uložen soukromě mimo repo; známá předchozí Worker verze `f4c6c073-8f7c-427f-b5ca-460a595187ab`. Obnova z exportu v tomto úkolu neprobíhala. Kód a JSON ve scope jsou zpětně kompatibilní, rollback nevyžaduje zásah do databáze.
+
+Skutečná UI přejímka na předprodukci, nikoli přímé API:
+
+| Test | Služba | Číslo v D1 | Výsledek |
+|---|---|---|---|
+| TEST EN 13 | Vyklízení bytu, Praha 1 | 5615a279-2c5b-4b46-9a0a-8a81787c0d8b | Anglická potvrzovací obrazovka, preference en, 9000–12600 Kč, operátorský i zákaznický e-mail v INBOX |
+| TEST EN 14 | Stěhování, Praha 2 | c87f312c-4d06-4d8c-8912-6e1808422001 | Totéž, 6500–9400 Kč, zákaznický souhrn anglicky včetně obou adres, přístupu a doplňkových služeb |
+
+U obou testů přečteny skutečné úplné zprávy v připojeném Gmailu; všechna 4 doručení v INBOX, SPF/DKIM/DMARC pass. D1 potvrzuje oba záznamy a odeslané outbox položky bez needs_review. Použity fiktivní kontakty a testovací aliasy vlastní schránky, žádný skutečný zákazník.
+
+V UI také ověřeno: odmítnutí Praha 1 + PSČ 37001 a telefonu 123 s anglickým vysvětlením; automatický přepočet stěhování 0→150 km z 2500–3600 na 6500–9400 CZK; sdílený odkaz a přepnutí EN→CZ→EN se zachovanou službou, rozsahem a lokalitou. Mobilní viewport 390×844 bez vodorovného přetékání u kontrolovaných stránek a formuláře; jazykový přepínač uvnitř šířky. Bez chyb z aplikačního originu; Turnstile má vlastní interní konzolové zprávy. Není to přejímka Safari/Firefox/Edge ani celé F3.
+
+Automatické ověření: 20/20 Node testů, včetně anglických e-mailů ze skutečného SQLite outboxu, shodné deduplikace při změně jazyka, obou adres a doplňkových služeb v anglickém souhrnu a integrity generovaných stránek. `npm run check` prošel. Dvě nová UI odeslání navazují na dřívější desetibodovou a dvě regresní přejímky; nenahrazují je.
+
+Přejímkové odeslání proběhlo na Worker verzi `a97a8537-11e5-4d80-b167-47eb6c879e68`. Následně doplněny anglické názvy skupin lokalit, správná preview Open Graph URL a stabilní přístupný název telefonu/PSČ při chybě; kalkulace, ukládání a e-mailový kód jsou shodné s přejatým odesláním. Finální verze se ověřuje podle skutečného deploy záznamu, health a shody veřejných souborů; původní verze pro rollback je uvedena výše.
+
+Finální Worker verze: `969f78f5-96c5-4f08-b5bc-98fd655c10fd`. Health HTTP 200 s aktivním příjmem a privacy verzí 2026-12-11. Všech 10 kontrolovaných souborů (4 anglické HTML, intake, calculator, i18n, slovník, service-entry a česká privacy) má přesnou SHA-256 shodu s buildem; všechny odpovědi nesou noindex. Na finální verzi v prohlížeči znovu ověřeny přeložené skupiny lokalit, anglická chyba telefonu se stabilním přístupným názvem, přechod odvoz→vyklízení se zachováním angličtiny a Prahy 2, soukromí i návrat na anglický úvod.
+
+## Metodická kontrola F1 (původní přejímka)
 
 Pravidla z dostupných podkladů Vibecoding Akademie I a Basecamp jsou adaptována v kořenovém AGENTS.md a CLAUDE.md. Úplná inventura zdrojů, použití, výjimky a obchodní rozhodnutí patří do [jediného živého plánu](https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c). Nedostupná videa nebyla označena za zhlédnutá. Serverless stack a veřejný repozitář zůstaly zachované.
 
