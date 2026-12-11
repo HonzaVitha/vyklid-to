@@ -1,10 +1,12 @@
 # Vyřešíme.to
 
-Zákaznický web Jana Vithy (IČO 88542190) pro získávání nezávazných poptávek a jejich zprostředkování externím dodavatelům. Začíná stěhováním a vyklízením v jižních Čechách a Praze. Cílem jsou domácnosti i menší firmy. UI je česky, srozumitelné, klidné; zachovává původní logo a zeleno-krémový vzhled.
+Vyřešíme.to je dlouhodobá značka pro samostatné weby služeb pod jednou doménou. Teď vznikají oddělené cesty pro **vyklízení** (hlavní priorita, cílově `vyklizeni.vyresime.to`) a **stěhování** (cílově `stehovani.vyresime.to`). Další služby, například úklid, péče o zahradu a hodinový manžel, jsou výhledové a mají být označené „připravujeme“, ne nabízené jako dostupné. Cílem současné etapy je funkční CZ/EN web, který přijímá poptávky, ukazuje nezávaznou orientační cenu z vyplněných údajů, bezpečně sbírá zájem a umožňuje vyhodnocování a zlepšování. Lze přijmout poptávku odkudkoliv v ČR; hlavní zaměření je Praha a Jižní Čechy a každá realizace se potvrzuje individuálně. Dodavatelé nejsou podmínkou sběru poptávek a hledají se podle konkrétního potvrzeného zájmu. Zákazník uzavírá smlouvu přímo s realizátorem. Zachováváme existující logo a zeleno-krémový vzhled.
 
 ## Stav a přejímka
 
 - Jediný [živý projektový plán F1–F5](https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c); pravidla pro pokračování agentů jsou v [AGENTS.md](AGENTS.md). Jan 11.12.2026 změnil pořadí: F1 Perfektní web a spuštění (včetně SEO, měření, právní a provozní přípravy), F2 Reklama a sběr poptávek, F3 Realizace zakázek a ekonomika, F4 Administrace a automatizace, F5 Další služby a regiony. Nová F1 není dokončená; dřívější přejímky základů a příjmu jsou její dílčí výsledky.
+- Nabídka: stěhování a vyklízení. Další služby jsou na webu označené jako připravované. Dodavatelé a smluvní provoz se řeší podle potvrzených poptávek, nejsou podmínkou spuštění příjmu.
+- Cílová doménová struktura: jedna `vyresime.to`, samostatně `vyklizeni.vyresime.to` a `stehovani.vyresime.to`. Jde zatím o plánovanou strukturu: doména ani DNS nejsou připojené; Workerová předprodukce není důkazem provozu těchto hostname. Doménu koupit až po dokončení obsahu a schválení placeného nákupu Janem.
 - Předprodukční adresa: https://vyresime-to-preprod.honzavitha.workers.dev/
 - Anglická zákaznická verze: https://vyresime-to-preprod.honzavitha.workers.dev/en/ (hlavní stránka a vyklízení, stěhování, výběr odvozu a informace o soukromí). Původních 725 lokálních šablon není přeloženo; anglická verze uvádí plánované oblasti bez slibu kapacit.
 - Doména `vyresime.to` zatím není připojená. Indexování a reklamní měření jsou vypnuté.

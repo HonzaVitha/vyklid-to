@@ -4,6 +4,7 @@ export const numberLocale=language==='en'?'en-GB':'cs-CZ';
 export function translate(text,locale=language){
  if(locale!=='en'||typeof text!=='string')return text;
  if(Object.hasOwn(english,text))return english[text];
+ const currency=text.match(/^(.*?)\s*Kč$/);if(currency)return `${translate(currency[1],'en')} CZK`;
  const floor=text.match(/^(\d+)\. patro$/);if(floor)return `Floor ${floor[1]}`;
  const district=text.match(/^Praha (\d+)$/);if(district)return `Prague ${district[1]}`;
  const postcode=text.match(/^PSČ neodpovídá lokalitě (.+)\. Opravte PSČ nebo vyberte „Jiná obec \/ zatím nevím“ a upřesněte adresu\.$/);

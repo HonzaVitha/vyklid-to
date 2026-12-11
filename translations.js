@@ -179,5 +179,69 @@ export const english={
  'Posílám odkaz na orientační kalkulaci stěhování:':'Here is a link to the moving estimate:',
  'Odhad je nezávazný. Přesné adresy a kontaktní údaje odkaz neobsahuje.':'This estimate is non-binding. The link does not include exact addresses or contact details.',
  'Odkaz zkopírován.':'Link copied.','Kopírování se nepodařilo. Odkaz:':'Could not copy the link. Here it is:',
- 'Verze platná od 11. prosince 2026. Předprodukční zákaznický web.':'Version effective from 11 December 2026. Preproduction customer website.'
+ 'Stěhování a vyklízení v jižních Čechách a Praze. Nezávazný orientační odhad zjistíte během chvíle, bez zadávání kontaktu. Další služby připravujeme.':'Moving and property clearance in South Bohemia and Prague. Get a non-binding estimate in minutes without entering your contact details. Other services are in preparation.',
+ 'Stěhování a vyklízení':'Moving and property clearance',
+ 'Ceny a informace':'Prices and information',
+ 'Co nabízíme':'Our services',
+ 'Příklady orientačních cen →':'Example price estimates →',
+ 'Příklady orientačních cen vyklízení':'Example clearance estimates',
+ 'Následující příklady vycházejí z modelu kalkulačky a nejsou potvrzenou nabídkou. Konečná cena se může lišit podle skutečného rozsahu, přístupu, dopravy a druhu vybavení.':'These examples come from the website calculator model and are not confirmed quotes. The final price may vary depending on the actual scope, access, transport and items involved.',
+ 'Několik kusů nábytku:':'A few pieces of furniture:',
+ 'Běžně vybavený byt o velikosti přibližně 3+kk:':'A typically furnished two-bedroom apartment:',
+ 'Běžně vybavený dům s pěti až šesti místnostmi:':'A typically furnished house with five to six rooms:',
+ 'Fotografie ani videa zatím nelze k poptávce přes web přiložit. Pro odhad vyplňte údaje o prostoru a množství věcí; případné podrobnosti upřesníme při zpracování poptávky.':'Photos and videos cannot yet be attached to an enquiry on this website. Enter details about the space and the amount of items for an estimate; we will clarify any further details while handling the enquiry.',
+ 'Zatím fotografie ani videa přes web přiložit nelze. Rozsah popište ve formuláři.':'Photos and videos cannot yet be attached through this website. Please describe the scope in the form.',
+ 'Další služby připravujeme':'Other services are in preparation',
+ 'Aktuálně přijímáme nezávazné poptávky na stěhování a vyklízení.':'We currently accept non-binding enquiries for moving and property clearance.',
+ 'Příklady orientačních cen stěhování':'Example moving estimates',
+ 'Příklad podle modelu kalkulačky: byt 2+kk, běžné množství věcí, trasa 20 km, nakládka i vykládka v přízemí a krátké přenášení:':'Calculator example: a typical 2-bedroom apartment, standard amount of belongings, a 20 km route, ground-floor loading and unloading, and a short carry:',
+ 'Cena je nezávazný orientační odhad, ne potvrzená nabídka. Skutečná cena závisí na trase, množství věcí, přístupu a případných doplňkových pracích. Doplňkové služby se naceňují zvlášť.':'This is a non-binding estimate, not a confirmed quote. The actual price depends on the route, amount of belongings, access and any additional work. Additional services are priced separately.',
+ 'Potřebujete také vyklidit? →':'Need property clearance too? →',
+ 'Stěhování · vyklízení':'Moving · clearance',
+ 'Další služby připravujeme. Zatím přijímáme poptávky na stěhování a vyklízení.':'Other services are in preparation. We currently accept enquiries for moving and property clearance.',
+ 'Stěhování a vyklízení v jižních Čechách a Praze. Nezávazný odhad a online poptávka.':'Moving and property clearance in South Bohemia and Prague. Get an estimate and send a non-binding enquiry online.',
+ 'Stěhování bytů, domů a kanceláří v jižních Čechách a Praze. Spočítejte orientační cenu bez kontaktu a odešlete nezávaznou poptávku.':'Moving homes and offices in South Bohemia and Prague. Calculate an estimate without sharing your contact details and send a non-binding enquiry.',
+ 'Stěhování v jižních Čechách a Praze. Nezávazná orientační cena a online poptávka.':'Moving in South Bohemia and Prague. Non-binding estimate and online enquiry.',
+ 'Odhad podle velikosti prostoru a množství věcí. Fotografie a videa zatím nelze k poptávce přiložit.':'Estimate based on the space and amount of items. Photos and videos cannot yet be attached to an enquiry.',
+ 'Mám zájem také o stěhování (upřesním v poznámce)':'I am also interested in moving (I will describe it in the notes)',
+ 'Kanceláře a provozovny':'Offices and business premises',
+ 'Verze platná od 11. prosince 2026. Předprodukční zákaznický web.':'Version effective from 11 December 2026. Preproduction customer website.',
+ 'Vyklízení bytů a domů | Celá ČR | Vyřešíme.to':'Property clearance | Czech Republic | Vyřešíme.to',
+ 'Vyřešíme.to – vyklízení bytů a domů':'Vyřešíme.to – property clearance',
+ 'Vyklízení bytů, domů a sklepů. Poptávky z celé ČR, hlavní zaměření Praha a Jižní Čechy.':'Property clearance for homes, flats and cellars. Enquiries from across Czechia, with a focus on Prague and South Bohemia.',
+ 'Vyklízení bytů, domů a sklepů':'Property clearance for homes, flats and cellars',
+ 'Spočítejte si nezávazný orientační odhad vyklízení bez zadávání kontaktu. Poptávky přijímáme z celé České republiky; hlavní zaměření máme v Praze a Jižních Čechách. Další služby připravujeme.':'Get a non-binding property clearance estimate without entering your contact details. We accept enquiries from across Czechia, with a focus on Prague and South Bohemia. Other services are in preparation.',
+ 'Celá Česká republika.':'Across the Czech Republic.',
+ 'Poptávky na vyklízení přijímáme z celé České republiky. Hlavní zaměření máme v Praze a Jižních Čechách. Možnost realizace a konkrétní termín potvrdíme individuálně podle místa a rozsahu.':'We accept property clearance enquiries from across the Czech Republic, with a focus on Prague and South Bohemia. We confirm feasibility and the date individually based on location and scope.',
+ 'Poptávky z celé země':'Enquiries from across the country',
+ 'Poptávky přijímáme z celé země':'Enquiries from across the country',
+ 'Hlavní zaměření máme v Praze a Jižních Čechách. Poptávku na vyklízení můžete poslat odkudkoli v ČR; možnost realizace a termín potvrdíme individuálně podle místa a rozsahu.':'Our main focus is Prague and South Bohemia. You can send a clearance enquiry from anywhere in Czechia; we will confirm feasibility and timing based on the location and scope.',
+ 'Nabídka':'Our service',
+ 'Vyklízení podle vašeho rozsahu.':'Clearance tailored to your needs.',
+ 'Byty, domy, sklepy, garáže i kanceláře. Rozsah popíšete v poptávce a cenu potvrdíme individuálně.':'Flats, houses, cellars, garages and offices. Describe the scope in your enquiry; we will confirm the price individually.',
+ 'PŘIPRAVUJEME':'IN PREPARATION',
+ 'Péče o zahradu':'Garden care',
+ 'Hodinový manžel':'Handyman',
+ 'Poptávky na stěhování přijímáme z celé České republiky. Hlavní zaměření máme v Praze a Jižních Čechách. Možnost realizace, cenu a termín potvrdíme individuálně.':'We accept moving enquiries from across the Czech Republic, with a focus on Prague and South Bohemia. We will confirm feasibility, price and timing individually.',
+ 'STĚHOVÁNÍ · JIŽNÍ ČECHY A PRAHA':'MOVING · CZECH REPUBLIC',
+ 'Odkaz zkopírován.':'Link copied.',
+ 'Mám zájem také o stěhování (upřesním v poznámce)':'I am also interested in moving (I will describe it in the notes)',
+ 'Fotografie ani videa zatím nelze přiložit. Popište rozsah ve formuláři a případné podrobnosti upřesníme individuálně.':'Photos and videos cannot yet be attached. Describe the scope in the form and we will clarify any details individually.',
+ 'Možnost realizace, termín a cenu potvrdíme individuálně předem.':'We will confirm feasibility, timing and price individually in advance.',
+ 'Vyklízení je naše hlavní služba.':'Property clearance is our main service.',
+ 'Další služby, například úklid, péči o zahradu a hodinového manžela, připravujeme.':'Other services, such as cleaning, garden care and handyman work, are in preparation.',
+ 'Fotografie ani videa zatím nelze k poptávce přes web přiložit.':'Photos and videos cannot yet be attached to an enquiry through this website.',
+ 'Poptávky přijímáme z celé České republiky. Hlavní zaměření máme v Praze a Jižních Čechách. Možnost realizace, cenu a termín potvrdíme individuálně.':'We accept enquiries from across the Czech Republic, with a focus on Prague and South Bohemia. Feasibility, price and timing are confirmed individually.',
+ 'Stěhování bytů, domů a kanceláří po celé České republice. Orientační cenu spočítáte bez kontaktu; realizaci potvrdíme individuálně.':'Moving homes and offices across the Czech Republic. Calculate an estimate without sharing your contact details; feasibility is confirmed individually.',
+ 'Stěhování po celé České republice. Hlavní zaměření Praha a Jižní Čechy; termín potvrdíme individuálně.':'Moving throughout the Czech Republic, with a focus on Prague and South Bohemia. Dates are confirmed individually.'
+ ,'Vyklízení':'Property clearance'
+ ,'Spočítat cenu vyklízení':'Get a clearance estimate'
+ ,'Spočítat cenu vyklízení ↗':'Get a clearance estimate ↗'
+ ,'Kde působíme?':'Where do we work?'
+ ,'Několik kusů nábytku:':'A few pieces of furniture:'
+ ,'Běžně vybavený byt o velikosti přibližně 3+kk:':'A typically furnished two-bedroom apartment:'
+ ,'Běžně vybavený dům s pěti až šesti místnostmi:':'A typically furnished house with five to six rooms:'
+ ,'Zobrazit orientační ceny':'View example estimates'
+ ,' Kč':' CZK'
+ ,'Pro orientační odhad stačí dispozice bytu nebo počet místností, množství vybavení, patro, výtah, vzdálenost k vozidlu a PSČ. Kubíky odpadu nemusíte počítat. Fotografie ani videa zatím nelze k poptávce přes web přiložit. Pro odhad vyplňte údaje o prostoru a množství věcí; případné podrobnosti upřesníme při zpracování poptávky.':'For an estimate, tell us the flat layout or number of rooms, how much furniture there is, the floor, lift access, carrying distance and postcode. You do not need to calculate cubic metres. Photos and videos cannot yet be attached to a web enquiry. Enter the space and quantity details for an estimate; we will clarify anything else while handling your enquiry.'
 };

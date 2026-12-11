@@ -17,6 +17,9 @@ test('English pages keep working form values, shared assets and explicit languag
 
 test('English validation retains locality and explains mismatched Czech postcodes',()=>{
  assert.equal(translate('Praha 22','en'),'Prague 22');
+ assert.equal(translate('3 200–4 500 Kč','en'),'3 200–4 500 CZK');
+ assert.equal(translate('Spočítat cenu vyklízení','en'),'Get a clearance estimate');
+ assert.equal(translate('Kde působíme?','en'),'Where do we work?');
  assert.equal(translate('Třeboň','en'),'Třeboň');
  assert.match(translate('PSČ neodpovídá lokalitě Praha 1. Opravte PSČ nebo vyberte „Jiná obec / zatím nevím“ a upřesněte adresu.','en'),/does not match Prague 1/);
  assert.match(translate('Zadejte platné pětimístné PSČ.','en'),/five-digit/);
@@ -38,4 +41,19 @@ test('moving estimate sharing has Czech and English controls and excludes person
  assert.match(intake,/input\.tagName==='SELECT'/);
  assert.match(intake,/if\(!validation\.validity\.valid\)return false/);
  for(const [cs,en] of [['Zkopírovat odkaz','Copy link'],['Odkaz zkopírován.','Link copied.'],['Pokračovat k nezávazné poptávce','Continue to a no-obligation enquiry']])assert.equal(translate(cs,'en'),en);
+});
+
+test('clearance and moving have separate service pages and countrywide enquiry coverage',()=>{
+ const home=readFileSync(new URL('../index.html',import.meta.url),'utf8'),moving=readFileSync(new URL('../stehovani.html',import.meta.url),'utf8'),calculator=readFileSync(new URL('../calculator.js',import.meta.url),'utf8');
+ assert.match(home,/<title>Vyklízení bytů a domů \| Celá ČR/);
+ assert.match(home,/3 200–4 500 Kč/);assert.match(home,/9 800–13 700 Kč/);assert.match(home,/20 200–28 100 Kč/);
+ assert.match(home,/Poptávky na vyklízení přijímáme z celé České republiky/);
+ assert.match(home,/data-service-link="moving"/);assert.doesNotMatch(home,/id="combined"|Mám zájem také o stěhování/);
+ assert.doesNotMatch(home,/data-type="(?:clean|garden|green|rubble)"/);
+ assert.match(home,/Další služby, například úklid, péči o zahradu a hodinového manžela, připravujeme/);
+ assert.match(moving,/3 000–4 300 Kč/);assert.match(moving,/po celé České republice/);assert.match(moving,/data-service-link="clearance"/);
+ assert.doesNotMatch(calculator,/querySelector\('#combined'\)/);
+ for(const page of ['index.html','stehovani.html']){const source=readFileSync(new URL('../'+page,import.meta.url),'utf8'),html=englishHtml(source,page);assert.match(html,/(?:Example clearance estimates|Example moving estimates)/);assert.doesNotMatch(html,/Příklady orientačních cen|Poptávky na vyklízení přijímáme z celé České republiky/);}
+ assert.match(englishHtml(home,'index.html'),/We accept property clearance enquiries from across the Czech Republic/);
+ assert.match(englishHtml(moving,'stehovani.html'),/across the Czech Republic/);
 });

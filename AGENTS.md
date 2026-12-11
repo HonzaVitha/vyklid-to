@@ -2,7 +2,9 @@
 
 ## Kontext a evidence
 
-Zprostředkování nezávazných poptávek domácností a menších firem externím dodavatelům. Pilot: stěhování a vyklízení, plánovaná oblast jižní Čechy a Praha. Zákazník uzavírá smlouvu přímo s dodavatelem. Výchozí UI je české, přepínatelná zákaznická verze anglická (zejména pro Prahu); tón klidný a srozumitelný. Komunikace s Janem česky. Jan chce samostatné technické řešení a doložený výsledek; jeho technickou úroveň nepředpokládej.
+Vyřešíme.to je dlouhodobá značka pro samostatné zákaznické weby služeb na jedné doméně. Začínáme dvěma oddělenými službami a stránkami: **vyklízení** (prioritní, pozdější hostname `vyklizeni.vyresime.to`) a **stěhování** (pozdější hostname `stehovani.vyresime.to`). Nezaměňovat jejich kalkulace ani vstupní cesty. Další služby (např. úklid, zahrada, hodinový manžel) jsou budoucí a mají být označené „připravujeme“. Cílem teď je přivést a přijmout poptávky, průběžně web vyhodnocovat a zlepšovat; dodavatele a realizaci hledat podle konkrétních potvrzených poptávek, nikoli je vyžadovat před příjmem. Lze přijímat poptávky z celé ČR, s hlavním zaměřením Praha a Jižní Čechy; termín a možnost realizace potvrzovat individuálně. Nikdy neslibovat nepodloženou dostupnost, cenu ani kapacitu. Zákazník uzavírá smlouvu přímo s realizátorem. Výchozí UI je české, zákaznická verze také anglická; tón klidný a srozumitelný. Komunikace s Janem česky. Jan chce samostatné technické řešení, doložený výsledek a trvalé uložení záměru a dalšího kroku v README, těchto pravidlech a jediném živém plánu.
+
+Vlastní doména není připojená. Nákup domény je placený krok a vyžaduje Janovo výslovné schválení; nepřipojovat ji ani nezapínat ostrou indexaci bez jeho schválení. Předprodukce zůstává noindex. Cílové hostname jsou přesně `vyklizeni.vyresime.to` a `stehovani.vyresime.to`; jsou to cílová struktura, ne tvrzení, že DNS nebo stránky už běží na vlastní doméně.
 
 Jediný živý plán a stav fází: https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c. Technická mapa a příkazy jsou v README.md, provozní důkazy a rollback v docs/preproduction.md. Nezakládej další TASKS ani paralelní projektovou frontu.
 
@@ -30,7 +32,7 @@ Kód verzuj odděleně od záloh databáze. Git ani Worker rollback neobnovují 
 
 ## Produktové hranice
 
-Zachovej existující logo, zeleno-krémový styl, typografii a mobilní jednoduchost. Žádné falešné recenze, pobočky ani dostupnost. K 11.12.2026 nejsou potvrzení dodavatelé; skutečné pokrytí je podmínka ostrého spuštění. Úklid, zahrady a samostatný odvoz odpadu jsou budoucí piloty. Cena kalkulačky je nezávazná, nikoli potvrzená nabídka dodavatele.
+Zachovej existující logo, zeleno-krémový styl, typografii a mobilní jednoduchost. Žádné falešné recenze, pobočky ani dostupnost. Dodavatelé a smluvní podmínky se řeší podle skutečně potvrzených poptávek; nejsou podmínkou pro první spuštění příjmu poptávek. Úklid, zahrady, hodinový manžel a samostatný odvoz odpadu jsou budoucí služby; nyní na zákaznickém webu jen „připravujeme“. Cena kalkulačky je nezávazná, nikoli potvrzená nabídka dodavatele.
 
 Minimum zakázky a provizi sjednat individuálně před každou zakázkou podle nákladů a marže. Bez vstupního poplatku či počátečního kreditu; fakturace provize po realizaci. Konkrétní částky a smluvní podmínky řeší soukromý plán a právní kontrola v nové F1.
 

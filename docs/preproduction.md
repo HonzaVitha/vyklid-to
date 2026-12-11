@@ -1,5 +1,9 @@
 # Předprodukce – evidence a provoz
 
+## Trvalý produktový cíl — 11.12.2026
+
+Vyřešíme.to má být jedna značka a doména se samostatnými weby: prioritní vyklízení (`vyklizeni.vyresime.to`) a stěhování (`stehovani.vyresime.to`). Další služby zůstávají budoucí a na webu se jen označí jako připravované. Poptávky lze přijímat z celé ČR; zaměření je Praha a Jižní Čechy a proveditelnost/termín se potvrzují individuálně. Dodavatelé se hledají podle skutečných poptávek, nejsou předpokladem příjmu. Aktuální implementace běží na Workerové předprodukci, nikoli těchto doménách; nákup je placený a čeká na Janovo schválení. Podrobný stav a priority zůstávají v jediném [živém plánu](https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c).
+
 ## Sdílení kalkulace stěhování — 11.12.2026 (předprodukce)
 
 - Nasazeno ve Worker verzi `f79e22fb-d787-443a-8640-20fa3dab4a78`, předchozí nasazení této změny `63bf66c1-9524-42a2-9d78-1eacba9349e4`. Sdílení orientační ceny je dostupné CZ/EN: kopírovací tlačítko a odkaz e-mailu vytvářejí URL se stabilními indexy voleb. Odkaz obnovuje rozsah, vzdálenost, patra, výtahy, přenášení, doplňkové služby a lokalitu a přepočítá odhad. Neobsahuje přesné adresy, kontakty, PSČ, poznámku ani termín. Příjemce může následně sám zvolit pokračování k nezávazné poptávce; potvrzovací formulář se neotevře automaticky.
@@ -138,3 +142,13 @@ Před novým vydáním zaznamenat přesné ID aktuální Worker verze. `wrangler
 Připojení vlastní domény je další Janem požadovaný krok po přejímce. Ověřit vlastnictví domény, DNS a HTTPS; přidat přesný hostname do Turnstile. Potom nastavit canonical, sitemap a skutečné indexování. Předprodukce má `noindex` na HTML/HTTP a robots zakazující indexaci. Dřívější místní stránky jsou připravené šablony, nikoli ověřené místní provozovny; před indexací vybrat a doplnit užitečný skutečný obsah.
 
 Pro Google Ads/Sklik/Meta se nyní žádné kampaně ani výdaje nezakládají. Budoucí konverze: `estimate_completed`, `inquiry_start`, `generate_lead` (pouze nově trvale uložená poptávka; UUID jako event ID). Bez odesílání kontaktů do analytiky. Skutečná CMP, IDs účtů a ověřená konverzní měření jsou podmínkou spuštění reklam, ne součástí nynější implementace.
+
+## Oddělené stránky vyklízení a stěhování — 11. 12. 2026
+
+Pracovní větev `codex/f13-calculation-sharing-20261211` sjednocuje vstupní web na vyklízení jako hlavní službu a odděluje kalkulaci i poptávku stěhování na vlastní stránku. Worker obsahuje budoucí mapování kořene `stehovani.vyresime.to` na `/stehovani.html` (EN na `/en/stehovani.html`); hlavní hostname vyklízení použije kořenovou stránku. Předprodukce dál používá adresy `/` a `/stehovani.html`. Vlastní doména a DNS nejsou připojené. Budoucí služby mají stav „připravujeme“; kalkulačka ani formulář vyklízení nepřijímají kombinovanou poptávku na stěhování.
+
+Na vyklízení jsou veřejně uvedeny tři příklady orientačních cen z modelu kalkulačky, bez kontaktu. V obou jazycích je uveden příjem poptávek z celé ČR se zaměřením Praha a Jižní Čechy a individuálním potvrzením realizace/ceny/termínu. Fotografie a video zatím nelze přiložit; stránka říká, jak rozsah zadat textem. V této změně se netestovalo nové odeslání formuláře, aby nevznikly nepotřebné testovací záznamy; existující regrese příjmu a e-mailů zůstaly součástí automatické sady.
+
+Ověření této revize: `npm test` 22/22; `npm run check` úspěšný včetně allowlist buildu a Wrangler dry-run. Po deploy HTTP 200 pro `/`, `/en/`, `/stehovani.html`, `/en/stehovani.html`; všechny odpovědi nesou `X-Robots-Tag: noindex`. `/api/health` hlásí `status: ok`, `inquiries_enabled: true`, verzi soukromí `2026-12-11` a aktivní služby. Prohlížečově ověřena anglická stránka vyklízení: přístupné anglické tlačítko, příklady částek v CZK, lokalita, odstavce o kalkulaci a stav dalších služeb. Předchozí stabilní nasazení před změnou bylo `822f8ef0-ba65-4258-a613-827f7ce322ee`; poslední deploy po této kontrole je uveden v Cloudflare deployment logu (Worker version `5a201888-9c74-4369-9b63-7bba47f474a8`).
+
+Přesné budoucí adresy potvrzené Janem jsou `vyklizeni.vyresime.to` a `stehovani.vyresime.to`, pod vlastněnou hlavní doménou `vyresime.to`. Doménu zatím nekupovat; nákup je placená akce a čeká na výslovné Janovo schválení po dokončení obsahu a technické přípravy. Vstup dodavatelů není podmínkou příjmu poptávek ani spuštění webu; konkrétní realizace se řeší až po poptávkách.

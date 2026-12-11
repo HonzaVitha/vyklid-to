@@ -4,6 +4,10 @@ import {deliverNotifications} from './notifications.mjs';
 import {normalizePhone,postcodeError} from '../validation.js';
 export {estimate,deliverNotifications};
 export const PRIVACY_VERSION='2026-12-11';
+export function serviceSubdomainPath(host,path){
+ if(host==='stehovani.vyresime.to')return path==='/en/'?'/en/stehovani.html':path==='/'?'/stehovani.html':path;
+ return path;
+}
 const liveServices=new Set(['moving','item','flat','house','cellar']);
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex',...extra}});
 const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
@@ -47,7 +51,8 @@ async function limit(db,bucket,maximum){
 }
 export default {
  async fetch(req,env,ctx){
-  const u=new URL(req.url);
+  const u=new URL(req.url),servicePath=serviceSubdomainPath(u.hostname,u.pathname);
+  if(servicePath!==u.pathname){u.pathname=servicePath;req=new Request(u,req)}
   if(u.pathname.startsWith('/api/portal/'))return portal(req,env);
   if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-1',inquiries_enabled:ready(env),turnstile_site_key:env.TURNSTILE_SITE_KEY||null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,services:[...liveServices]});
   if(u.pathname==='/agent-info.json'){
