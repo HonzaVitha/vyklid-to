@@ -35,8 +35,8 @@ export function normalizeInquiry(x){
  if(locationError)throw Error(locationError);
  const scope=x.service==='moving'?{
   size:x.size,fill:x.fill,km:x.km,
-  from:{floor:x.from?.floor,lift:x.from?.lift,carry:x.from?.carry},
-  to:{floor:x.to?.floor,lift:x.to?.lift,carry:x.to?.carry},
+  from:{floor:x.from?.floor,lift:x.from?.lift},
+  to:{floor:x.to?.floor,lift:x.to?.lift},
   from_address:text(x.from_address,160,true),to_address:text(x.to_address,160,true),
   extras:Array.isArray(x.extras)?[...new Set(x.extras.map(v=>text(v,100)))].sort().slice(0,4):[],locality
  }:{size:x.size,fill:['flat','house','cellar'].includes(x.service)?x.fill:1,floor:x.floor,elevator:x.elevator,carry:x.carry,combined:x.combined===true,locality,address:text(x.address,160,true)};

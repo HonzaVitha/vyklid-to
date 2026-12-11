@@ -60,7 +60,7 @@ window.dataLayer.push(['consent','default',{analytics_storage:'denied',ad_storag
 function event(name,service,id){window.dataLayer.push({event:name,service,environment:'preproduction',...(id?{event_id:id}:{})});}
 
 function scope(){
- if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i),carry:pick('carry'+i)});return {service:'moving',size:pick('size'),fill:pick('fill'),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:value('locality'),extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
+ if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',size:pick('size'),fill:pick('fill'),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:value('locality'),extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
  const service=document.querySelector('.option.active').dataset.type;
  return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:false,locality:value('locality'),address:value('address')};
 }
@@ -68,8 +68,8 @@ function allowedService(){const id=moving?'moving':document.querySelector('.opti
 function updateSend(){send.disabled=busy||complete||!config||!allowedService()||!proofReady||!quoteValid;if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
 
 if(moving){
- const movingShareFields=['size','fill','km','floor0','lift0','carry0','floor1','lift1','carry1'];
- const movingShareParams={size:'size',fill:'fill',km:'km',floor0:'f0',lift0:'l0',carry0:'c0',floor1:'f1',lift1:'l1',carry1:'c1'};
+ const movingShareFields=['size','fill','km','floor0','lift0','floor1','lift1'];
+ const movingShareParams={size:'size',fill:'fill',km:'km',floor0:'f0',lift0:'l0',floor1:'f1',lift1:'l1'};
  function applyMovingShare(){
   const params=new URLSearchParams(location.search),hasShare=params.has('size');
   if(!hasShare)return false;
@@ -126,7 +126,7 @@ if(moving){
   result.hidden=false;if(renderQuote())event('estimate_completed','moving');
  };
  const openInquiry=()=>{live.hidden=false;contactNames.forEach(name=>field(name).disabled=false);['customer','phone','postcode','privacy'].forEach(name=>field(name).required=true);ensureWidget();event('inquiry_start','moving');};
-  const scopeNames=new Set(['size','fill','km','floor0','lift0','carry0','floor1','lift1','carry1','extras']);
+ const scopeNames=new Set(['size','fill','km','floor0','lift0','floor1','lift1','extras']);
  const refreshQuote=e=>{if(!result.hidden&&scopeNames.has(e.target.name)&&!complete)renderQuote();};
  form.addEventListener('input',refreshQuote);form.addEventListener('change',refreshQuote);
  const calculate=e=>{

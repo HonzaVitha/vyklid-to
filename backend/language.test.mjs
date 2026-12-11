@@ -28,7 +28,9 @@ test('English validation retains locality and explains mismatched Czech postcode
 
 test('moving estimate sharing has Czech and English controls and excludes personal addresses',()=>{
  const intake=readFileSync(new URL('../intake.js',import.meta.url),'utf8');
- assert.match(intake,/movingShareParams=\{size:'size',fill:'fill',km:'km',floor0:'f0',lift0:'l0',carry0:'c0',floor1:'f1',lift1:'l1',carry1:'c1'\}/);
+ assert.match(intake,/movingShareParams=\{size:'size',fill:'fill',km:'km',floor0:'f0',lift0:'l0',floor1:'f1',lift1:'l1'\}/);
+ const moving=readFileSync(new URL('../stehovani.html',import.meta.url),'utf8');
+ assert.doesNotMatch(moving,/name="carry[01]"|Vzdálenost k vozidlu/);
  assert.match(intake,/String\(input\.selectedIndex\)/);
  assert.match(intake,/input\.selectedIndex=candidate/);
  assert.match(intake,/t\('Zkopírovat odkaz'\)/);

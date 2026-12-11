@@ -3,6 +3,8 @@ const a={service:'flat',size:15,fill:1,floor:0,elevator:'none',carry:0};
 assert.deepEqual([estimate(a).min_czk,estimate(a).max_czk],[9000,12600]);
 assert.ok(estimate({...a,floor:3}).min_czk>estimate(a).min_czk);
 assert.ok(estimate({...a,floor:3,elevator:'large'}).min_czk<estimate({...a,floor:3}).min_czk);
+const moving={service:'moving',size:2,fill:1,km:20,from:{floor:0,lift:0},to:{floor:0,lift:0}};
+assert.deepEqual(estimate({...moving,from:{...moving.from,carry:0},to:{...moving.to,carry:3}}),estimate(moving));
 assert.equal(estimate({...a,service:'item',size:1}).min_czk,2000);
 assert.throws(()=>estimate({...a,size:999}));assert.throws(()=>estimate({...a,fill:-1}));
 console.log('pricing tests passed');
