@@ -1,6 +1,7 @@
 import {portal} from './portal.mjs';
 import {estimate} from '../pricing.js';
 import {deliverNotifications} from './notifications.mjs';
+import {normalizePhone,postcodeError} from '../validation.js';
 export {estimate,deliverNotifications};
 export const PRIVACY_VERSION='2026-12-10';
 const liveServices=new Set(['moving','item','flat','house','cellar']);
@@ -14,8 +15,8 @@ const text=(v,max,required=false)=>{
 };
 export function normalizeInquiry(x){
  if(!x||!liveServices.has(x.service))throw Error('Tuto službu zatím nelze poptat.');
- const name=text(x.name,100,true),phone=text(x.phone,24,true).replace(/[ ()-]/g,''),email=text(x.email,254).toLowerCase();
- if(!/^\+?[0-9]{9,15}$/.test(phone)||!/^\d{5}$/.test(x.postcode)||email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Zkontrolujte telefon, e-mail a PSČ.');
+ const name=text(x.name,100,true),phone=normalizePhone(text(x.phone,24,true)),email=text(x.email,254).toLowerCase();
+ if(!/^\d{5}$/.test(x.postcode)||email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Zkontrolujte e-mail a PSČ.');
  if(x.privacy_ack!==true||x.privacy_version!==PRIVACY_VERSION)throw Error('Potvrďte aktuální informace o zpracování údajů.');
  if(!['asap','week','flexible','specific'].includes(x.timing))throw Error('Vyberte požadovaný termín.');
  let date=null;
@@ -25,6 +26,8 @@ export function normalizeInquiry(x){
  }
  const locality=text(x.locality,80);
  if(locality&&!/^[a-z0-9-]+$/.test(locality))throw Error('Neplatná lokalita.');
+ const locationError=postcodeError(locality,x.postcode);
+ if(locationError)throw Error(locationError);
  const scope=x.service==='moving'?{
   size:x.size,fill:x.fill,km:x.km,
   from:{floor:x.from?.floor,lift:x.from?.lift,carry:x.from?.carry},
