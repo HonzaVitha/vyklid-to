@@ -6,6 +6,8 @@ Zprostředkování nezávazných poptávek domácností a menších firem extern
 
 Jediný živý plán a stav fází: https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c. Technická mapa a příkazy jsou v README.md, provozní důkazy a rollback v docs/preproduction.md. Nezakládej další TASKS ani paralelní projektovou frontu.
 
+Janovo pořadí od 11.12.2026: **F1 Perfektní web a spuštění** (web CZ/EN, příjem, SEO, měření, soukromí/právo, bezpečnost, provoz, doména a přejímka), **F2 Reklama a sběr poptávek**, **F3 Realizace zakázek a ekonomika**, **F4 Administrace a automatizace**, **F5 Další služby a regiony**. Nová F1 zůstává rozpracovaná; původní dokončené „Základy projektu“ a „Funkční příjem poptávek“ jsou pouze její dílčí milníky. Čísla fází ve starých dokladech čti v tomto historickém kontextu. Reklamy až po webu a schválení rozpočtu; rozšířený backend až podle reálného provozu.
+
 ## Skutečný stack a ověření
 
 Statické HTML/CSS/ESM, Cloudflare Workers + Assets, D1 SQLite, Turnstile a Resend. Bez Dockeru, Reactu, Prisma, TypeScriptu či samostatného lintu. Instalace `npm ci`; testy `npm test`; veřejný build `npm run build`; build Workeru bez nasazení `npm run check`; lokální běh `npm run dev`. Ukázková konfigurace má příjem úmyslně vypnutý. Funkční konfigurace a migrace podle docs/preproduction.md, nikoli odhadem.
@@ -30,10 +32,10 @@ Kód verzuj odděleně od záloh databáze. Git ani Worker rollback neobnovují 
 
 Zachovej existující logo, zeleno-krémový styl, typografii a mobilní jednoduchost. Žádné falešné recenze, pobočky ani dostupnost. K 11.12.2026 nejsou potvrzení dodavatelé; skutečné pokrytí je podmínka ostrého spuštění. Úklid, zahrady a samostatný odvoz odpadu jsou budoucí piloty. Cena kalkulačky je nezávazná, nikoli potvrzená nabídka dodavatele.
 
-Minimum zakázky a provizi sjednat individuálně před každou zakázkou podle nákladů a marže. Bez vstupního poplatku či počátečního kreditu; fakturace provize po realizaci. Konkrétní částky a smluvní podmínky řeší soukromý plán a právní kontrola F4.
+Minimum zakázky a provizi sjednat individuálně před každou zakázkou podle nákladů a marže. Bez vstupního poplatku či počátečního kreditu; fakturace provize po realizaci. Konkrétní částky a smluvní podmínky řeší soukromý plán a právní kontrola v nové F1.
 
 Předprodukce zůstává mimo index. Analytické a marketingové skripty až po skutečné konfiguraci souhlasů; konverze až po novém trvalém přijetí serverem, deduplikace podle UUID, bez kontaktů v analytice. Vlastní doména, ostrý provoz a placené kampaně jsou samostatné schvalované kroky.
 
 ## Metodika
 
-Vibecoding Akademie I a Basecamp byly použity jako metodický podklad F1 (11.12.2026); inventura zdrojů, použití, výjimky a důkazy jsou v jediném projektovém plánu. Kurzové šablony adaptuj na tento stack a udělené oprávnění. Neinstaluj povinně jiný editor, hosting, databázi, newsletter nebo MCP, nekopíruj univerzální potvrzování každého commitu, automatické aktualizace na nejnovější verze ani tvrzení, že framework sám zajišťuje bezpečnost.
+Vibecoding Akademie I a Basecamp byly použity jako metodický podklad při původní přejímce základů (11.12.2026); inventura zdrojů, použití, výjimky a důkazy jsou v jediném projektovém plánu. Tato přejímka neuzavírá novou F1. Kurzové šablony adaptuj na tento stack a udělené oprávnění. Neinstaluj povinně jiný editor, hosting, databázi, newsletter nebo MCP, nekopíruj univerzální potvrzování každého commitu, automatické aktualizace na nejnovější verze ani tvrzení, že framework sám zajišťuje bezpečnost.

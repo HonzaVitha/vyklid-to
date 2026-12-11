@@ -4,7 +4,7 @@ Zákaznický web Jana Vithy (IČO 88542190) pro získávání nezávazných popt
 
 ## Stav a přejímka
 
-- Jediný [živý projektový plán F1–F9](https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c); pravidla pro pokračování agentů jsou v [AGENTS.md](AGENTS.md).
+- Jediný [živý projektový plán F1–F5](https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c); pravidla pro pokračování agentů jsou v [AGENTS.md](AGENTS.md). Jan 11.12.2026 změnil pořadí: F1 Perfektní web a spuštění (včetně SEO, měření, právní a provozní přípravy), F2 Reklama a sběr poptávek, F3 Realizace zakázek a ekonomika, F4 Administrace a automatizace, F5 Další služby a regiony. Nová F1 není dokončená; dřívější přejímky základů a příjmu jsou její dílčí výsledky.
 - Předprodukční adresa: https://vyresime-to-preprod.honzavitha.workers.dev/
 - Anglická zákaznická verze: https://vyresime-to-preprod.honzavitha.workers.dev/en/ (hlavní stránka a vyklízení, stěhování, výběr odvozu a informace o soukromí). Původních 725 lokálních šablon není přeloženo; anglická verze uvádí plánované oblasti bez slibu kapacit.
 - Doména `vyresime.to` zatím není připojená. Indexování a reklamní měření jsou vypnuté.
@@ -48,7 +48,7 @@ Každá přijatá poptávka má UUID a ve stejné databázové transakci vznikaj
 
 Dodavatelům se zpočátku neúčtují vstupní poplatky ani kredit; provize se fakturuje po dokončené zakázce. Případný kredit po 3–4 úspěšných zakázkách je budoucí možnost, nikoli nově vyvinutá funkce.
 
-Jan 11.12.2026 potvrdil přímou smlouvu zákazníka s dodavatelem a roli Vyřešíme.to jako zprostředkovatele. Minimum a provize se sjednávají individuálně před každou zakázkou podle nákladů a marže. Potvrzení dodavatelé zatím nejsou; uvedené regiony jsou plánované, skutečné pokrytí se musí doložit před ostrým spuštěním. Právní kontrola smluv a pravidel zůstává ve F4.
+Jan 11.12.2026 potvrdil přímou smlouvu zákazníka s dodavatelem a roli Vyřešíme.to jako zprostředkovatele. Minimum a provize se sjednávají individuálně před každou zakázkou podle nákladů a marže. Potvrzení dodavatelé zatím nejsou; uvedené regiony jsou plánované, skutečné pokrytí se musí doložit před ostrým spuštěním. Právní kontrola smluv a pravidel patří do nové F1.
 
 ## Rozhodnutí
 

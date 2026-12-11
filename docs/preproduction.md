@@ -2,6 +2,8 @@
 
 Vlastník realizace: aktuální relace Codex. Zadavatel/provozovatel: Jan Vitha. Cíl: skutečný veřejný příjem nezávazných poptávek, bez rozšíření administrací. Hlavní evidence tohoto převzetí; historické release dokumenty jsou starší podklady.
 
+Jan 11.12.2026 změnil hlavní milníky: F1 je celý perfektně připravený a spuštěný web včetně SEO, měření, práva a provozu; F2 reklama a sběr poptávek; následně realizace/ekonomika, administrace/automatizace a další služby. Níže uvedené starší přejímky základů a funkčního příjmu jsou dokončené dílčí výsledky nové F1. Neznamenají, že je celá nová F1 uzavřená. Aktuální přiřazení a stav vede výhradně původní živý projektový plán.
+
 ## Ověřeno 10.–11. 12. 2026
 
 - GitHub přístup k `HonzaVitha/vyklid-to`; výchozí commit `0b21b58239687e3f3e8d99ff5e63063ed9d961ce`. Původní pracovní strom byl čistý.
@@ -92,9 +94,9 @@ Poptávky i e-mailová schránka obsahují osobní údaje. Mazání se řeší c
 
 ## Anglická zákaznická verze — 11.12.2026
 
-Jan doplnil angličtinu do F3 zejména pro Prahu. `/en/` obsahuje hlavní stránku s vyklízením, `/en/stehovani.html` stěhování, `/en/odvoz.html` výběr typu odvozu a `/en/privacy.html` informace o soukromí. HTML vzniká z českého zdroje při buildu, oba jazyky používají stejné výpočty a obchodní hodnoty. Přepínač zachovává parametry sdílené kalkulace a sekci, nepřenáší kontakty ani poznámky. Původních 725 lokálních šablon zůstává česky; anglické stránky odkazují na vlastní přehled plánovaných oblastí. Vše nadále noindex.
+Jan doplnil angličtinu do zákaznické části webu zejména pro Prahu (tehdejší F3, nyní součást nové F1). `/en/` obsahuje hlavní stránku s vyklízením, `/en/stehovani.html` stěhování, `/en/odvoz.html` výběr typu odvozu a `/en/privacy.html` informace o soukromí. HTML vzniká z českého zdroje při buildu, oba jazyky používají stejné výpočty a obchodní hodnoty. Přepínač zachovává parametry sdílené kalkulace a sekci, nepřenáší kontakty ani poznámky. Původních 725 lokálních šablon zůstává česky; anglické stránky odkazují na vlastní přehled plánovaných oblastí. Vše nadále noindex.
 
-Anglická preference se ukládá do `scope.language`, bez SQL migrace. Jazyk je vyloučen z otisku pro deduplikaci: stejná zakázka v jiném jazyce se nesmí vytvořit podruhé. První přijetí určuje jazyk zákaznické notifikace. Starší české záznamy zůstávají kompatibilní. Operátor dostává český souhrn s upozorněním na angličtinu, zákazník úplný anglický souhrn. Předměty obou notifikací nyní obsahují číslo poptávky. Privacy verze 2026-12-11 uvádí evidenci jazyka; právní přejímka F4 tím není dokončena.
+Anglická preference se ukládá do `scope.language`, bez SQL migrace. Jazyk je vyloučen z otisku pro deduplikaci: stejná zakázka v jiném jazyce se nesmí vytvořit podruhé. První přijetí určuje jazyk zákaznické notifikace. Starší české záznamy zůstávají kompatibilní. Operátor dostává český souhrn s upozorněním na angličtinu, zákazník úplný anglický souhrn. Předměty obou notifikací nyní obsahují číslo poptávky. Privacy verze 2026-12-11 uvádí evidenci jazyka; právní přejímka v nové F1 tím není dokončena.
 
 Před změnou: outbox bez čekajících zpráv, D1 export uložen soukromě mimo repo; známá předchozí Worker verze `f4c6c073-8f7c-427f-b5ca-460a595187ab`. Obnova z exportu v tomto úkolu neprobíhala. Kód a JSON ve scope jsou zpětně kompatibilní, rollback nevyžaduje zásah do databáze.
 
@@ -107,7 +109,7 @@ Skutečná UI přejímka na předprodukci, nikoli přímé API:
 
 U obou testů přečteny skutečné úplné zprávy v připojeném Gmailu; všechna 4 doručení v INBOX, SPF/DKIM/DMARC pass. D1 potvrzuje oba záznamy a odeslané outbox položky bez needs_review. Použity fiktivní kontakty a testovací aliasy vlastní schránky, žádný skutečný zákazník.
 
-V UI také ověřeno: odmítnutí Praha 1 + PSČ 37001 a telefonu 123 s anglickým vysvětlením; automatický přepočet stěhování 0→150 km z 2500–3600 na 6500–9400 CZK; sdílený odkaz a přepnutí EN→CZ→EN se zachovanou službou, rozsahem a lokalitou. Mobilní viewport 390×844 bez vodorovného přetékání u kontrolovaných stránek a formuláře; jazykový přepínač uvnitř šířky. Bez chyb z aplikačního originu; Turnstile má vlastní interní konzolové zprávy. Není to přejímka Safari/Firefox/Edge ani celé F3.
+V UI také ověřeno: odmítnutí Praha 1 + PSČ 37001 a telefonu 123 s anglickým vysvětlením; automatický přepočet stěhování 0→150 km z 2500–3600 na 6500–9400 CZK; sdílený odkaz a přepnutí EN→CZ→EN se zachovanou službou, rozsahem a lokalitou. Mobilní viewport 390×844 bez vodorovného přetékání u kontrolovaných stránek a formuláře; jazykový přepínač uvnitř šířky. Bez chyb z aplikačního originu; Turnstile má vlastní interní konzolové zprávy. Není to přejímka Safari/Firefox/Edge ani celého zákaznického webu.
 
 Automatické ověření: 20/20 Node testů, včetně anglických e-mailů ze skutečného SQLite outboxu, shodné deduplikace při změně jazyka, obou adres a doplňkových služeb v anglickém souhrnu a integrity generovaných stránek. `npm run check` prošel. Dvě nová UI odeslání navazují na dřívější desetibodovou a dvě regresní přejímky; nenahrazují je.
 
@@ -115,11 +117,11 @@ Přejímkové odeslání proběhlo na Worker verzi `a97a8537-11e5-4d80-b167-47eb
 
 Finální Worker verze: `969f78f5-96c5-4f08-b5bc-98fd655c10fd`. Health HTTP 200 s aktivním příjmem a privacy verzí 2026-12-11. Všech 10 kontrolovaných souborů (4 anglické HTML, intake, calculator, i18n, slovník, service-entry a česká privacy) má přesnou SHA-256 shodu s buildem; všechny odpovědi nesou noindex. Na finální verzi v prohlížeči znovu ověřeny přeložené skupiny lokalit, anglická chyba telefonu se stabilním přístupným názvem, přechod odvoz→vyklízení se zachováním angličtiny a Prahy 2, soukromí i návrat na anglický úvod.
 
-## Metodická kontrola F1 (původní přejímka)
+## Metodická kontrola základů (původní dílčí přejímka)
 
 Pravidla z dostupných podkladů Vibecoding Akademie I a Basecamp jsou adaptována v kořenovém AGENTS.md a CLAUDE.md. Úplná inventura zdrojů, použití, výjimky a obchodní rozhodnutí patří do [jediného živého plánu](https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c). Nedostupná videa nebyla označena za zhlédnutá. Serverless stack a veřejný repozitář zůstaly zachované.
 
-Bezpečnostní nález F1-DEP-01: `npm audit` původního lockfile hlásil 4 balíčky (3 high, 1 moderate) v řetězci vývojového Wrangleru 4.151.0 → Miniflare → undici/ws. Nejde o zjištění úniku údajů ani důkaz napadnutelnosti nasazeného Workeru. Oprava: konkrétní podporovaná verze Wrangler 4.173.1, ověřená v npm a [oficiálním vydání](https://github.com/cloudflare/workers-sdk/releases/tag/wrangler%404.173.1), Node >=22.19.0. Opakovaný audit po instalaci: 0 nálezů ve všech závažnostech. CI nově kontroluje `npm audit --audit-level=high`; pravidelný provozní audit a monitoring zůstávají ve F4.
+Bezpečnostní nález F1-DEP-01: `npm audit` původního lockfile hlásil 4 balíčky (3 high, 1 moderate) v řetězci vývojového Wrangleru 4.151.0 → Miniflare → undici/ws. Nejde o zjištění úniku údajů ani důkaz napadnutelnosti nasazeného Workeru. Oprava: konkrétní podporovaná verze Wrangler 4.173.1, ověřená v npm a [oficiálním vydání](https://github.com/cloudflare/workers-sdk/releases/tag/wrangler%404.173.1), Node >=22.19.0. Opakovaný audit po instalaci: 0 nálezů ve všech závažnostech. CI nově kontroluje `npm audit --audit-level=high`; pravidelný provozní audit a monitoring patří do nové F1.
 
 Po opravě prošlo 16/16 testů a `npm run check` včetně veřejného buildu a Worker dry-run. Změna aktualizuje vývojové nástroje a dokumentaci; nemění frontend, databázi, kontakty ani nasazenou Worker verzi. V této kontrole nebylo provedeno nové odesílání zákaznických formulářů, obnova D1 ani zapnutí portálů. Dřívější UI přejímka je popsána výše; automatické prohlížečové testy zatím nejsou součástí CI.
 
