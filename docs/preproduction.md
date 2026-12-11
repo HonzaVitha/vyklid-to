@@ -1,5 +1,15 @@
 # Předprodukce – evidence a provoz
 
+## Trvalý produktový cíl — 11.12.2026
+
+Vyřešíme.to má být jedna značka a doména se samostatnými weby: prioritní vyklízení (`vyklizeni.vyresime.to`) a stěhování (`stehovani.vyresime.to`). Další služby zůstávají budoucí a na webu se jen označí jako připravované. Poptávky lze přijímat z celé ČR; zaměření je Praha a Jižní Čechy a proveditelnost/termín se potvrzují individuálně. Dodavatelé se hledají podle skutečných poptávek, nejsou předpokladem příjmu. Aktuální implementace běží na Workerové předprodukci, nikoli těchto doménách; nákup je placený a čeká na Janovo schválení. Podrobný stav a priority zůstávají v jediném [živém plánu](https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c).
+
+## Sdílení kalkulace stěhování — 11.12.2026 (předprodukce)
+
+- Nasazeno ve Worker verzi `f79e22fb-d787-443a-8640-20fa3dab4a78`, předchozí nasazení této změny `63bf66c1-9524-42a2-9d78-1eacba9349e4`. Sdílení orientační ceny je dostupné CZ/EN: kopírovací tlačítko a odkaz e-mailu vytvářejí URL se stabilními indexy voleb. Odkaz obnovuje rozsah, vzdálenost, patra, výtahy, přenášení, doplňkové služby a lokalitu a přepočítá odhad. Neobsahuje přesné adresy, kontakty, PSČ, poznámku ani termín. Příjemce může následně sám zvolit pokračování k nezávazné poptávce; potvrzovací formulář se neotevře automaticky.
+- Kontroly: `npm test` 21/21 a `npm run check` (build + Wrangler dry-run) prošly. Nasazení nevyžadovalo migraci databáze. HTTP HEAD na CZ/EN stránkách stěhování, `/intake.js` a `/api/health` vrátil 200; stránky zachovávají `X-Robots-Tag: noindex`.
+- **Prohlížečová kontrola:** skutečná předprodukční UI ověřena v CZ i EN. Odkaz s volebními indexy obnovil 2+kk, standardní vybavení, Třeboň, 20 km, oba přístupy a zobrazil orientační odhad 3 600–5 200 Kč/CZK. V EN tlačítko ohlásilo „Link copied.“; obsah schránky nebylo možné nezávisle přečíst. Sdílecí URL v kontrolovaném odkazu neobsahovala přesné adresy ani kontakty. Mobilní viewport, obsah schránky a odeslání navazující poptávky v této přejímce ověřeny nebyly. Automatické kontroly zahrnují jazykovou paritu a vyloučení soukromých polí.
+
 Vlastník realizace: aktuální relace Codex. Zadavatel/provozovatel: Jan Vitha. Cíl: skutečný veřejný příjem nezávazných poptávek, bez rozšíření administrací. Hlavní evidence tohoto převzetí; historické release dokumenty jsou starší podklady.
 
 Jan 11.12.2026 změnil hlavní milníky: F1 je celý perfektně připravený a spuštěný web včetně SEO, měření, práva a provozu; F2 reklama a sběr poptávek; následně realizace/ekonomika, administrace/automatizace a další služby. Níže uvedené starší přejímky základů a funkčního příjmu jsou dokončené dílčí výsledky nové F1. Neznamenají, že je celá nová F1 uzavřená. Aktuální přiřazení a stav vede výhradně původní živý projektový plán.
@@ -132,3 +142,44 @@ Před novým vydáním zaznamenat přesné ID aktuální Worker verze. `wrangler
 Připojení vlastní domény je další Janem požadovaný krok po přejímce. Ověřit vlastnictví domény, DNS a HTTPS; přidat přesný hostname do Turnstile. Potom nastavit canonical, sitemap a skutečné indexování. Předprodukce má `noindex` na HTML/HTTP a robots zakazující indexaci. Dřívější místní stránky jsou připravené šablony, nikoli ověřené místní provozovny; před indexací vybrat a doplnit užitečný skutečný obsah.
 
 Pro Google Ads/Sklik/Meta se nyní žádné kampaně ani výdaje nezakládají. Budoucí konverze: `estimate_completed`, `inquiry_start`, `generate_lead` (pouze nově trvale uložená poptávka; UUID jako event ID). Bez odesílání kontaktů do analytiky. Skutečná CMP, IDs účtů a ověřená konverzní měření jsou podmínkou spuštění reklam, ne součástí nynější implementace.
+
+## Oddělené stránky vyklízení a stěhování — 11. 12. 2026
+
+Pracovní větev `codex/f13-calculation-sharing-20261211` sjednocuje vstupní web na vyklízení jako hlavní službu a odděluje kalkulaci i poptávku stěhování na vlastní stránku. Worker obsahuje budoucí mapování kořene `stehovani.vyresime.to` na `/stehovani.html` (EN na `/en/stehovani.html`); hlavní hostname vyklízení použije kořenovou stránku. Předprodukce dál používá adresy `/` a `/stehovani.html`. Vlastní doména a DNS nejsou připojené. Budoucí služby mají stav „připravujeme“; kalkulačka ani formulář vyklízení nepřijímají kombinovanou poptávku na stěhování.
+
+Na vyklízení jsou veřejně uvedeny tři příklady orientačních cen z modelu kalkulačky, bez kontaktu. V obou jazycích je uveden příjem poptávek z celé ČR se zaměřením Praha a Jižní Čechy a individuálním potvrzením realizace/ceny/termínu. Fotografie a video zatím nelze přiložit; stránka říká, jak rozsah zadat textem. V této změně se netestovalo nové odeslání formuláře, aby nevznikly nepotřebné testovací záznamy; existující regrese příjmu a e-mailů zůstaly součástí automatické sady.
+
+Ověření této revize: `npm test` 22/22; `npm run check` úspěšný včetně allowlist buildu a Wrangler dry-run. Po deploy HTTP 200 pro `/`, `/en/`, `/stehovani.html`, `/en/stehovani.html`; všechny odpovědi nesou `X-Robots-Tag: noindex`. `/api/health` hlásí `status: ok`, `inquiries_enabled: true`, verzi soukromí `2026-12-11` a aktivní služby. Prohlížečově ověřena anglická stránka vyklízení: přístupné anglické tlačítko, příklady částek v CZK, lokalita, odstavce o kalkulaci a stav dalších služeb. Předchozí stabilní nasazení před změnou bylo `822f8ef0-ba65-4258-a613-827f7ce322ee`; poslední deploy po této kontrole je uveden v Cloudflare deployment logu (Worker version `5a201888-9c74-4369-9b63-7bba47f474a8`).
+
+Přesné budoucí adresy potvrzené Janem jsou `vyklizeni.vyresime.to` a `stehovani.vyresime.to`, pod vlastněnou hlavní doménou `vyresime.to`. Doménu zatím nekupovat; nákup je placená akce a čeká na výslovné Janovo schválení po dokončení obsahu a technické přípravy. Vstup dodavatelů není podmínkou příjmu poptávek ani spuštění webu; konkrétní realizace se řeší až po poptávkách.
+
+## Stěhování: příklad vozidel a doložené hodnocení — 11.12.2026
+
+Stránka `/stehovani.html` nyní obsahuje vlastní inline SVG ilustraci menší dodávky a nákladního vozu (nejde o převzatou grafiku z inspiračního webu), s přístupným názvem a popisem. Text výslovně říká, že vozidlo a dostupnost se volí/potvrzují podle konkrétní zakázky. Doplněn je příklad orientační ceny podle modelu kalkulačky, zkušenost se stěhováním uváděná od roku 2005 a zvlášť údaj, že podnikání pod IČO 88542190 je evidováno od roku 2012. Veřejný citát „Naprostá spokojenost. Výborná domluva.“ je krátce uveden jako hodnocení profilu Jan Vitha na Firmy.cz (2023), s odkazem na původní profil. Google a Poptávej jsou pouze odkazy na profily; jejich jednotlivá hodnocení jsme v této kontrole neověřovali a žádné další citáty nepřebíráme. Inspirační web je `https://stehuju.cz/`; grafiku jsme nekopírovali.
+
+EN odstavec úvodu byl při prohlížečové kontrole nalezen v češtině, doplněn do `translations.js` a po nasazení znovu ověřen v EN UI. `npm test` prošlo 22/22; `npm run check` prošlo (build a Wrangler dry-run). Předprodukční deploy verze `e32e30ab-ba43-4ff8-a27a-5f5b3ba211cb`; po reloadu `/en/stehovani` je anglický odstavec, příklad ceny, SVG, zkušenosti a připsané hodnocení viditelné. Tato změna neověřovala nové odeslání poptávky. Předprodukce zůstává noindex a vlastní domény nejsou připojené.
+## Stěhování: příklady cen a samostatný rozsah — 11.12.2026
+
+Na samostatné stránce stěhování jsou nyní dva výslovně modelové příklady z kalkulačky: byt 1+kk za 3 000–4 300 Kč a byt 3+kk za 3 600–5 200 Kč při uvedených předpokladech (běžné vybavení, 20 km, přízemí, krátké přenášení). Text zdůrazňuje, že nejde o dokončené zakázky ani potvrzené nabídky; cenu, možnost realizace a termín potvrdíme individuálně. Doplněny jsou kroky služby a FAQ v češtině i angličtině. Formulář stěhování již nenabízí vyklízení jako doplňkovou volbu; obě služby zůstávají na oddělených stránkách. Obsah a překlady jsou v `stehovani.html` a `translations.js`.
+
+Přejímka po nasazení: skutečný prohlížeč zobrazil českou i anglickou stránku stěhování včetně cen, postupů a FAQ; ověřeno, že ve stěhovacím formuláři není volba vyklízení. Samostatná stránka vyklízení byla rovněž zkontrolována a nadále uvádí své ceny, postup i připravované služby. `npm test` prošlo 22/22 a `npm run check` prošlo včetně buildu a Wrangler dry-run. Nasazení: `https://vyresime-to-preprod.honzavitha.workers.dev/`, cesty `/stehovani.html`, `/en/stehovani.html`, `/` a `/en/`. Předprodukce zůstává mimo index; tato změna netestovala nové odesílání poptávky. Vlastní domény nebyly zakoupeny ani připojeny.
+
+## Stěhování: odstranění vzdálenosti od vozidla — 11.12.2026
+
+Na žádost zákazníka byly z formuláře stěhování odstraněny volby vzdálenosti od auta při nakládce i vykládce. Patro a výtah zůstávají. Kilometry celé trasy zůstávají samostatným vstupem kalkulačky, protože vstupují do dopravní části odhadu. Stejná změna platí pro nově sdílené kalkulace; starší odkazy s parametry přenášení se dál otevřou a tyto již nepoužívané parametry ignorují. Server nově přijaté požadavky rozsah přenášení neukládá; historické e-mailové souhrny jej mohou zobrazit.
+
+Ověření: `npm test` prošlo 22/22 a `npm run check` úspěšně sestavilo veřejné soubory a provedlo Wrangler dry-run. Po deploy Worker verze `76671267-020b-4a6d-b74d-8830d5a70c48` prohlížeč v mobilním rozměru 390×844 potvrdil chybějící pole v CZ i EN. CZ kalkulačka pro byt 2+kk, přízemí, trasu 20 km zobrazila orientační odhad 3 600–5 200 Kč; poptávka nebyla odeslána. Předprodukce zůstává noindex.
+
+## Stěhování: přehlednější modelové příklady cen — 11.12.2026
+
+Sekci s cenami jsem předělal na tři samostatné karty pro 1+kk, 2+kk a 3+kk. Původní příklad chybně přiřadil cenu 3 600–5 200 Kč k bytu 3+kk; podle stejného modelu kalkulačky patří tato částka k 2+kk. Pro 3+kk nyní kalkulačka i stránka uvádějí 4 900–7 000 Kč. Všechny příklady předpokládají běžné vybavení, přízemí na obou adresách a trasu 20 km. Text výslovně říká, že jde o nezávazné modelové odhady, nikoli dokončené zakázky nebo potvrzené nabídky, a popisuje nezahrnuté doplňkové práce i proměnné skutečné ceny.
+
+Přidán automatický test shody těchto tří částek s kalkulačkou. `npm test`: 22/22; `npm run check`: úspěšný veřejný build a Wrangler dry-run. Předprodukce `https://vyresime-to-preprod.honzavitha.workers.dev/` nasazena Worker verzí `c5dc7127-9420-4f92-aca8-2a3d64d9750e`. V reálném prohlížeči ověřeny CZ a EN stránky stěhování a všechny tři přeložené příklady. Poptávkový formulář nebyl odeslán. Předprodukce zůstává mimo index.
+
+Tento záznam opravuje starší nepřesné pojmenování částek v předchozí evidenci; historický záznam zůstává zachován.
+
+## Stěhování: nová ilustrace vozidel — 11.12.2026
+
+Po připomínce k původním hranatým autům byla inline SVG ilustrace předělána na propracovanější scénu s dodávkou a stěhovacím vozem, proporčnějším čelním sklem, koly, světly, stíny a decentní krajinou v barvách webu. Karta používá na mobilu obrázek přes šířku, bez roztahování vedle textu. Přístupný název a popis obrázku jsou zachované a lokalizované.
+
+Ověření: `npm test` 22/22, `npm run check` build a Wrangler dry-run úspěšné. Nasazeno na předprodukci Worker verzí `e4ed620b-a95e-4254-a760-b34f9ea66570`. Skutečný prohlížeč při šířce 390 px zobrazil novou ilustraci i českou stránku; EN alt popis byl ověřen v DOM. Formulář nebyl odeslán.

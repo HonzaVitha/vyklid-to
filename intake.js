@@ -60,14 +60,45 @@ window.dataLayer.push(['consent','default',{analytics_storage:'denied',ad_storag
 function event(name,service,id){window.dataLayer.push({event:name,service,environment:'preproduction',...(id?{event_id:id}:{})});}
 
 function scope(){
- if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i),carry:pick('carry'+i)});return {service:'moving',size:pick('size'),fill:pick('fill'),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:value('locality'),extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
+ if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',size:pick('size'),fill:pick('fill'),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:value('locality'),extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
  const service=document.querySelector('.option.active').dataset.type;
- return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:field('combined').checked,locality:value('locality'),address:value('address')};
+ return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:false,locality:value('locality'),address:value('address')};
 }
 function allowedService(){const id=moving?'moving':document.querySelector('.option.active').dataset.type;return config?.services.includes(id);}
 function updateSend(){send.disabled=busy||complete||!config||!allowedService()||!proofReady||!quoteValid;if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
 
 if(moving){
+ const movingShareFields=['size','fill','km','floor0','lift0','floor1','lift1'];
+ const movingShareParams={size:'size',fill:'fill',km:'km',floor0:'f0',lift0:'l0',floor1:'f1',lift1:'l1'};
+ function applyMovingShare(){
+  const params=new URLSearchParams(location.search),hasShare=params.has('size');
+  if(!hasShare)return false;
+  const pending=[];
+  for(const name of movingShareFields){
+   const input=field(name),candidate=params.get(movingShareParams[name]);
+   if(name==='km'&&candidate===null)continue;
+   if(candidate===null)return false;
+   if(input.tagName==='SELECT'){
+    const optionIndex=Number(candidate);if(!Number.isInteger(optionIndex)||optionIndex<0||optionIndex>=input.options.length)return false;
+    pending.push([input,optionIndex]);
+   }else{const validation=document.createElement('input');validation.type='number';validation.min=input.min;validation.max=input.max;validation.step=input.step;validation.value=candidate;if(!validation.validity.valid)return false;pending.push([input,candidate]);}
+  }
+  for(const [input,candidate] of pending){if(input.tagName==='SELECT')input.selectedIndex=candidate;else input.value=candidate;}
+  const allowedExtras=new Set([...form.querySelectorAll('input[name="extras"]')].map(input=>input.value));
+  const extras=new Set((params.get('extras')||'').split(',').filter(extra=>allowedExtras.has(extra)));
+  form.querySelectorAll('input[name="extras"]').forEach(input=>{input.checked=extras.has(input.value);});
+  const locality=params.get('locality');if(locality!==null&&[...field('locality').options].some(option=>option.value===locality))field('locality').value=locality;
+  return true;
+ }
+ function movingShareUrl(){
+  const url=new URL(location.href);url.search='';url.hash='rozsah';
+  for(const name of movingShareFields){const input=field(name),current=input.tagName==='SELECT'?String(input.selectedIndex):value(name),param=movingShareParams[name];if(current!=='')url.searchParams.set(param,current);}
+  const extras=[...form.querySelectorAll('input[name="extras"]:checked')].map(input=>input.value);
+  if(extras.length)url.searchParams.set('extras',extras.join(','));
+  const locality=value('locality');if(locality)url.searchParams.set('locality',locality);
+  return url.href;
+ }
+ const sharedMovingUrl=applyMovingShare();
  const calculateButton=form.querySelector('button[type=submit]');
  calculateButton.type='button';
  const timing=field('timing');
@@ -76,24 +107,37 @@ if(moving){
  contactNames.forEach(name=>field(name).disabled=true);
  const result=document.getElementById('result');
  const renderQuote=()=>{
+  result.replaceChildren();
   let quote;try{if(!field('km').validity.valid)throw Error();quote=estimate(scope());}catch{
    quoteValid=false;result.textContent=t('Zkontrolujte rozsah, vzdálenost (0 až 1 500 km) a přístup do obou míst. Odhad nyní nelze vypočítat.');updateSend();return false;
   }
   quoteValid=true;result.textContent=t('Orientační cena: ')+quote.min_czk.toLocaleString(numberLocale)+'–'+quote.max_czk.toLocaleString(numberLocale)+t(' Kč')+(quote.transport_excluded?t(' bez dopravy (vzdálenost upřesníme)'):'')+t('. Konečnou nabídku včetně daní a dalších služeb potvrdíme individuálně.');
+  const actions=document.createElement('div');actions.className='moving-share-actions';
+  const copy=document.createElement('button');copy.type='button';copy.className='cta';copy.textContent=t('Zkopírovat odkaz');
+  const email=document.createElement('a');email.className='cta moving-share-secondary';email.href='mailto:?subject='+encodeURIComponent(t('Orientační kalkulace – Vyřešíme.to'))+'&body='+encodeURIComponent(t('Posílám odkaz na orientační kalkulaci stěhování:')+' '+movingShareUrl()+'\n\n'+t('Odhad je nezávazný. Přesné adresy a kontaktní údaje odkaz neobsahuje.'));
+  const shareStatus=document.createElement('p');shareStatus.className='small';shareStatus.setAttribute('role','status');shareStatus.setAttribute('aria-live','polite');
+  copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(movingShareUrl());shareStatus.textContent=t('Odkaz zkopírován.');}catch{shareStatus.textContent=t('Kopírování se nepodařilo. Odkaz:')+' '+movingShareUrl();}});
+  actions.append(copy,email,shareStatus);result.append(actions);
+  if(sharedMovingUrl){const inquiry=document.createElement('button');inquiry.type='button';inquiry.className='cta';inquiry.textContent=t('Pokračovat k nezávazné poptávce');inquiry.addEventListener('click',()=>{if(config)openInquiry();else status(t('Online odesílání je nyní nedostupné. Vyplněné údaje ponechte na stránce a zkuste znovu načíst připojení.'),'error');});result.append(inquiry);}
   updateSend();return true;
  };
- const scopeNames=new Set(['size','fill','km','floor0','lift0','carry0','floor1','lift1','carry1','extras']);
+ const openingShared=()=>{
+  if(!sharedMovingUrl)return;
+  result.hidden=false;if(renderQuote())event('estimate_completed','moving');
+ };
+ const openInquiry=()=>{live.hidden=false;contactNames.forEach(name=>field(name).disabled=false);['customer','phone','postcode','privacy'].forEach(name=>field(name).required=true);ensureWidget();event('inquiry_start','moving');};
+ const scopeNames=new Set(['size','fill','km','floor0','lift0','floor1','lift1','extras']);
  const refreshQuote=e=>{if(!result.hidden&&scopeNames.has(e.target.name)&&!complete)renderQuote();};
  form.addEventListener('input',refreshQuote);form.addEventListener('change',refreshQuote);
  const calculate=e=>{
   e.preventDefault();
-  if(!['from','to','km','date'].every(name=>field(name).reportValidity()))return;
+  if(!['from','to'].every(name=>field(name).reportValidity())||!['km','date'].every(name=>field(name).reportValidity()))return;
   result.hidden=false;if(!renderQuote())return;
-  event('estimate_completed','moving');
-  if(config){live.hidden=false;contactNames.forEach(name=>field(name).disabled=false);['customer','phone','postcode','privacy'].forEach(name=>field(name).required=true);ensureWidget();event('inquiry_start','moving');}
+  event('estimate_completed','moving');if(config)openInquiry();
   result.focus({preventScroll:true});result.scrollIntoView({block:'nearest'});
  };
  calculateButton.addEventListener('click',calculate);
+ openingShared();
  form.onsubmit=e=>{e.preventDefault();if(config&&!live.hidden)submit(e);else calculate(e);};
 }else{
  document.getElementById('next').addEventListener('click',()=>{if(form.style.display==='block'){ensureWidget();event('inquiry_start',document.querySelector('.option.active').dataset.type);}});
