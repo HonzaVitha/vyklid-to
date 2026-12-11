@@ -48,6 +48,17 @@ Při přejímce byl doladěn čitelný popis částečného zaplnění v e-mailu
 
 ## Nasazení
 
+### Opravy po hlášení zákaznického průchodu – 11.12.2026
+
+- Reprodukováno: HTML telefonní pattern prohlížeč ignoroval kvůli neescapovaným závorkám/pomlčce ve Unicode sets režimu. Server krátký telefon odmítal, klient jej nepovažoval za chybný. Sdílená validace nyní kontroluje 9–15 číslic, formát a devět číslic za +420; formulář ukazuje konkrétní chybu.
+- Kontrola lokality a PSČ používá stejný číselník na klientu i serveru: veřejný ZIP `zv_cobce_psc` České pošty stažený 11.12.2026. Zdroj i SHA-256 jsou v `postal-codes.js`, reprodukovatelný import v `tools/import-postcodes.py`. Všech 145 nabízených lokalit má kontrolu; Letná, Pankrác, Barrandov a Lužiny se kvůli neadministrativnímu názvu kontrolují pouze proti celé Praze. Nejde o ověření konkrétní ulice ani existence adresy. Pro okolní obce zůstává volba „Jiná obec / zatím nevím“.
+- Po změně rozsahu stěhování se již zobrazený odhad přepočítá na události input/change. Neplatné km skryjí starou částku a zablokují odeslání; prázdné km zobrazí odhad bez dopravy.
+- Všech 145 místních stránek odvozu míří na výběr druhu věcí (`odvoz.html`) se zachovanou lokalitou. Volba nábytku už neprobíhá bez zákazníka. Zahradní odpad, suť a ostatní samostatný odpad zůstávají výslovně připravované. Na všech 725 místních stránkách sjednoceny staré informace o demu, dostupných/připravovaných službách a přesměrování z GitHub Pages na Worker.
+- `npm test`: 16/16, včetně HTML v-pattern, krátkých/chybných telefonů a odmítnutí Praha 1 + 37001 bez zápisu do D1 i e-mailové fronty. `npm run check` prošel. Před nasazením evidována předchozí Worker verze `a120c5e1-59a1-4fc7-ac87-25b5b5708c95`; bez migrace či zásahu do uložených poptávek.
+- Nasazeno a ověřeno na Worker verzi `c9c4ac03-59e4-4d6c-bc6b-6905286b3122`. Prohlížeč prokázal: Praha 1 + 37001 nepustí vyklízení ke kontaktu; oprava na 11000 pokračuje. Odeslání s telefonem 123 zůstane na neplatném telefonu. Ve stěhování změna 0→150 km ihned změní 2500–3600 na 6500–9400 Kč; -1 km nahradí částku chybou a vypne odeslání; prázdné km uvedou „bez dopravy“. Nesoulad PSČ zastaví i finální odeslání stěhování. Místní odvoz Třeboň otevře výběr druhu věcí a přenese Třeboň až po výslovném výběru nábytku do kalkulačky.
+- Dvě další skutečné UI poptávky: **TEST REG 11** (`c61b0f5e-83b6-4721-a442-43736e73bac9`, odvoz nábytku) a **TEST REG 12** (`b432d199-bdcd-4c24-baa6-5d0574dabe9e`, stěhování). Obě potvrzená UUID načtena z D1; kontakty, lokality, vzdálenost a částky odpovídají formuláři. Čtyři outbox záznamy mají provider ID a sent_at, žádný needs_review. V Gmailu načteny všechny čtyři úplné zprávy (2 operátorské + 2 zákaznické), všechny od začátku v INBOX. SPF/DKIM prošly, DMARC potvrzen u tří zpráv; operátorský REG11 hlavičku DMARC neobsahoval.
+- REG12 proběhl ve viewportu 390×844; scrollWidth390 při zobrazení obou chyb i po odeslání, žádné konzolové chyby aplikačního originu. Testovací viewport poté obnoven. Žádné přímé API odeslání ani ruční e-mail nenahradily prohlížeč. Kontrola všech 725 lokálních HTML: 0 neexistujících relativních odkazů, 0 zbylých tvrzení o neodesílajícím demu. Podrobná soukromá evidence je v `outputs/vyresime-acceptance-20261211/regression-*.json` nadřazeného pracovního prostoru.
+
 Soukromá konfigurace `backend/wrangler.jsonc` je v `.gitignore`; přístupy zůstávají v Cloudflare Secrets. Nepoužívat `.dev.vars` pro skutečné zákaznické kontakty ani nezveřejňovat jejich obsah.
 
 ```sh

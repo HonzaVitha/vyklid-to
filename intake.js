@@ -1,4 +1,5 @@
 import {estimate} from './pricing.js';
+import {PHONE_PATTERN,normalizePhone,postcodeError} from './validation.js';
 
 const moving=!!document.getElementById('moving');
 const form=document.getElementById(moving?'moving':'result');
@@ -7,7 +8,7 @@ const receipt=document.getElementById(moving?'moving-receipt':'receipt');
 if(moving)form.querySelector('button[type=submit]').after(receipt);
 const live=document.getElementById(moving?'moving-live':'live-inquiry');
 const widgetElement=document.getElementById(moving?'moving-turnstile':'turnstile');
-let config=null,widget=null,busy=false,complete=false,proofReady=false;
+let config=null,widget=null,busy=false,complete=false,proofReady=false,quoteValid=!moving;
 send.disabled=true;send.classList.add('intake-send');
 receipt.classList.add('intake-status');
 const status=(message,state='info')=>{receipt.textContent=message;receipt.dataset.state=state;};
@@ -21,6 +22,25 @@ const honeypot=document.createElement('label');honeypot.className='intake-honeyp
 honeypot.innerHTML='Toto pole nevyplňujte<input name="website" tabindex="-1" autocomplete="off">';
 form.append(honeypot);
 const date=field('date');date.min=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Prague'});
+const phone=field('phone'),postcode=field('postcode');
+phone.pattern=PHONE_PATTERN;phone.maxLength=24;
+postcode.pattern='[0-9]{3} ?[0-9]{2}';postcode.required=true;postcode.autocomplete='postal-code';
+function validationHint(input,id){
+ const hint=document.createElement('span');hint.id=id;hint.className='field-error';hint.setAttribute('aria-live','polite');
+ input.after(hint);input.setAttribute('aria-describedby',id);return hint;
+}
+const phoneHint=validationHint(phone,'phone-error'),postcodeHint=validationHint(postcode,'postcode-error');
+function validatePhone(){
+ let message='';if(phone.value.trim())try{normalizePhone(phone.value.trim());}catch(error){message=error.message;}
+ phone.setCustomValidity(message);phoneHint.textContent=message;phone.setAttribute('aria-invalid',String(!!message));return !message;
+}
+function validatePostcode(){
+ const message=postcode.value.trim()?postcodeError(value('locality'),postcode.value):'';
+ postcode.setCustomValidity(message);postcodeHint.textContent=message;postcode.setAttribute('aria-invalid',String(!!message));return !message;
+}
+phone.addEventListener('input',validatePhone);phone.addEventListener('blur',validatePhone);
+postcode.addEventListener('input',validatePostcode);field('locality').addEventListener('change',validatePostcode);
+validatePhone();validatePostcode();
 
 // First-party events only. No trackers, click IDs, contacts or cookies are sent to ad vendors.
 window.dataLayer=window.dataLayer||[];
@@ -33,7 +53,7 @@ function scope(){
  return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:field('combined').checked,locality:value('locality'),address:value('address')};
 }
 function allowedService(){const id=moving?'moving':document.querySelector('.option.active').dataset.type;return config?.services.includes(id);}
-function updateSend(){send.disabled=busy||complete||!config||!allowedService()||!proofReady;if(config&&!allowedService())status('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.','info');}
+function updateSend(){send.disabled=busy||complete||!config||!allowedService()||!proofReady||!quoteValid;if(config&&!allowedService())status('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.','info');}
 
 if(moving){
  const calculateButton=form.querySelector('button[type=submit]');
@@ -42,13 +62,21 @@ if(moving){
  timing.onchange=()=>{const specific=pick('timing')===3;date.disabled=!specific;date.required=specific;document.getElementById('date-label').hidden=!specific;if(!specific)date.value='';};
  const contactNames=['customer','phone','email','postcode','note','privacy'];
  contactNames.forEach(name=>field(name).disabled=true);
- field('phone').pattern='[+0-9 ()-]{9,24}';field('postcode').pattern='[0-9]{3} ?[0-9]{2}';field('postcode').autocomplete='postal-code';
+ const result=document.getElementById('result');
+ const renderQuote=()=>{
+  let quote;try{if(!field('km').validity.valid)throw Error();quote=estimate(scope());}catch{
+   quoteValid=false;result.textContent='Zkontrolujte rozsah, vzdálenost (0 až 1 500 km) a přístup do obou míst. Odhad nyní nelze vypočítat.';updateSend();return false;
+  }
+  quoteValid=true;result.textContent='Orientační cena: '+quote.min_czk.toLocaleString('cs-CZ')+'–'+quote.max_czk.toLocaleString('cs-CZ')+' Kč'+(quote.transport_excluded?' bez dopravy (vzdálenost upřesníme)':'')+'. Konečnou nabídku včetně daní a dalších služeb potvrdíme individuálně.';
+  updateSend();return true;
+ };
+ const scopeNames=new Set(['size','fill','km','floor0','lift0','carry0','floor1','lift1','carry1','extras']);
+ const refreshQuote=e=>{if(!result.hidden&&scopeNames.has(e.target.name)&&!complete)renderQuote();};
+ form.addEventListener('input',refreshQuote);form.addEventListener('change',refreshQuote);
  const calculate=e=>{
   e.preventDefault();
   if(!['from','to','km','date'].every(name=>field(name).reportValidity()))return;
-  let quote;try{quote=estimate(scope());}catch{status('Zkontrolujte rozsah, vzdálenost a přístup do obou míst.','error');return;}
-  const result=document.getElementById('result');result.hidden=false;
-  result.textContent='Orientační cena: '+quote.min_czk.toLocaleString('cs-CZ')+'–'+quote.max_czk.toLocaleString('cs-CZ')+' Kč'+(quote.transport_excluded?' bez dopravy (vzdálenost upřesníme)':'')+'. Konečnou nabídku včetně daní a dalších služeb potvrdíme individuálně.';
+  result.hidden=false;if(!renderQuote())return;
   event('estimate_completed','moving');
   if(config){live.hidden=false;contactNames.forEach(name=>field(name).disabled=false);['customer','phone','postcode','privacy'].forEach(name=>field(name).required=true);ensureWidget();event('inquiry_start','moving');}
   result.focus({preventScroll:true});result.scrollIntoView({block:'nearest'});
@@ -100,6 +128,8 @@ async function submit(e){
  e.preventDefault();
  if(busy||complete)return;
  if(!config||!allowedService()){updateSend();return;}
+ validatePhone();validatePostcode();
+ if(!postcode.reportValidity())return;
  if(!form.reportValidity())return;
  ensureWidget();
  const token=widget!==null?window.turnstile.getResponse(widget):'';

@@ -4,6 +4,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import worker,{normalizeInquiry,PRIVACY_VERSION} from './worker.mjs';
 import {deliverNotifications,inquirySummary} from './notifications.mjs';
+import {PHONE_PATTERN,normalizePhone,postcodeError} from '../validation.js';
+import {postalCodes} from '../postal-codes.js';
 
 function database(){
  const sql=new DatabaseSync(':memory:');
@@ -26,6 +28,36 @@ test('normalization rejects dates, wrong access and unsupported services',()=>{
  assert.throws(()=>normalizeInquiry(payload({floor:99})));
  assert.throws(()=>normalizeInquiry(payload({service:'clean'})));
  assert.equal(normalizeInquiry(payload()).phone,'+420000000001');
+});
+test('phone validation works with HTML Unicode sets and rejects short or malformed numbers',()=>{
+ const htmlPattern=new RegExp('^(?:'+PHONE_PATTERN+')$','v');
+ for(const phone of ['123','+420123456','12345678','1234567890123456','123abc456789','123+456789','()()()()()']){
+  assert.throws(()=>normalizePhone(phone),phone);assert.throws(()=>normalizeInquiry(payload({phone})),phone);
+ }
+ assert.equal(htmlPattern.test('123'),false);
+ for(const phone of ['777 123 456','+420 (777) 123-456','+49 151 12345678']){
+  assert.equal(htmlPattern.test(phone),true);assert.ok(normalizePhone(phone));
+ }
+});
+test('postal checks use locality data, preserve multiple codes and permit manual locations',()=>{
+ assert.match(postcodeError('praha-1','370 01'),/Praha 1/);
+ assert.throws(()=>normalizeInquiry(payload({locality:'praha-1',postcode:'37001'})),/PSČ/);
+ assert.throws(()=>normalizeInquiry(payload({locality:'trebon',postcode:'11000'})),/PSČ/);
+ assert.equal(postcodeError('praha-1','110 00'),'');
+ assert.equal(postcodeError('ceske-budejovice','370 01'),'');
+ assert.equal(postcodeError('trebon','379 01'),'');
+ assert.equal(postcodeError('','37001'),'');
+ assert.equal(postcodeError('praha-barrandov','15200'),'');
+ assert.match(postcodeError('praha-barrandov','37001'),/PSČ/);
+ const locations=JSON.parse(readFileSync(new URL('../locations.json',import.meta.url),'utf8')).locations;
+ assert.equal(Object.keys(postalCodes).length,locations.length);
+ for(const place of locations)for(const code of postalCodes[place.id].codes)assert.equal(postcodeError(place.id,code),'');
+});
+test('invalid contact and contradictory locality never persist or invoke spam verification',async t=>{
+ const db=database();t.after(()=>db.sql.close());let verifications=0;
+ t.mock.method(globalThis,'fetch',async()=>{verifications++;return proof();});
+ for(const changes of [{phone:'123'},{locality:'praha-1',postcode:'37001'}])assert.equal((await worker.fetch(request(payload(changes)),environment(db))).status,400);
+ assert.equal(verifications,0);assert.equal(count(db,'inquiries'),0);assert.equal(count(db,'notification_outbox'),0);
 });
 test('real SQL intake commits an inquiry and both outbox rows; retries and new-tab duplicates converge',async t=>{
  const db=database(),env=environment(db);t.after(()=>db.sql.close());let verifications=0;
