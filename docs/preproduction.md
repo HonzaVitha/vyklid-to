@@ -90,7 +90,15 @@ npx wrangler d1 execute DB --remote --config backend/wrangler.jsonc --command "S
 
 Poptávky i e-mailová schránka obsahují osobní údaje. Mazání se řeší cíleně podle žádosti a skutečné nutnosti uchování; žádný plošný reset, seed ani odstranění databáze.
 
-## Návrat a vlastní doména
+## Metodická kontrola F1 — 11.12.2026
+
+Pravidla z dostupných podkladů Vibecoding Akademie I a Basecamp jsou adaptována v kořenovém AGENTS.md a CLAUDE.md. Úplná inventura zdrojů, použití, výjimky a obchodní rozhodnutí patří do [jediného živého plánu](https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c). Nedostupná videa nebyla označena za zhlédnutá. Serverless stack a veřejný repozitář zůstaly zachované.
+
+Bezpečnostní nález F1-DEP-01: `npm audit` původního lockfile hlásil 4 balíčky (3 high, 1 moderate) v řetězci vývojového Wrangleru 4.151.0 → Miniflare → undici/ws. Nejde o zjištění úniku údajů ani důkaz napadnutelnosti nasazeného Workeru. Oprava: konkrétní podporovaná verze Wrangler 4.173.1, ověřená v npm a [oficiálním vydání](https://github.com/cloudflare/workers-sdk/releases/tag/wrangler%404.173.1), Node >=22.19.0. Opakovaný audit po instalaci: 0 nálezů ve všech závažnostech. CI nově kontroluje `npm audit --audit-level=high`; pravidelný provozní audit a monitoring zůstávají ve F4.
+
+Po opravě prošlo 16/16 testů a `npm run check` včetně veřejného buildu a Worker dry-run. Změna aktualizuje vývojové nástroje a dokumentaci; nemění frontend, databázi, kontakty ani nasazenou Worker verzi. V této kontrole nebylo provedeno nové odesílání zákaznických formulářů, obnova D1 ani zapnutí portálů. Dřívější UI přejímka je popsána výše; automatické prohlížečové testy zatím nejsou součástí CI.
+
+## Návrat a vlastní doména (provozní postup)
 
 Před novým vydáním zaznamenat přesné ID aktuální Worker verze. `wrangler rollback <version-id> --config backend/wrangler.jsonc` vrací kód; databázi nevrací a nové poptávky se nesmí ztratit. Při incidentu lze vypnout nové příjmy pomocí `INQUIRIES_ENABLED=false`, zatímco e-mailový cron dál zpracovává už uložené zprávy.
 
