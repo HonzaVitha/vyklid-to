@@ -177,3 +177,9 @@ Sekci s cenami jsem předělal na tři samostatné karty pro 1+kk, 2+kk a 3+kk. 
 Přidán automatický test shody těchto tří částek s kalkulačkou. `npm test`: 22/22; `npm run check`: úspěšný veřejný build a Wrangler dry-run. Předprodukce `https://vyresime-to-preprod.honzavitha.workers.dev/` nasazena Worker verzí `c5dc7127-9420-4f92-aca8-2a3d64d9750e`. V reálném prohlížeči ověřeny CZ a EN stránky stěhování a všechny tři přeložené příklady. Poptávkový formulář nebyl odeslán. Předprodukce zůstává mimo index.
 
 Tento záznam opravuje starší nepřesné pojmenování částek v předchozí evidenci; historický záznam zůstává zachován.
+
+## Stěhování: nová ilustrace vozidel — 11.12.2026
+
+Po připomínce k původním hranatým autům byla inline SVG ilustrace předělána na propracovanější scénu s dodávkou a stěhovacím vozem, proporčnějším čelním sklem, koly, světly, stíny a decentní krajinou v barvách webu. Karta používá na mobilu obrázek přes šířku, bez roztahování vedle textu. Přístupný název a popis obrázku jsou zachované a lokalizované.
+
+Ověření: `npm test` 22/22, `npm run check` build a Wrangler dry-run úspěšné. Nasazeno na předprodukci Worker verzí `e4ed620b-a95e-4254-a760-b34f9ea66570`. Skutečný prohlížeč při šířce 390 px zobrazil novou ilustraci i českou stránku; EN alt popis byl ověřen v DOM. Formulář nebyl odeslán.
