@@ -169,3 +169,11 @@ Přejímka po nasazení: skutečný prohlížeč zobrazil českou i anglickou st
 Na žádost zákazníka byly z formuláře stěhování odstraněny volby vzdálenosti od auta při nakládce i vykládce. Patro a výtah zůstávají. Kilometry celé trasy zůstávají samostatným vstupem kalkulačky, protože vstupují do dopravní části odhadu. Stejná změna platí pro nově sdílené kalkulace; starší odkazy s parametry přenášení se dál otevřou a tyto již nepoužívané parametry ignorují. Server nově přijaté požadavky rozsah přenášení neukládá; historické e-mailové souhrny jej mohou zobrazit.
 
 Ověření: `npm test` prošlo 22/22 a `npm run check` úspěšně sestavilo veřejné soubory a provedlo Wrangler dry-run. Po deploy Worker verze `76671267-020b-4a6d-b74d-8830d5a70c48` prohlížeč v mobilním rozměru 390×844 potvrdil chybějící pole v CZ i EN. CZ kalkulačka pro byt 2+kk, přízemí, trasu 20 km zobrazila orientační odhad 3 600–5 200 Kč; poptávka nebyla odeslána. Předprodukce zůstává noindex.
+
+## Stěhování: přehlednější modelové příklady cen — 11.12.2026
+
+Sekci s cenami jsem předělal na tři samostatné karty pro 1+kk, 2+kk a 3+kk. Původní příklad chybně přiřadil cenu 3 600–5 200 Kč k bytu 3+kk; podle stejného modelu kalkulačky patří tato částka k 2+kk. Pro 3+kk nyní kalkulačka i stránka uvádějí 4 900–7 000 Kč. Všechny příklady předpokládají běžné vybavení, přízemí na obou adresách a trasu 20 km. Text výslovně říká, že jde o nezávazné modelové odhady, nikoli dokončené zakázky nebo potvrzené nabídky, a popisuje nezahrnuté doplňkové práce i proměnné skutečné ceny.
+
+Přidán automatický test shody těchto tří částek s kalkulačkou. `npm test`: 22/22; `npm run check`: úspěšný veřejný build a Wrangler dry-run. Předprodukce `https://vyresime-to-preprod.honzavitha.workers.dev/` nasazena Worker verzí `c5dc7127-9420-4f92-aca8-2a3d64d9750e`. V reálném prohlížeči ověřeny CZ a EN stránky stěhování a všechny tři přeložené příklady. Poptávkový formulář nebyl odeslán. Předprodukce zůstává mimo index.
+
+Tento záznam opravuje starší nepřesné pojmenování částek v předchozí evidenci; historický záznam zůstává zachován.
