@@ -57,3 +57,5 @@ Jan 11.12.2026 potvrdil přímou smlouvu zákazníka s dodavatelem a roli Vyře�
 - 10.–11. 12. 2026: zachovat původní statický frontend; pro příjem poptávek využít již rozpracovaný Worker/D1/Resend. Důvod: GitHub Pages nemůže sám obsloužit serverové ukládání a tajné přístupy.
 - Samostatné předprodukční resources a vypnuté portály. Databáze je společným základem budoucích tří rozhraní; strukturované API je připravené k dalšímu rozšíření. MCP konektor nyní není implementovaný.
 - Neaktivovat sledovací skripty ani sběr reklamních identifikátorů bez skutečné konfigurace účtů a odpovídajícího výběru souhlasu. Událost `generate_lead` vzniká až po potvrzeném novém uložení a nese UUID, nikoli kontakt.
+
+- 11.12.2026: stránka stěhování má vlastní přístupnou ilustraci dodávky a nákladního vozu, příklad orientační ceny a krátké hodnocení s odkazem na veřejný profil. Osobní zkušenost uváděná od roku 2005 je na stránce odlišena od evidence podnikání pod IČO 88542190 od roku 2012. EN úvod opraven a nasazen na předprodukci; přesné důkazy a omezení jsou v [docs/preproduction.md](docs/preproduction.md). Aktuální F1.3 přejímka je vedena v živém plánu.
