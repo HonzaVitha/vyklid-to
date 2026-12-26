@@ -62,7 +62,7 @@ export function emitEvent(name,service,id){
 }
 function pageService(){
  const path=location.pathname.replace(/^\/en(?=\/)/,'').replace(/\.html$/,'');
- if(location.hostname==='stehovani.vyresime.to'&&(path==='/'||path==='/index'))return 'moving';
+ if(location.hostname==='stehovani.zvladnem.to'&&(path==='/'||path==='/index'))return 'moving';
  if(path==='/stehovani')return 'moving';
  if(path==='/jak-to-funguje')return 'process';
  if(path==='/privacy')return 'privacy';

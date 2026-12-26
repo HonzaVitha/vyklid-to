@@ -18,7 +18,7 @@ export function englishHtml(html,page){
  result=result.replace('hreflang="en" lang="en" data-language-switch','hreflang="cs" lang="cs" data-language-switch');
  // Preview pages stay noindex; canonical/hreflang activation belongs to the domain launch.
  result=result.replace(/<link rel="canonical"[^>]*>/g,'');
- result=result.replace(/<meta property="og:url" content="[^"]*"\s*\/?\s*>/g,`<meta property="og:url" content="https://vyresime-to-preprod.honzavitha.workers.dev/en/${page==='index.html'?'':page}">`);
+ result=result.replace(/<meta property="og:url" content="[^"]*"\s*\/?\s*>/g,`<meta property="og:url" content="https://vyresime-to-preprod.vithahonza.workers.dev/en/${page==='index.html'?'':page}">`);
  return result;
 }
 export async function buildEnglish(root,out){

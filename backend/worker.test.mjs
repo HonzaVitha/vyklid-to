@@ -9,7 +9,7 @@ assert.deepEqual(estimate({...moving,from:{...moving.from,carry:0},to:{...moving
 assert.equal(estimate({...a,service:'item',size:1}).min_czk,2000);
 assert.throws(()=>estimate({...a,size:999}));assert.throws(()=>estimate({...a,fill:-1}));
 console.log('pricing tests passed');
-assert.equal(serviceSubdomainPath('stehovani.vyresime.to','/'),'/stehovani.html');
-assert.equal(serviceSubdomainPath('stehovani.vyresime.to','/en/'),'/en/stehovani.html');
-assert.equal(serviceSubdomainPath('vyklizeni.vyresime.to','/'),'/');
+assert.equal(serviceSubdomainPath('stehovani.zvladnem.to','/'),'/stehovani.html');
+assert.equal(serviceSubdomainPath('stehovani.zvladnem.to','/en/'),'/en/stehovani.html');
+assert.equal(serviceSubdomainPath('vyklizeni.zvladnem.to','/'),'/');
 assert.equal(serviceSubdomainPath('other.example','/'),'/');

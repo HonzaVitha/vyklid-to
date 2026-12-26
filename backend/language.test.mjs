@@ -71,14 +71,14 @@ test('clearance and moving have separate service pages and countrywide enquiry c
 
 test('service pages use their original distinct responsive artwork in CZ and EN',()=>{
  for(const [page,kind,w,h,cz,en] of [['index.html','vyklizeni',462,146,'Vyklízení','Property clearance'],['stehovani.html','stehovani',489,146,'Stěhování','Moving']]){
-  const source=readFileSync(new URL('../'+page,import.meta.url),'utf8'),asset=kind+'-vyresime-to.svg';
+  const source=readFileSync(new URL('../'+page,import.meta.url),'utf8'),asset=kind+'-zvladnem-to.svg';
   const svg=readFileSync(new URL('../assets/'+asset,import.meta.url),'utf8');
   assert.ok(svg.includes('viewBox="0 0 '+w+' '+h+'"'));
-  assert.ok(svg.includes('<title id="logo-title">'+cz+' – Vyřešíme.to</title>'));
+  assert.ok(svg.includes('<title id="logo-title">'+cz+' – Zvládnem.to</title>'));
   assert.doesNotMatch(svg,/<(?:script|foreignObject|iframe|image)\b|\bon\w+\s*=|(?:href|src)\s*=/i);
-  assert.ok(source.includes('src="./assets/'+asset+'" alt="'+cz+' – Vyřešíme.to" width="'+w+'" height="'+h+'"'));
+  assert.ok(source.includes('src="./assets/'+asset+'" alt="'+cz+' – Zvládnem.to" width="'+w+'" height="'+h+'"'));
   const html=englishHtml(source,page);
-  assert.ok(html.includes('src="../assets/'+asset+'" alt="'+en+' – Vyřešíme.to"'));
+  assert.ok(html.includes('src="../assets/'+asset+'" alt="'+en+' – Zvládnem.to"'));
   assert.match(readFileSync(new URL("../service-pages.css",import.meta.url),"utf8"),/header \.service-brand img\{[^}]*max-width:100%;height:auto/);
  }
 });
@@ -129,5 +129,23 @@ test('clearance and moving share the compact service layout, stylesheet and navi
   assert.doesNotMatch(cs,/class="hero-photo"|<style>|class="dark"/);
   assert.equal((cs.match(/class="price-example"/g)||[]).length,3);
   assert.ok(en.includes(heading));
+ }
+});
+
+test('brand migration keeps customer navigation and locale on public and preview hosts', async()=>{
+ const vm=await import('node:vm');
+ const script=readFileSync(new URL('../hosting.js',import.meta.url),'utf8');
+ function navigate(page,service,href){
+  const link={dataset:{serviceLink:service},href:new URL(href,page).href};
+  vm.runInNewContext(script,{URL,location:new URL(page),document:{querySelectorAll:s=>s==='[data-service-link]'?[link]:[]}});
+  return link.href;
+ }
+ assert.equal(navigate('https://stehovani.zvladnem.to/en/','clearance','../en/#kalkulace'),'https://vyklizeni.zvladnem.to/en/#kalkulace');
+ assert.equal(navigate('https://vyklizeni.zvladnem.to/','moving','./stehovani.html?locality=trebon#rozsah'),'https://stehovani.zvladnem.to/?locality=trebon#rozsah');
+ assert.equal(navigate('https://vyresime-to-preprod.vithahonza.workers.dev/en/','moving','./stehovani.html'),'https://vyresime-to-preprod.vithahonza.workers.dev/en/stehovani.html');
+ for(const page of englishPages){
+  const cs=readFileSync(new URL('../'+page,import.meta.url),'utf8'),en=englishHtml(cs,page);
+  assert.match(cs,/Zvládnem\.to/);assert.match(en,/Zvládnem\.to/);
+  assert.doesNotMatch(cs+en,/Vyřešíme\.to|vyresime\.to/);
  }
 });

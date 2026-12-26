@@ -445,7 +445,7 @@ test('actual Access JWT verification gates private staff pages and server roles;
  async function token(patch={}){const now=Math.floor(Date.now()/1000),body=encode({alg:'RS256',kid:jwk.kid})+'.'+encode({sub:'TEST-subject',iss:'https://test-access-team.cloudflareaccess.com',aud:['test-audience'],iat:now,exp:now+60,...patch});return body+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(body))).toString('base64url');}
  const good=await token();
  const req=(path,assertion)=>new Request('https://preprod.example'+path,{headers:{'Cf-Access-Jwt-Assertion':assertion,'X-Role':'admin'}});
- const shell=await worker.fetch(req('/staff',good),env);assert.equal(shell.status,200);assert.equal(shell.headers.get('Cache-Control'),'no-store');assert.match(await shell.text(),/Vyřešíme.to · Zakázky/);
+ const shell=await worker.fetch(req('/staff',good),env);assert.equal(shell.status,200);assert.equal(shell.headers.get('Cache-Control'),'no-store');assert.match(await shell.text(),/Zvládnem.to · Zakázky/);
  const script=await worker.fetch(req('/staff.js',good),env);assert.equal(script.status,200);assert.match(await script.text(),/api\/portal/);
  assert.equal((await (await worker.fetch(req('/api/portal/me',good),env)).json()).role,'admin');
  const bad=[await token({aud:['another-audience']}),await token({sub:'unmapped'}),await token({exp:1}),good.split('.').slice(0,2).join('.')+'.'+Buffer.from('forged').toString('base64url')];
