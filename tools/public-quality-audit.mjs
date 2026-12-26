@@ -17,6 +17,8 @@ let passed=0,layoutIssues=0,a11yIssues=0,errors=0;const issues=new Map();
 try{
  for(const viewport of viewports)for(const path of pages){
   const en=path.startsWith('/en/'),context=await browser.newContext({viewport,locale:en?'en-GB':'cs-CZ',timezoneId:'Europe/Prague'});
+  // Browser-internal instrumentation; keep the site's real CSP enabled and unchanged.
+  await context.addInitScript({path:axePath});
   const p=await context.newPage();p.setDefaultTimeout(15000);
   const broken=[],jsErrors=[];let deniedPosts=0;
   // Strictly prevent changes to server data, even an accidental form submission.
@@ -51,7 +53,8 @@ try{
    const layout=await p.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,brokenImages:[...document.images].filter(i=>i.complete&&!i.naturalWidth).length,ttfb:Math.round(performance.getEntriesByType('navigation')[0]?.responseStart||0),load:Math.round(performance.getEntriesByType('navigation')[0]?.loadEventEnd||0)}));
    if(layout.width>layout.viewport+2){layoutIssues++;console.log('LAYOUT '+engine+' '+viewport.width+' '+path+' width='+layout.width);}
    if(layout.brokenImages||broken.length||jsErrors.length||deniedPosts)throw Error('Broken assets '+layout.brokenImages+'/'+broken.length+'; page JS '+jsErrors.length+'; blocked writes '+deniedPosts);
-   await p.addScriptTag({path:axePath});
+   assert.match(response.headers()['content-security-policy']||'',/script-src 'self'/);
+   assert.doesNotMatch((response.headers()['content-security-policy']||'').split(';').find(s=>s.trim().startsWith('script-src '))||'',/'unsafe-inline'/);
    const audit=await p.evaluate(async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});return {violations:r.violations.map(v=>({id:v.id,impact:v.impact,count:v.nodes.length})),incomplete:r.incomplete.length};});
    for(const v of audit.violations){a11yIssues+=v.count;const key=v.id+' '+v.impact;issues.set(key,(issues.get(key)||0)+v.count);}
    console.log('AUDIT '+engine+' '+viewport.width+' '+path+' HTTP OK; TTFB '+layout.ttfb+'ms; load '+layout.load+'ms; Axe '+audit.violations.map(v=>v.id+':'+v.count).join(',')+'; manual checks '+audit.incomplete);
