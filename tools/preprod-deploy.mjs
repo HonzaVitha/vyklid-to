@@ -12,7 +12,7 @@ export const SITE='https://vyresime-to-preprod.honzavitha.workers.dev';
 const REPO='HonzaVitha/vyklid-to';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
-const approvedMigrations=new Set(['0099_private_photos_metrics.sql','0100_intake_guard.sql']);
+const approvedMigrations=new Set(['0099_private_photos_metrics.sql','0100_intake_guard.sql','0101_operations_source.sql']);
 const ensure=(condition,message)=>{if(!condition)throw Error(message);};
 
 export function validateContext(env){
@@ -39,7 +39,8 @@ export function checkBindings(bindings){
  ensure(typeof plain('MAIL_FROM')==='string'&&plain('MAIL_FROM').length>0,'Existing sender not verified.');
  ensure(plain('OPERATOR_EMAIL')==='poptavky.nakup@gmail.com','Existing operator recipient does not match approved destination.');
  ensure(plain('PRIVACY_URL')==='/privacy.html'&&plain('INQUIRIES_ENABLED')==='true','Existing intake configuration not ready.');
- for(const k of ['PHOTOS_ENABLED','MAPY_ENABLED','METRICS_ENABLED','PORTALS_ENABLED'])ensure(!map.has(k)||plain(k)==='false','Unexpected enabled optional feature; manual review required.');
+ for(const k of ['MAPY_ENABLED','PORTALS_ENABLED'])ensure(!map.has(k)||plain(k)==='false','Unexpected enabled optional feature; manual review required.');
+ for(const k of ['PHOTOS_ENABLED','METRICS_ENABLED'])ensure(!map.has(k)||['false','true'].includes(plain(k)),'Unexpected optional feature value.');
  ensure(!map.has('INTAKE_GUARD_SECRET')||map.get('INTAKE_GUARD_SECRET').type==='secret_text','Existing guard key is not a secret.');
  ensure(!map.has('INTAKE_PROTECTION')||['guard','turnstile'].includes(plain('INTAKE_PROTECTION')),'Unexpected protection setting.');
  return {dbId:db.database_id??db.id,needsGuardSecret:!map.has('INTAKE_GUARD_SECRET')};
@@ -57,13 +58,13 @@ export function makeConfig(dbId){
  ensure(uuid(dbId),'Invalid existing database ID.');
  return {name:TARGET,main:'worker.mjs',compatibility_date:'2026-12-10',workers_dev:true,keep_vars:true,
   assets:{directory:'./public',binding:'ASSETS',run_worker_first:true},
-  vars:{INTAKE_PROTECTION:'guard',PHOTOS_ENABLED:'false',MAPY_ENABLED:'false',METRICS_ENABLED:'false',PORTALS_ENABLED:'false'},
+  vars:{INTAKE_PROTECTION:'guard',PHOTOS_ENABLED:'true',MAPY_ENABLED:'false',METRICS_ENABLED:'true',PORTALS_ENABLED:'false'},
   d1_databases:[{binding:'DB',database_name:TARGET,database_id:dbId,migrations_dir:'migrations'}],
   triggers:{crons:['* * * * *']}};
 }
 export function checkHealth(response,body,after){
  ensure(response.ok&&/\bnoindex\b/i.test(response.headers.get('x-robots-tag')||'')&&body?.status==='ok'&&body.inquiries_enabled===true,'Preproduction health/noindex check failed.');
- if(after)ensure(body.release==='preproduction-guard-1'&&body.intake_protection==='guard'&&body.turnstile_site_key===null&&body.privacy_version==='2026-12-26-v2'&&body.photos_enabled===false&&body.route_enabled===false&&body.analytics_enabled===false,'Unexpected new release or feature state.');
+ if(after)ensure(body.release==='preproduction-operations-1'&&body.intake_protection==='guard'&&body.turnstile_site_key===null&&body.privacy_version==='2026-12-26-v3'&&body.photos_enabled===true&&body.route_enabled===false&&body.analytics_enabled===true,'Unexpected new release or feature state.');
 }
 
 // Workers Assets canonicalizes .html to extensionless paths. Keep strict redirect rejection.
@@ -74,6 +75,14 @@ export async function checkPages(fetcher=fetch){
   catch{throw Error('Page smoke request failed: '+path);}
   ensure(response.ok&&/\bnoindex\b/i.test(response.headers.get('x-robots-tag')||''),'Page smoke check failed: '+path);
   await response.body?.cancel();
+ }
+}
+
+export async function checkPrivate(fetcher=fetch){
+ for(const path of ['/staff','/staff.js','/api/portal/inquiries','/api/portal/operations']){
+  const r=await fetcher(SITE+path,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
+  ensure(r.status===401&&/\bnoindex\b/i.test(r.headers.get('x-robots-tag')||''),'Private endpoint unexpectedly accessible: '+path);
+  await r.body?.cancel();
  }
 }
 
@@ -142,7 +151,7 @@ async function deploy(){
   wrangler('Worker deployment',['deploy','--keep-vars',...args,...secretsArgs]);deployed=true;
   const after=activeVersion(await api(deploymentPath));
   ensure(after!==before,'New Worker version not verified.');
-  await health(true);await checkPages();
+  await health(true);await checkPages();await checkPrivate();
   console.log('Verified new preproduction version '+after+' for commit '+process.env.GITHUB_SHA+'. Noindex retained. Actual TEST enquiries and inbox delivery still require browser acceptance.');
  }catch(error){
   if(deployed)console.error('Deployment was attempted. Verify current Worker in Dashboard; previous version '+before+'. No automatic database restore.');

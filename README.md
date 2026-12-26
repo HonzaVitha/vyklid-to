@@ -11,6 +11,8 @@ Vyřešíme.to je dlouhodobá značka pro samostatné weby služeb pod jednou do
 - Anglická zákaznická verze: https://vyresime-to-preprod.honzavitha.workers.dev/en/ (hlavní stránka a vyklízení, stěhování, výběr odvozu a informace o soukromí). Původních 725 lokálních šablon není přeloženo; anglická verze uvádí plánované oblasti bez slibu kapacit.
 - Doména `vyresime.to` zatím není připojená. Indexování a reklamní měření jsou vypnuté.
 - Přejímka 11.12.2026: 10/10 skutečných UI odeslání, 10/10 v D1, 10/10 operátorských e-mailů a 10/10 zákaznických poděkování ověřeno ve schránce.
+- Přejímka 26.12.2026: 5+5 skutečných UI poptávek, 10/10 v D1 a 20/20 zpráv ve schránce; jedna legitimní poptávka byla ručně uvolněna z karantény. Automatické předprodukční nasazení ověřeno.
+- Následující etapa: soukromé fotografie, souhrnné měření podle kategorií zdroje, chráněná administrace `/staff` a integrační přejímka zakázek. Portály zůstávají vypnuté do skutečné konfigurace a ověření Access, stejně jako Mapy.com do ověření API klíče a podmínek.
 - Aktuální důkazy a zbývající kroky: [docs/preproduction.md](docs/preproduction.md).
 - Hotovo znamená: 5 stěhování + 5 vyklízení odeslaných skutečnými formuláři, uložených v D1 a ověřených ve schránce provozovatele. Samotné unit testy nebo stav poskytovatele e-mailů tuto přejímku nenahrazují.
 
@@ -33,13 +35,13 @@ npm run dev
 - `hosting.js`: převádí původní GitHub Pages testovací adresu na funkční Worker se zachováním stránky a parametrů.
 - `stehovani.html`, `intake.js`, `intake.css`: zákaznický postup, kontakty, termín, ochrana před spamem a skutečné odeslání obou formulářů.
 - `pricing.js`: společný výpočet frontend/backend. Vzdálenost u stěhování není povinná; bez ní je cena výslovně bez dopravy.
-- `privacy.html`, `consent.js`, `consent.css`: informace správce, ovládání soukromí a výchozí zákaz nepovinného měření; konfigurace vypnutá, žádné měřicí skripty.
+- `privacy.html`, `consent.js`, `consent.css`: informace správce, ovládání soukromí a výchozí zákaz nepovinného měření; nepovinné souhrnné měření pouze po souhlasu; žádné externí měřicí skripty.
 - `jak-to-funguje.html`: průběh poptávky, role realizátora, příprava zákazníka a kontakt, CZ/EN.
 - `agent-info.json`: pravdivý katalog služeb, vstupů a předprodukčních omezení.
 - `translations.js`, `i18n.js`, `tools/english.mjs`: společný slovník a staticky generované anglické stránky; stejné výpočty a identifikátory formulářů, zákaznický e-mail ve zvoleném jazyce.
 - `backend/worker.mjs`, `backend/notifications.mjs`: veřejné API, trvalé uložení a e-mailová fronta.
 - `backend/migrations/`: postupné migrace. Historické tabulky zůstávají zachované; rozpracovaný partnerský model používá `partner_jobs`.
-- `backend/portal.mjs`, `admin.html`, `partner.html`: dřívější základy portálů; nyní se dále nevyvíjejí a staff HTML se nezahrnuje do nasazení.
+- `backend/portal.mjs`, `admin.html`, `partner.html`: dřívější demo portál; skutečné chráněné rozhraní je v `backend/staff-ui.mjs`, mimo veřejné assets. Otevření vyžaduje správně nakonfigurované Access a serverové role.
 - `assets/`: původní ilustrační fotografie a písma poskytovaná místně; licence písem jsou přiložené.
 - `lokalni/`: dřívější místní vstupní stránky; před veřejnou indexací vyžadují kontrolu skutečného obsahu a pokrytí.
 - `tools/build.mjs`: veřejný build podle explicitního seznamu; nikdy nekopíruje celý repozitář.

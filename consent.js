@@ -1,10 +1,37 @@
 // The only optional integration is first-party aggregated measurement. Ads remain disabled.
 // Changes in scope/provider require a new policy version and a new choice.
-export const POLICY_VERSION='2026-12-26-first-party-v1';
+export const POLICY_VERSION='2026-12-26-first-party-v2';
 export const KEY='vyresime-privacy-v1';
 export const MAX_AGE=180*24*60*60*1000;
 export const CONFIG=Object.freeze({analytics:false,marketing:false});
 let active=CONFIG;
+export function classifySource(url,referrer=''){
+ let page,ref;try{page=new URL(url)}catch{return 'other'}
+ try{ref=new URL(referrer)}catch{}
+ const tag=(page.searchParams.get('utm_source')||'').toLowerCase();
+ const med=(page.searchParams.get('utm_medium')||'').toLowerCase();
+ if(['cpc','ppc','paid','paidsearch','paid-social'].includes(med))return 'paid';
+ if(['google','seznam','bing','advitha','magazine','social','ai'].includes(tag))return tag;
+ if(['chatgpt','perplexity','claude','gemini','copilot'].includes(tag))return 'ai';
+ const host=ref?.hostname?.toLowerCase()||'';
+ const domain=d=>host===d||host.endsWith('.'+d);
+ if(domain('advitha.cz'))return 'advitha';
+ if(domain('chatgpt.com')||domain('perplexity.ai')||domain('claude.ai')||domain('copilot.microsoft.com')||domain('gemini.google.com'))return 'ai';
+ if(domain('google.com')||domain('google.cz'))return 'google';
+ if(domain('seznam.cz'))return 'seznam';if(domain('bing.com'))return 'bing';
+ if(['facebook.com','instagram.com','tiktok.com','linkedin.com'].some(domain))return 'social';
+ if(!host||host===page.hostname)return 'direct';return 'other';
+}
+function currentSource(){
+ if(typeof window==='undefined')return 'direct';
+ const source=classifySource(location.href,document.referrer);
+ try{
+  const prior=sessionStorage.getItem('vyresime-source-v2');
+  const valid=['direct','google','seznam','bing','ai','advitha','magazine','social','paid','other'];
+  const selected=source==='direct'&&valid.includes(prior)?prior:source;
+  sessionStorage.setItem('vyresime-source-v2',selected);return selected;
+ }catch{return source;}
+}
 const denied=()=>({analytics:false,marketing:false});
 export function readChoice(raw,config=CONFIG,now=Date.now()){
  try{
@@ -24,22 +51,22 @@ export function eventPayload(name,service,id,choice,config=CONFIG){
 function loadChoice(){try{return readChoice(localStorage.getItem(KEY),active);}catch{return null;}}
 function persistChoice(choice){try{localStorage.setItem(KEY,serializeChoice(choice,active));return true;}catch{return false;}}
 export function analyticsConsent(){
- return active.analytics&&loadChoice()?.analytics===true?{analytics_consent:true,analytics_policy:POLICY_VERSION}:{};
+ return active.analytics&&loadChoice()?.analytics===true?{analytics_consent:true,analytics_policy:POLICY_VERSION,analytics_source:currentSource()}:{};
 }
 export function emitEvent(name,service,id){
  if(typeof window==='undefined')return;
  const payload=eventPayload(name,service,id,loadChoice(),active);
  // generate_lead is counted only by the server after a new successful inquiry insert.
- if(payload)fetch('/api/metrics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),keepalive:true}).catch(()=>{});
+ if(payload)fetch('/api/metrics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,analytics_source:currentSource()}),keepalive:true}).catch(()=>{});
 }
 function pageService(){
- const path=location.pathname.replace(/^\/en(?=\/)/,'');
- if(location.hostname==='stehovani.vyresime.to'&&(path==='/'||path==='/index.html'))return 'moving';
- if(path==='/stehovani.html')return 'moving';
- if(path==='/jak-to-funguje.html')return 'process';
- if(path==='/privacy.html')return 'privacy';
- if(path==='/odvoz.html')return 'removal';
- if(path==='/lokality.html')return 'localities';
+ const path=location.pathname.replace(/^\/en(?=\/)/,'').replace(/\.html$/,'');
+ if(location.hostname==='stehovani.vyresime.to'&&(path==='/'||path==='/index'))return 'moving';
+ if(path==='/stehovani')return 'moving';
+ if(path==='/jak-to-funguje')return 'process';
+ if(path==='/privacy')return 'privacy';
+ if(path==='/odvoz')return 'removal';
+ if(path==='/lokality')return 'localities';
  return 'clearance';
 }
 function init(){
@@ -57,6 +84,7 @@ function init(){
  let prompt=null,pageCounted=false;
  function countPage(){if(!pageCounted&&analyticsConsent().analytics_consent){pageCounted=true;emitEvent('page_view',pageService());}}
  function apply(choice){
+  if(!choice.analytics)try{sessionStorage.removeItem('vyresime-source-v2')}catch{}
   if(!persistChoice(choice)){
    // Fail closed on storage errors. Nothing is transmitted without a currently readable grant.
    active=CONFIG;if(prompt)prompt.remove();message.textContent=t('Volbu nelze uložit. Měření zůstává vypnuté.','The choice could not be saved. Measurement remains disabled.');return;
@@ -70,8 +98,8 @@ function init(){
  dialog.append(heading,description,essential,controls,marketing,message,buttons);document.body.append(dialog);
  function refresh(){
   box.disabled=!active.analytics;box.checked=loadChoice()?.analytics===true;save.hidden=!active.analytics;
-  caption.textContent=active.analytics?t('Souhlasím s anonymními souhrnnými počty návštěv a kroků poptávky.','I agree to anonymous aggregated counts of page views and enquiry steps.'):t('Analytika – momentálně vypnutá','Analytics – currently disabled');
-  description.textContent=active.analytics?t('Nepovinné měření ukládá pouze denní souhrnné počty bez kontaktů, identifikátoru návštěvníka nebo adresy zakázky. Nepoužíváme reklamní sledování.','Optional measurement stores daily aggregate counts without contacts, a visitor identifier or job addresses. We do not use advertising tracking.'):t('Nezbytné úložiště slouží k bezpečnému fungování formuláře a zapamatování této volby. Nepovinné měření nyní není aktivní.','Essential storage supports secure forms and remembers this setting. Optional measurement is not currently active.');
+  caption.textContent=active.analytics?t('Souhlasím s anonymními souhrnnými počty návštěv, kroků poptávky a obecných zdrojů návštěv.','I agree to anonymous aggregated counts of page views, enquiry steps and broad traffic sources.'):t('Analytika – momentálně vypnutá','Analytics – currently disabled');
+  description.textContent=active.analytics?t('Nepovinné měření ukládá pouze denní souhrnné počty včetně obecných kategorií zdroje bez kontaktů, identifikátoru návštěvníka nebo adresy zakázky. Nepoužíváme reklamní sledování.','Optional measurement stores daily aggregate counts including broad source categories, without contacts, a visitor identifier or job addresses. We do not use advertising tracking.'):t('Nezbytné úložiště slouží k bezpečnému fungování formuláře a zapamatování této volby. Nepovinné měření nyní není aktivní.','Essential storage supports secure forms and remembers this setting. Optional measurement is not currently active.');
  }
  function open(){refresh();message.textContent='';if(!dialog.open)dialog.showModal();}
  for(const trigger of document.querySelectorAll('[data-privacy-settings]'))trigger.addEventListener('click',open);

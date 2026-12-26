@@ -10,7 +10,7 @@ import {postalCodes} from '../postal-codes.js';
 function database(){
  const sql=new DatabaseSync(':memory:');
  for(const name of readdirSync(new URL('./migrations/',import.meta.url)).sort())sql.exec(readFileSync(new URL('./migrations/'+name,import.meta.url),'utf8'));
- const db={sql,prepare(query){let args=[];const stmt={bind(...a){args=a;return stmt;},async first(){return sql.prepare(query).get(...args)||null;},async all(){return {results:sql.prepare(query).all(...args)};},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}};},runSync(){return sql.prepare(query).run(...args);}};return stmt;},async batch(statements){sql.exec('BEGIN');try{const results=statements.map(s=>s.runSync());sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}}};
+ const db={sql,prepare(query){let args=[];const stmt={bind(...a){args=a;return stmt;},async first(){return sql.prepare(query).get(...args)||null;},async all(){return {results:sql.prepare(query).all(...args)};},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}};},runSync(){return sql.prepare(query).run(...args);}};return stmt;},async batch(statements){sql.exec('BEGIN');try{const results=statements.map(s=>({meta:{changes:Number(s.runSync().changes)}}));sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}}};
  return db;
 }
 const payload=(changes={})=>({service:'flat',size:15,fill:1,floor:3,elevator:'small',carry:1,locality:'trebon',address:'TEST ulice 1, Třeboň',postcode:'37901',name:'TEST 01',phone:'+420 000 000 001',email:'test01@example.com',timing:'specific',date:'2099-01-15',note:'TEST – neprovádět zakázku',privacy_ack:true,privacy_version:PRIVACY_VERSION,request_key:crypto.randomUUID(),turnstile_token:'unit-test-token',...changes});
@@ -354,4 +354,99 @@ test('first-party guard fails closed on transaction failure and preserves unspen
  assert.equal((await worker.fetch(request(payload({guard_token})),env)).status,503);
  assert.equal(count(db,'inquiries'),0);assert.equal(count(db,'notification_outbox'),0);
  assert.equal(db.sql.prepare('SELECT request_key FROM intake_guard_sessions').get().request_key,null);
+});
+
+test('full TEST chain: 5+5 guard intake, private photos, 20 mocked notifications, partner offers and confirmed commission drafts',async t=>{
+ const {portal}=await import('./portal.mjs');
+ const {TEST_JPEG}=await import('./test-photo-fixture.mjs');
+ const {METRICS_POLICY}=await import('./metrics.mjs');
+ const db=database(),env={...environment(db),INTAKE_PROTECTION:'guard',INTAKE_GUARD_SECRET:'unit-only-guard-key-32-characters-long',PHOTOS_ENABLED:'true',METRICS_ENABLED:'true'};
+ t.after(()=>db.sql.close());
+ let clock=Date.now();t.mock.method(Date,'now',()=>clock);
+ const admin={subject:'TEST-admin',role:'admin',partner_id:null};
+ const pa={subject:'TEST-partner-A',role:'partner',partner_id:'TEST-A'};
+ const pb={subject:'TEST-partner-B',role:'partner',partner_id:'TEST-B'};
+ for(const p of [pa,pb]){
+  db.sql.prepare("INSERT INTO partners(id,company_name,email,status,contract_accepted_at) VALUES (?,?,?,'approved',CURRENT_TIMESTAMP)").run(p.partner_id,p.partner_id,p.partner_id+'@example.com');
+ }
+ const call=(actor,path,data)=>portal(new Request('https://preprod.example/api/portal/'+path,{method:data?'POST':'GET',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})}),env,actor);
+ assert.equal((await worker.fetch(new Request('https://preprod.example/staff'),env)).status,401);
+ assert.equal((await worker.fetch(new Request('https://preprod.example/staff.js'),env)).status,401);
+ const ids=[];
+ for(let i=0;i<10;i++){
+  const n=String(i+1).padStart(2,'0'),moving=i<5;
+  const guard_token=await newSession(env);clock+=3000;
+  const x=payload({name:'TEST chain '+n,phone:'+420 000 100 '+String(i+1).padStart(3,'0'),email:'test-chain-'+n+'@example.com',note:'TEST '+n+' – neprovádět zakázku',guard_token,turnstile_token:undefined,photos:i===0||i===5?[TEST_JPEG]:[],analytics_consent:i%2===0,analytics_policy:METRICS_POLICY,analytics_source:i<5?'magazine':'google',...(moving?{service:'moving',size:i+1,fill:i%3,km:10*i,from:{floor:i,lift:i%3},to:{floor:0,lift:2},from_address:'TEST Třeboň',to_address:'TEST Praha'}:{})});
+  const response=await worker.fetch(request(x),env);assert.equal(response.status,201,n);const accepted=await response.json();assert.equal(accepted.review_pending,false);ids.push(accepted.inquiry_id);
+ }
+ const mails=[];for(let i=0;i<2;i++)await deliverNotifications(env,async(_url,options)=>{mails.push(JSON.parse(options.body));return Response.json({id:'sim-'+mails.length});});
+ assert.equal(mails.length,20);assert.equal(mails.filter(m=>m.attachments?.length).length,2);
+ assert.equal(count(db,'inquiry_photos'),2);
+ assert.equal(db.sql.prepare("SELECT sum(total) n FROM daily_source_metrics WHERE event='generate_lead'").get().n,5);
+ assert.equal((await (await call(admin,'inquiries')).json()).inquiries.length,10);
+ assert.equal((await call(pa,'inquiries')).status,404);
+ for(const [i,id] of ids.entries()){
+  const price=9000+i*500,fee=1500;
+  const create=await call(admin,'jobs/create',{id,price_czk:price,fee_czk:fee});assert.equal(create.status,201);const job=(await create.json()).id;
+  assert.equal((await call(admin,'jobs/create',{id,price_czk:price,fee_czk:fee})).status,409);
+  assert.equal((await call(pa,'jobs/offer',{id:job,partner_id:pa.partner_id,revision:0})).status,403);
+  assert.equal((await call(admin,'jobs/offer',{id:job,partner_id:pa.partner_id,revision:0})).status,200);
+  assert.equal((await call(admin,'jobs/offer',{id:job,partner_id:pb.partner_id,revision:1})).status,200);
+  const offered=(await (await call(pa,'jobs')).json()).jobs.find(x=>x.id===job);
+  for(const key of ['name','email','phone','scope_json','note'])assert.equal(offered[key],null,key);
+  assert.equal((await call(admin,'jobs/confirm',{id:job,customer_confirmation_verified:true,evidence:'TEST before acceptance'})).status,409);
+  assert.equal((await call(pa,'jobs/accept',{id:job})).status,200);
+  assert.equal((await call(pb,'jobs/accept',{id:job})).status,409);
+  const mine=(await (await call(pa,'jobs')).json()).jobs.find(x=>x.id===job);
+  assert.match(mine.name,/TEST chain/);assert.match(mine.note,/neprovádět/);
+  assert.equal((await (await call(pb,'jobs')).json()).jobs.some(x=>x.id===job),false);
+  assert.equal((await call(pb,'jobs/complete',{id:job})).status,409);
+  assert.equal((await call(pa,'jobs/complete',{id:job})).status,200);
+  assert.equal((await call(admin,'jobs/confirm',{id:job,customer_confirmation_verified:false,evidence:'TEST'})).status,400);
+  assert.equal((await call(admin,'jobs/confirm',{id:job,customer_confirmation_verified:true,evidence:'TEST customer confirmed'})).status,200);
+  assert.equal((await call(admin,'jobs/confirm',{id:job,customer_confirmation_verified:true,evidence:'TEST repeated'})).status,409);
+ }
+ assert.equal(count(db,'partner_jobs'),10);
+ assert.equal(db.sql.prepare("SELECT count(*) n,sum(fee_czk) total FROM commission_invoices WHERE status='draft'").get().n,10);
+ assert.equal(db.sql.prepare("SELECT sum(fee_czk) total FROM commission_invoices").get().total,15000);
+ assert.equal(db.sql.prepare("SELECT count(*) n FROM job_offers WHERE status='closed'").get().n,10);
+ assert.equal((await (await call(pb,'invoices')).json()).invoices.length,0);
+ assert.equal((await (await call(pa,'invoices')).json()).invoices.length,10);
+ assert.equal((await call(pa,'operations')).status,404);
+ const ops=await (await call(admin,'operations')).json();assert.equal(ops.summary.review_count,0);assert.equal(ops.summary.mail_delayed,0);assert.equal(ops.sources.reduce((a,x)=>a+x.total,0),5);
+});
+
+test('operator review requires evidence, records an audit and never releases a rejected enquiry',async t=>{
+ const {portal}=await import('./portal.mjs');
+ const db=database(),env={...environment(db),INTAKE_PROTECTION:'guard',INTAKE_GUARD_SECRET:'unit-only-guard-key-32-characters-long'};t.after(()=>db.sql.close());
+ const admin={subject:'TEST-admin',role:'admin'},partner={role:'partner',partner_id:'TEST-none'};
+ const req=(id,decision,evidence)=>new Request('https://preprod.example/api/portal/review/decide',{method:'POST',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},body:JSON.stringify({id,decision,evidence})});
+ const tokens=await Promise.all([newSession(env),newSession(env)]);
+ const ids=[];for(let i=0;i<2;i++){const res=await worker.fetch(request(payload({name:'TEST review '+i,email:'review'+i+'@example.com',guard_token:tokens[i]})),env);assert.equal(res.status,201);const x=await res.json();assert.equal(x.review_pending,true);ids.push(x.inquiry_id);}
+ assert.equal((await portal(req(ids[0],'clear','TEST evidence'),env,partner)).status,403);
+ assert.equal((await portal(req(ids[0],'clear',''),env,admin)).status,400);
+ assert.equal((await portal(req(ids[0],'clear','TEST verified'),env,admin)).status,200);
+ assert.equal((await portal(req(ids[0],'clear','TEST verified'),env,admin)).status,409);
+ assert.equal((await portal(req(ids[1],'rejected','TEST spam'),env,admin)).status,200);
+ assert.equal((await portal(req(ids[1],'clear','TEST retry'),env,admin)).status,409);
+ assert.equal(count(db,'inquiry_review_events'),2);assert.equal(count(db,'notification_outbox'),2);
+});
+
+test('actual Access JWT verification gates private staff pages and server roles; forged or wrong audience fails',async t=>{
+ const db=database();t.after(()=>db.sql.close());
+ const env={...environment(db),PORTALS_ENABLED:'true',ACCESS_TEAM:'test-access-team',ACCESS_AUD:'test-audience'};
+ db.sql.prepare("INSERT INTO portal_users(subject,role) VALUES (?,'admin')").run('TEST-subject');
+ const keys=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+ const jwk=await crypto.subtle.exportKey('jwk',keys.publicKey);jwk.kid='TEST-key';
+ t.mock.method(globalThis,'fetch',async(url)=>{assert.equal(url,'https://test-access-team.cloudflareaccess.com/cdn-cgi/access/certs');return Response.json({keys:[jwk]});});
+ const encode=obj=>Buffer.from(JSON.stringify(obj)).toString('base64url');
+ async function token(patch={}){const now=Math.floor(Date.now()/1000),body=encode({alg:'RS256',kid:jwk.kid})+'.'+encode({sub:'TEST-subject',iss:'https://test-access-team.cloudflareaccess.com',aud:['test-audience'],iat:now,exp:now+60,...patch});return body+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(body))).toString('base64url');}
+ const good=await token();
+ const req=(path,assertion)=>new Request('https://preprod.example'+path,{headers:{'Cf-Access-Jwt-Assertion':assertion,'X-Role':'admin'}});
+ const shell=await worker.fetch(req('/staff',good),env);assert.equal(shell.status,200);assert.equal(shell.headers.get('Cache-Control'),'no-store');assert.match(await shell.text(),/Vyřešíme.to · Zakázky/);
+ const script=await worker.fetch(req('/staff.js',good),env);assert.equal(script.status,200);assert.match(await script.text(),/api\/portal/);
+ assert.equal((await (await worker.fetch(req('/api/portal/me',good),env)).json()).role,'admin');
+ const bad=[await token({aud:['another-audience']}),await token({sub:'unmapped'}),await token({exp:1}),good.split('.').slice(0,2).join('.')+'.'+Buffer.from('forged').toString('base64url')];
+ for(const x of bad){assert.equal((await worker.fetch(req('/staff',x),env)).status,401);assert.equal((await worker.fetch(req('/api/portal/inquiries',x),env)).status,401);}
+ db.sql.exec("UPDATE portal_users SET enabled=0 WHERE subject='TEST-subject'");assert.equal((await worker.fetch(req('/staff',good),env)).status,401);
 });
