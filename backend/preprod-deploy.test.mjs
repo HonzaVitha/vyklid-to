@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateContext,activeVersion,checkBindings,checkDatabase,pendingMigrations,makeConfig,checkHealth,checkPages,TARGET,SITE} from '../tools/preprod-deploy.mjs';
+import {validateContext,activeVersion,checkBindings,checkDatabase,pendingMigrations,makeConfig,checkHealth,checkPages,checkPrivate,TARGET,SITE} from '../tools/preprod-deploy.mjs';
 const id='11111111-2222-4333-8444-555555555555',version='22222222-3333-4444-8555-666666666666';
 const plain=(name,text)=>({name,text,type:'plain_text'});
 const bindings=[
@@ -22,11 +22,11 @@ test('existing version and D1 binding must be a single exact verified deployment
  assert.throws(()=>checkBindings([...bindings,{name:'OTHER_DB',type:'d1',database_id:version}]));
  assert.throws(()=>checkBindings(bindings.filter(b=>b.name!=='MAIL_API_KEY')));
  assert.throws(()=>checkBindings(bindings.map(b=>b.name==='OPERATOR_EMAIL'?plain('OPERATOR_EMAIL','attacker@example.com'):b)));
- assert.throws(()=>checkBindings([...bindings,plain('METRICS_ENABLED','true')]));
+ assert.doesNotThrow(()=>checkBindings([...bindings,plain('METRICS_ENABLED','true')]));
  checkDatabase({name:TARGET,uuid:id},id);assert.throws(()=>checkDatabase({name:'other-db',uuid:id},id));
 });
 test('only explicitly approved additive migrations can be deployed automatically',()=>{
- const local=['0001_original.sql','0099_private_photos_metrics.sql','0100_intake_guard.sql'];
+ const local=['0001_original.sql','0099_private_photos_metrics.sql','0100_intake_guard.sql','0101_operations_source.sql'];
  assert.deepEqual(pendingMigrations(local,['0001_original.sql']),local.slice(1));
  assert.deepEqual(pendingMigrations(local,local),[]);
  assert.throws(()=>pendingMigrations([...local,'0101_unreviewed.sql'],local));
@@ -41,7 +41,7 @@ test('private generated config preserves existing vars, secrets and target ident
  assert.equal(config.routes,undefined);assert.equal(config.custom_domains,undefined);
  assert.equal(SITE,'https://vyresime-to-preprod.honzavitha.workers.dev');
  const ok=new Response('{}',{headers:{'X-Robots-Tag':'noindex'}});
- const body={status:'ok',inquiries_enabled:true,release:'preproduction-guard-1',intake_protection:'guard',turnstile_site_key:null,privacy_version:'2026-12-26-v2',photos_enabled:false,route_enabled:false,analytics_enabled:false};
+ const body={status:'ok',inquiries_enabled:true,release:'preproduction-operations-1',intake_protection:'guard',turnstile_site_key:null,privacy_version:'2026-12-26-v3',photos_enabled:true,route_enabled:false,analytics_enabled:true};
  assert.doesNotThrow(()=>checkHealth(ok,body,true));
  assert.throws(()=>checkHealth(ok,{...body,intake_protection:'turnstile'},true));
  assert.throws(()=>checkHealth(new Response('{}'),body,true));assert.throws(()=>checkHealth(ok,{...body,inquiries_enabled:false},false));
@@ -58,4 +58,11 @@ test('live page smoke uses verified canonical Workers Assets routes, rejects red
  assert.deepEqual(paths,['/','/stehovani','/en/','/en/stehovani']);
  await assert.rejects(checkPages(async()=>new Response('page')),/Page smoke check failed: \/$/);
  await assert.rejects(checkPages(async()=>{throw new TypeError('fetch failed');}),/Page smoke request failed: \/$/);
+});
+
+test('private smoke refuses any anonymous portal exposure',async()=>{
+ const paths=[];
+ await checkPrivate(async(url)=>{paths.push(new URL(url).pathname);return new Response('{}',{status:401,headers:{'X-Robots-Tag':'noindex'}})});
+ assert.deepEqual(paths,['/staff','/staff.js','/api/portal/inquiries','/api/portal/operations']);
+ await assert.rejects(checkPrivate(async()=>new Response('private data',{status:200,headers:{'X-Robots-Tag':'noindex'}})),/unexpectedly accessible/);
 });

@@ -50,3 +50,16 @@ test('new privacy disclosures are translated and customer forms no longer promis
  assert.doesNotMatch(privacy,/Doplňkové fotografie|Volitelné vyhledávání|Volitelné souhrnné/);
  for(const p of ['index.html','stehovani.html','jak-to-funguje.html'])assert.doesNotMatch(readFileSync(new URL('../'+p,import.meta.url),'utf8'),/zatím nelze k poptávce přes web přiložit/);
 });
+
+test('traffic attribution stores only an allowlisted category, never an arbitrary URL or term',async()=>{
+ const {classifySource}=await import('../consent.js');
+ const {sourceCategory,metricsReady}=await import('./metrics.mjs');
+ assert.equal(classifySource('https://test.example/?utm_source=magazine&utm_campaign=private'), 'magazine');
+ assert.equal(classifySource('https://test.example/','https://chatgpt.com/c/private'),'ai');
+ assert.equal(classifySource('https://test.example/','https://www.seznam.cz/'),'seznam');
+ assert.equal(classifySource('https://test.example/','https://www.google.cz/?q=private'),'google');
+ assert.equal(classifySource('https://test.example/','https://advitha.cz/'),'advitha');
+ assert.equal(classifySource('https://test.example/?utm_medium=cpc'),'paid');
+ assert.equal(sourceCategory('private@example.com'),'other');assert.equal(sourceCategory('magazine'),'magazine');
+ assert.equal(metricsReady({METRICS_ENABLED:'true',DB:{},INTAKE_GUARD_SECRET:'test'}),true);
+});

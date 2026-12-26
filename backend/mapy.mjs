@@ -1,5 +1,5 @@
 export const MAPY_LINK='https://mapy.com/';
-export const mapyReady=env=>env.MAPY_ENABLED==='true'&&!!env.MAPY_API_KEY&&!!env.DB&&!!env.TURNSTILE_SECRET;
+export const mapyReady=env=>env.MAPY_ENABLED==='true'&&!!env.MAPY_API_KEY&&!!env.DB&&!!(env.INTAKE_GUARD_SECRET||env.TURNSTILE_SECRET);
 const position=p=>p&&Number.isFinite(p.lon)&&Number.isFinite(p.lat)&&p.lon>=11.5&&p.lon<=19.2&&p.lat>=48.3&&p.lat<=51.3;
 const clean=(s,max)=>typeof s==='string'&&s.length<=max&&!/[\x00-\x1f\x7f]/.test(s)?s.trim():'';
 const types=new Set(['regional.address','regional.street','regional.municipality','regional.municipality_part']);
