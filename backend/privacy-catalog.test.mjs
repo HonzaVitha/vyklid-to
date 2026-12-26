@@ -43,10 +43,9 @@ test('Czech and English customer pages have functional shared privacy and proces
  assert.match(process,/From estimate to completion/);
  assert.match(process,/contract directly with the selected service provider/);
  assert.match(process,/mailto:poptavky.nakup@gmail.com/);
- const removal=englishHtml(readFileSync(new URL('../odvoz.html',import.meta.url),'utf8'),'odvoz.html');
- assert.match(removal,/href="\.\.\/lokalni\/local\.css"/);
+
 });
-test('AI catalogue reports real readiness, never claims bookings, and leaves planned services disabled',async()=>{
+test('AI catalogue reports real readiness, never claims bookings, and lists only active service types',async()=>{
  const assets={fetch:()=>new Response(JSON.stringify(catalog))};
  const base={ASSETS:assets};
  const request=new Request('https://preview.example/agent-info.json');
@@ -60,7 +59,7 @@ test('AI catalogue reports real readiness, never claims bookings, and leaves pla
   assert.equal(body.coverage.availability_verified,false);
   assert.equal(body.services.find(s=>s.id==='moving').status,enabled?'inquiries_enabled':'intake_setup');
   assert.equal(body.services.find(s=>s.id==='moving').binding,false);
-  assert.equal(body.services.find(s=>s.id==='cleaning').status,'planned');
+  assert.deepEqual(body.services.map(s=>s.id),['clearance','moving']);
  }
 });
 

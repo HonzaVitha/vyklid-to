@@ -65,7 +65,10 @@ async function run(){
      const page=await get(url),html=await page.text();
      ensure(page.ok&&/\bnoindex\b/i.test(page.headers.get('x-robots-tag')||''),'Preview page not healthy.');
      if(url.endsWith('/stehovani'))ensure(html.includes('data-layout="compact-moving"')&&!html.includes('vehicle-scene'),'Updated moving UI not yet visible.');
+     ensure(!/Další služby připravujeme|PŘIPRAVUJEME<|Other services are in preparation|IN PREPARATION<|Úklid původního bytu|Cleaning the original flat/.test(html),'Inactive service still displayed.');
     }
+    const catalogue=await get('/agent-info.json'),catalogueBody=await catalogue.json();
+    ensure(catalogue.ok&&JSON.stringify(catalogueBody.services.map(s=>s.id))==='["clearance","moving"]','Unexpected public service catalog.');
     for(const url of ['/staff','/api/portal/inquiries']){
      const res=await get(url);ensure(res.status===401,'Private route is not protected.');await res.body?.cancel();
     }
