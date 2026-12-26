@@ -333,5 +333,11 @@ export const english={
  ,'Zobrazit orientační ceny':'View example estimates'
  ,' Kč':' CZK'
  ,'Pro orientační odhad stačí dispozice bytu nebo počet místností, množství vybavení, patro, výtah, vzdálenost k vozidlu a PSČ. Kubíky odpadu nemusíte počítat. Možnost přiložit fotografie se zobrazí ve formuláři, pokud je dostupná. Pro odhad vyplňte údaje o prostoru a množství věcí; případné podrobnosti upřesníme při zpracování poptávky.':'For an estimate, tell us the flat layout or number of rooms, how much furniture there is, the floor, lift access, carrying distance and postcode. You do not need to calculate cubic metres. Photos and videos cannot yet be attached to a web enquiry. Enter the space and quantity details for an estimate; we will clarify anything else while handling your enquiry.'
+,"Spočítejte si cenu stěhování":"Calculate your moving estimate"
+,"Stěhování po celé České republice, hlavně Praha a jižní Čechy. Odhad bez kontaktu a bez závazku.":"Moving across the Czech Republic, especially Prague and South Bohemia. Get a no-obligation estimate without contact details."
+,"Co stěhujete?":"What are you moving?"
+,"Odkud a kam?":"Where from and where to?"
+,"Kdy se stěhujete?":"When are you moving?"
+,"Lokalita nakládky (nepovinné)":"Pickup area (optional)"
+,"Doplňkové služby (nepovinné)":"Additional services (optional)"
 };
-
