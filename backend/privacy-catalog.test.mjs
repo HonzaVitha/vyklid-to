@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {CONFIG,POLICY_VERSION,readChoice,serializeChoice,eventPayload,MAX_AGE} from '../consent.js';
-import worker from './worker.mjs';
+import worker, {PRIVACY_VERSION} from './worker.mjs';
 import {englishHtml,englishPages} from '../tools/english.mjs';
 const catalog=JSON.parse(readFileSync(new URL('../agent-info.json',import.meta.url)));
 test('privacy defaults deny disabled vendors and reject expired, malformed or old choices',()=>{
@@ -64,3 +64,13 @@ test('AI catalogue reports real readiness, never claims bookings, and leaves pla
  }
 });
 
+
+test('visible CZ and EN privacy notice matches the server acknowledgement version', async()=>{
+ const cs=readFileSync(new URL('../privacy.html',import.meta.url),'utf8'),en=englishHtml(cs,'privacy.html');
+ const match=/^2026-12-26-(v\d+)$/.exec(PRIVACY_VERSION);
+ assert.ok(match,'Update the notice date and test with the published server version.');
+ assert.ok(cs.includes('Verze 26. prosince 2026 ('+match[1]+').'));
+ assert.ok(en.includes('Version 26 December 2026 ('+match[1]+').'));
+ const result=await worker.fetch(new Request('https://preview.example/api/health'),{},{});
+ assert.equal((await result.json()).privacy_version,PRIVACY_VERSION);
+});

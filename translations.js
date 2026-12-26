@@ -294,7 +294,7 @@ export const english={
  'Odhad podle velikosti prostoru a množství věcí. Fotografie lze přiložit podle dostupnosti ve formuláři.':'Estimate based on the space and amount of items. Photos can be attached if the option is available in the form.',
  'Mám zájem také o stěhování (upřesním v poznámce)':'I am also interested in moving (I will describe it in the notes)',
  'Kanceláře a provozovny':'Offices and business premises',
- 'Verze 26. prosince 2026 (v2). Předprodukční zákaznický web.':'Version 26 December 2026 (v2). Preproduction customer website.',
+ 'Verze 26. prosince 2026 (v3). Předprodukční zákaznický web.':'Version 26 December 2026 (v3). Preproduction customer website.',
  'Vyklízení bytů a domů | Celá ČR | Vyřešíme.to':'Property clearance | Czech Republic | Vyřešíme.to',
  'Vyřešíme.to – vyklízení bytů a domů':'Vyřešíme.to – property clearance',
  'Vyklízení bytů, domů a sklepů. Poptávky z celé ČR, hlavní zaměření Praha a Jižní Čechy.':'Property clearance for homes, flats and cellars. Enquiries from across Czechia, with a focus on Prague and South Bohemia.',

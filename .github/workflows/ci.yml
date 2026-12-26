@@ -17,7 +17,7 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run check
-      - run: node --check tools/preprod-restore-check.mjs && node --check tools/live-browser-acceptance.mjs && node --check tools/preprod-ops-check.mjs
+      - run: node --check tools/preprod-restore-check.mjs && node --check tools/live-browser-acceptance.mjs && node --check tools/preprod-ops-check.mjs && node --check tools/public-quality-audit.mjs
 
   deploy-preproduction:
     needs: validate
@@ -111,3 +111,26 @@ jobs:
           VYRESIME_PREPROD_DEPLOY: ${{ vars.VYRESIME_PREPROD_DEPLOY }}
           WRANGLER_SEND_METRICS: 'false'
         run: node tools/preprod-restore-check.mjs
+
+  public-quality:
+    needs: deploy-preproduction
+    if: github.repository == 'HonzaVitha/vyklid-to' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1 axe-core@4.10.3
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node tools/public-quality-audit.mjs ${{ matrix.browser }}
