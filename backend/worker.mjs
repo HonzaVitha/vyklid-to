@@ -1,9 +1,12 @@
 import {portal} from './portal.mjs';
+import {normalizePhotos} from './photos.mjs';
+import {mapyReady,mapyRequest,fetchMapy} from './mapy.mjs';
+import {metricsReady,metricEvent,metricStatement,METRICS_POLICY} from './metrics.mjs';
 import {estimate} from '../pricing.js';
 import {deliverNotifications} from './notifications.mjs';
 import {normalizePhone,postcodeError} from '../validation.js';
 export {estimate,deliverNotifications};
-export const PRIVACY_VERSION='2026-12-11';
+export const PRIVACY_VERSION='2026-12-26';
 export function serviceSubdomainPath(host,path){
  if(host==='stehovani.vyresime.to')return path==='/en/'?'/en/stehovani.html':path==='/'?'/stehovani.html':path;
  return path;
@@ -12,6 +15,7 @@ const liveServices=new Set(['moving','item','flat','house','cellar']);
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex',...extra}});
 const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
 const ready=env=>env.INQUIRIES_ENABLED==='true'&&!!env.DB&&!!env.TURNSTILE_SECRET&&!!env.TURNSTILE_SITE_KEY&&!!env.PRIVACY_URL&&!!env.MAIL_API_KEY&&!!env.MAIL_FROM&&!!env.OPERATOR_EMAIL;
+const photosReady=env=>ready(env)&&env.PHOTOS_ENABLED==='true';
 const text=(v,max,required=false)=>{
  if(v==null&&!required)return '';
  if(typeof v!=='string'||v.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v)||required&&!v.trim())throw Error('Zkontrolujte vyplněné údaje.');
@@ -54,12 +58,12 @@ export default {
   const u=new URL(req.url),servicePath=serviceSubdomainPath(u.hostname,u.pathname);
   if(servicePath!==u.pathname){u.pathname=servicePath;req=new Request(u,req)}
   if(u.pathname.startsWith('/api/portal/'))return portal(req,env);
-  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-1',inquiries_enabled:ready(env),turnstile_site_key:env.TURNSTILE_SITE_KEY||null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,services:[...liveServices]});
+  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-1',inquiries_enabled:ready(env),turnstile_site_key:env.TURNSTILE_SITE_KEY||null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,services:[...liveServices],photos_enabled:photosReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:METRICS_POLICY});
   if(u.pathname==='/agent-info.json'){
    const catalog=await (await env.ASSETS.fetch(req)).json();
    const enabled=ready(env);
    catalog.status=enabled?'preproduction':'preproduction_setup';
-   catalog.actions={...catalog.actions,live_api:true,live_booking:false,inquiry_submission:enabled};
+   catalog.actions={...catalog.actions,live_api:true,live_booking:false,inquiry_submission:enabled,attachments:photosReady(env),automatic_route:mapyReady(env),first_party_metrics:metricsReady(env)};
    catalog.health_url='/api/health';
    catalog.services=catalog.services.map(service=>({...service,status:['clearance','moving'].includes(service.id)?(enabled?'inquiries_enabled':'intake_setup'):'planned'}));
    catalog.notice=enabled?'Předprodukční web mimo index; přijímá nezávazné poptávky. Cena a termín se potvrzují individuálně.':'Předprodukční web mimo index; příjem poptávek zatím není aktivní. Cena a termín jsou nezávazné.';
@@ -69,11 +73,11 @@ export default {
   if(!u.pathname.startsWith('/api/')){
    const res=await env.ASSETS.fetch(req),headers=new Headers(res.headers);
    headers.set('X-Robots-Tag','noindex');headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','strict-origin-when-cross-origin');headers.set('X-Frame-Options','DENY');headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
-   headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+   headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://api.mapy.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
    if(headers.get('Content-Type')?.includes('text/html'))headers.set('Cache-Control','no-cache');
    return new Response(res.body,{status:res.status,headers});
   }
-  if(!['/api/inquiries','/api/estimate'].includes(u.pathname))return json({error:'Nenalezeno.'},404);
+  if(!['/api/inquiries','/api/estimate','/api/address-suggest','/api/route','/api/metrics'].includes(u.pathname))return json({error:'Nenalezeno.'},404);
   if(req.method!=='POST')return json({error:'Použijte POST.'},405,{Allow:'POST'});
   if(req.headers.get('Origin')!==u.origin)return json({error:'Nepovolený původ požadavku.'},403);
   if(!req.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'Je vyžadován JSON.'},415);
@@ -81,19 +85,41 @@ export default {
   try{
    const reader=req.body?.getReader();let size=0,chunks=[];
    if(!reader)throw Error();
-   while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>16000){await reader.cancel();return json({error:'Příliš velký požadavek.'},413)}chunks.push(value)}
+   while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>(u.pathname==='/api/inquiries'&&photosReady(env)?600000:16000)){await reader.cancel();return json({error:'Příliš velký požadavek.'},413)}chunks.push(value)}
    x=JSON.parse(await new Blob(chunks).text());
    if(!x||typeof x!=='object'||Array.isArray(x))throw Error();
   }catch{return json({error:'Neplatný požadavek.'},400)}
   if(u.pathname==='/api/estimate'){try{return json(estimate(x))}catch{return json({error:'Zkontrolujte rozsah kalkulace.'},400)}}
+  if(u.pathname==='/api/address-suggest'||u.pathname==='/api/route'){
+   if(!mapyReady(env))return json({error:'Mapové vyhledávání není dostupné. Zadejte vzdálenost ručně.'},503);
+   const kind=u.pathname==='/api/route'?'route':'suggest';
+   try{mapyRequest(kind,x)}catch(e){return json({error:e.message},400)}
+   try{
+    const hour=Math.floor(Date.now()/3600000),ip=req.headers.get('CF-Connecting-IP')||'unknown';
+    const bucket=await hash(env.TURNSTILE_SECRET+'|mapy|'+ip+'|'+hour);
+    if(!await limit(env.DB,'mapy:'+kind+':'+bucket,kind==='route'?8:36)||!await limit(env.DB,'mapy:global:'+hour,100))return json({error:'Limit mapových dotazů byl dosažen. Vzdálenost zadejte ručně.'},429);
+    return json(await fetchMapy(kind,x,env));
+   }catch{return json({error:'Mapová služba není dostupná. Zadejte vzdálenost ručně.'},503)}
+  }
+  if(u.pathname==='/api/metrics'){
+   if(!metricsReady(env))return json({error:'Měření není aktivní.'},503);
+   const item=metricEvent(x);if(!item)return json({error:'Neplatná událost.'},400);
+   try{
+    const hour=Math.floor(Date.now()/3600000),ip=req.headers.get('CF-Connecting-IP')||'unknown';
+    const bucket=await hash(env.TURNSTILE_SECRET+'|metrics|'+ip+'|'+hour);
+    if(!await limit(env.DB,'metrics:'+bucket,60)||!await limit(env.DB,'metrics:global:'+hour,1000))return json({accepted:false},429);
+    await metricStatement(env.DB,item.event,item.service).run();return json({accepted:true});
+   }catch{return json({accepted:false},503)}
+  }
   if(!ready(env))return json({error:'Příjem poptávek nyní není dostupný. Zkuste to prosím později.'},503);
   if(x.website)return json({error:'Ověření proti spamu selhalo.'},400);
   if(typeof x.request_key!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x.request_key))return json({error:'Neplatný identifikátor odeslání.'},400);
-  let data;
-  try{data=normalizeInquiry(x)}catch(e){return json({error:e.message},400)}
+  let data,photos;
+  try{data=normalizeInquiry(x);photos=normalizePhotos(x.photos,photosReady(env));if(photos.length)data.scope.photo_count=photos.length;}catch(e){return json({error:e.message},400)}
   try{
    // Changing the UI language must not create another job or invalidate an otherwise identical retry.
    const fingerprintData={...data,scope:{...data.scope}};delete fingerprintData.scope.language;
+   if(photos.length)fingerprintData.photo_hashes=await Promise.all(photos.map(hash));
    const payloadHash=await hash(JSON.stringify(fingerprintData));
    // Retries after a lost response must work even when their Turnstile token is already spent.
    const previous=await env.DB.prepare('SELECT inquiry_id,payload_hash FROM intake_requests WHERE request_key=?').bind(x.request_key).first();
@@ -114,15 +140,21 @@ export default {
     env.DB.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,email,timing,preferred_date,note,attribution_json,marketing_consent,payload_hash,fingerprint,privacy_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,? WHERE NOT EXISTS(SELECT 1 FROM inquiries WHERE fingerprint=? AND created_at>=datetime('now','-15 minutes')) ON CONFLICT(request_key) DO NOTHING").bind(id,x.request_key,data.service,data.postcode,JSON.stringify(data.scope),data.quote.min_czk,data.quote.max_czk,data.quote.pricing_version,data.name,data.phone,data.email||null,data.timing,data.date,data.note||null,'{}',payloadHash,payloadHash,PRIVACY_VERSION,payloadHash),
     env.DB.prepare("INSERT INTO intake_requests(request_key,inquiry_id,payload_hash) SELECT ?,id,? FROM inquiries WHERE request_key=? OR (fingerprint=? AND created_at>=datetime('now','-15 minutes')) ORDER BY created_at DESC LIMIT 1 ON CONFLICT(request_key) DO NOTHING").bind(x.request_key,payloadHash,x.request_key,payloadHash),
     env.DB.prepare("INSERT INTO notification_outbox(inquiry_id,kind) SELECT inquiry_id,'operator' FROM intake_requests WHERE request_key=? ON CONFLICT(inquiry_id,kind) DO NOTHING").bind(x.request_key),
-    env.DB.prepare("INSERT INTO notification_outbox(inquiry_id,kind) SELECT r.inquiry_id,'customer' FROM intake_requests r JOIN inquiries i ON i.id=r.inquiry_id WHERE r.request_key=? AND i.email IS NOT NULL AND i.email<>'' ON CONFLICT(inquiry_id,kind) DO NOTHING").bind(x.request_key)
+    env.DB.prepare("INSERT INTO notification_outbox(inquiry_id,kind) SELECT r.inquiry_id,'customer' FROM intake_requests r JOIN inquiries i ON i.id=r.inquiry_id WHERE r.request_key=? AND i.email IS NOT NULL AND i.email<>'' ON CONFLICT(inquiry_id,kind) DO NOTHING").bind(x.request_key),
+    ...photos.map((content,i)=>env.DB.prepare('INSERT INTO inquiry_photos(inquiry_id,ordinal,content_b64) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM inquiries WHERE id=?)').bind(id,i+1,content,id))
    ]);
    const saved=await env.DB.prepare('SELECT inquiry_id,payload_hash FROM intake_requests WHERE request_key=?').bind(x.request_key).first();
    if(!saved||saved.payload_hash!==payloadHash)return json({error:'Údaje se změnily. Obnovte odeslání.'},409);
+   // Only the newly inserted inquiry is a conversion; measurement failure never rejects it.
+   if(saved.inquiry_id===id&&metricsReady(env)&&x.analytics_consent===true&&x.analytics_policy===METRICS_POLICY){
+    try{await metricStatement(env.DB,'generate_lead',data.service,id).run()}catch{console.error('aggregate_metric_failed')}
+   }
    if(ctx)ctx.waitUntil(deliverNotifications(env).catch(()=>console.error('notification_delivery_failed')));
    return json({accepted:true,inquiry_id:saved.inquiry_id,new_inquiry:saved.inquiry_id===id},saved.inquiry_id===id?201:200);
   }catch{return json({error:'Přijetí poptávky se nepodařilo potvrdit. Zkuste odeslání znovu se stejnými údaji.'},503)}
  },
  async scheduled(_event,env,ctx){
-  ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await deliverNotifications(env)})());
+  ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await deliverNotifications(env);if(env.PHOTOS_ENABLED==='true')await env.DB.prepare("DELETE FROM inquiry_photos WHERE inquiry_id IN (SELECT inquiry_id FROM notification_outbox WHERE kind='operator' AND sent_at<datetime('now','-30 days'))").run()})());
  }
 };
+

@@ -29,7 +29,7 @@ export function inquirySummary(row,language='cs'){
   'Požadovaný termín: '+timing[row.timing]+(row.preferred_date?' – '+row.preferred_date:''),
   ...scope,'Orientační cena: '+row.estimate_min_czk.toLocaleString('cs-CZ')+'–'+row.estimate_max_czk.toLocaleString('cs-CZ')+' Kč',
   'Cenu, dopravu, daňový režim a dostupnost termínu je nutné individuálně potvrdit.',
-  'Poznámka: '+(row.note||'bez poznámky'),'Verze kalkulace: '+row.pricing_version,
+  'Poznámka: '+(row.note||'bez poznámky'),...(s.photo_count?['Počet přiložených fotografií: '+s.photo_count]:[]),'Verze kalkulace: '+row.pricing_version,
   'Informace o ochraně údajů: '+row.privacy_version
  ].join('\n');
 }
@@ -61,7 +61,7 @@ function englishSummary(row){
   'Preferred timing: '+dates[row.timing]+(row.preferred_date?' – '+row.preferred_date:''),...details,
   'Estimated price: '+row.estimate_min_czk.toLocaleString('en-GB')+'–'+row.estimate_max_czk.toLocaleString('en-GB')+' CZK',
   'The price, transport, applicable taxes and availability must be confirmed individually.',
-  'Notes: '+(row.note||'none'),'Pricing version: '+row.pricing_version,'Privacy information version: '+row.privacy_version
+  'Notes: '+(row.note||'none'),...(s.photo_count?['Number of attached photos: '+s.photo_count]:[]),'Pricing version: '+row.pricing_version,'Privacy information version: '+row.privacy_version
  ].join('\n');
 }
 export async function deliverNotifications(env,fetcher=fetch){
@@ -87,7 +87,14 @@ export async function deliverNotifications(env,fetcher=fetch){
   const body=intro+summary+'\n\nVyřešíme.to\n'+(englishCustomer?'Contact: ':'Kontakt: ')+env.OPERATOR_EMAIL;
   let error='network_unknown',ambiguous=1;
   try{
-   const response=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':'inquiry/'+row.inquiry_id+'/'+row.kind},body:JSON.stringify({from:env.MAIL_FROM,to:[customer?row.email:env.OPERATOR_EMAIL],reply_to:customer?env.OPERATOR_EMAIL:(row.email||env.OPERATOR_EMAIL),subject,text:body}),signal:AbortSignal.timeout(15000)});
+   // The customer receipt never contains the original images; only the assigned operator receives them.
+   let attachments=[];
+   if(!customer&&JSON.parse(row.scope_json).photo_count){
+    const files=await env.DB.prepare('SELECT ordinal,content_b64 FROM inquiry_photos WHERE inquiry_id=? ORDER BY ordinal').bind(row.inquiry_id).all();
+    if(files.results?.length!==JSON.parse(row.scope_json).photo_count)throw Error('photo_count_mismatch');
+    attachments=files.results.map(f=>({filename:'foto-'+f.ordinal+'.jpg',content:f.content_b64,content_type:'image/jpeg'}));
+   }
+   const response=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':'inquiry/'+row.inquiry_id+'/'+row.kind},body:JSON.stringify({from:env.MAIL_FROM,to:[customer?row.email:env.OPERATOR_EMAIL],reply_to:customer?env.OPERATOR_EMAIL:(row.email||env.OPERATOR_EMAIL),subject,text:body,...(attachments.length?{attachments}:{})}),signal:AbortSignal.timeout(15000)});
    const result=await response.json().catch(()=>null);
    if(response.ok&&typeof result?.id==='string'){
     await env.DB.prepare("UPDATE notification_outbox SET sent_at=CURRENT_TIMESTAMP,provider_id=?,last_error=NULL,next_attempt=NULL,ambiguous=0 WHERE inquiry_id=? AND kind=?").bind(result.id,row.inquiry_id,row.kind).run();
@@ -102,3 +109,4 @@ export async function deliverNotifications(env,fetcher=fetch){
   await env.DB.prepare("UPDATE notification_outbox SET last_error=?,ambiguous=MAX(ambiguous,?),next_attempt=datetime('now',?),first_attempt=CASE WHEN ambiguous=0 AND ?=0 THEN NULL ELSE first_attempt END WHERE inquiry_id=? AND kind=?").bind(error,ambiguous,'+'+delay+' minutes',ambiguous,row.inquiry_id,row.kind).run();
  }
 }
+

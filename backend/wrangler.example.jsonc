@@ -9,6 +9,9 @@
   },
   "vars": {
     "INQUIRIES_ENABLED": "false",
+    "PHOTOS_ENABLED": "false",
+    "MAPY_ENABLED": "false",
+    "METRICS_ENABLED": "false",
     "TURNSTILE_SITE_KEY": "",
     "PRIVACY_URL": "",
     "MAIL_FROM": "",
