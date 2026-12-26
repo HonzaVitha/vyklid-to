@@ -4,6 +4,10 @@ import {deliverNotifications} from './notifications.mjs';
 import {normalizePhone,postcodeError} from '../validation.js';
 export {estimate,deliverNotifications};
 export const PRIVACY_VERSION='2026-12-11';
+export function serviceSubdomainPath(host,path){
+ if(host==='stehovani.vyresime.to')return path==='/en/'?'/en/stehovani.html':path==='/'?'/stehovani.html':path;
+ return path;
+}
 const liveServices=new Set(['moving','item','flat','house','cellar']);
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex',...extra}});
 const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
@@ -31,8 +35,8 @@ export function normalizeInquiry(x){
  if(locationError)throw Error(locationError);
  const scope=x.service==='moving'?{
   size:x.size,fill:x.fill,km:x.km,
-  from:{floor:x.from?.floor,lift:x.from?.lift,carry:x.from?.carry},
-  to:{floor:x.to?.floor,lift:x.to?.lift,carry:x.to?.carry},
+  from:{floor:x.from?.floor,lift:x.from?.lift},
+  to:{floor:x.to?.floor,lift:x.to?.lift},
   from_address:text(x.from_address,160,true),to_address:text(x.to_address,160,true),
   extras:Array.isArray(x.extras)?[...new Set(x.extras.map(v=>text(v,100)))].sort().slice(0,4):[],locality
  }:{size:x.size,fill:['flat','house','cellar'].includes(x.service)?x.fill:1,floor:x.floor,elevator:x.elevator,carry:x.carry,combined:x.combined===true,locality,address:text(x.address,160,true)};
@@ -47,7 +51,8 @@ async function limit(db,bucket,maximum){
 }
 export default {
  async fetch(req,env,ctx){
-  const u=new URL(req.url);
+  const u=new URL(req.url),servicePath=serviceSubdomainPath(u.hostname,u.pathname);
+  if(servicePath!==u.pathname){u.pathname=servicePath;req=new Request(u,req)}
   if(u.pathname.startsWith('/api/portal/'))return portal(req,env);
   if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-1',inquiries_enabled:ready(env),turnstile_site_key:env.TURNSTILE_SITE_KEY||null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,services:[...liveServices]});
   if(u.pathname==='/agent-info.json'){

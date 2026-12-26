@@ -8,7 +8,7 @@ const lift=['Bez výtahu','Osobní výtah','Velký výtah'];
 export function inquirySummary(row,language='cs'){
  if(language==='en')return englishSummary(row);
  const s=JSON.parse(row.scope_json);
- const access=(label,a)=>`${label}: ${a.floor===0?'přízemí':a.floor+'. patro'}, ${lift[a.lift]}, vzdálenost k vozidlu ${carry[a.carry]}`;
+ const access=(label,a)=>`${label}: ${a.floor===0?'přízemí':a.floor+'. patro'}, ${lift[a.lift]}${Number.isInteger(a.carry)?', vzdálenost k vozidlu '+carry[a.carry]:''}`;
  const scope=row.service==='moving'?[
   'Rozsah: '+movingSizes[s.size],
   'Vybavení: '+['Jen část vybavení','Běžně vybavený prostor','Hodně vybavený prostor'][s.fill],
@@ -38,7 +38,7 @@ function englishSummary(row){
  const service={moving:'Moving',item:'Furniture removal',flat:'Flat clearance',house:'House clearance',cellar:'Cellar / garage clearance'};
  const dates={asap:'As soon as possible',week:'Within a week',flexible:'Flexible / no rush',specific:'Specific date'};
  const lifts=['No lift','Passenger lift','Large lift'],distances=['Up to 10 m','11–30 m','31–60 m','Over 60 m / unsure'];
- const access=(label,a)=>`${label}: ${a.floor===0?'ground floor':a.floor<0?Math.abs(a.floor)+' level(s) below ground':'floor '+a.floor}, ${lifts[a.lift]}, carrying distance ${distances[a.carry]}`;
+ const access=(label,a)=>`${label}: ${a.floor===0?'ground floor':a.floor<0?Math.abs(a.floor)+' level(s) below ground':'floor '+a.floor}, ${lifts[a.lift]}${Number.isInteger(a.carry)?', carrying distance '+distances[a.carry]:''}`;
  const sizes={item:{1:'One smaller item',2.5:'Sofa / large wardrobe',4:'Several items of furniture',8:'Contents of a whole room'},flat:{7:'Studio / one room',10:'One or two main rooms',15:'Two or three main rooms',20:'Three or four main rooms',26:'Four or five main rooms',34:'Five or more main rooms'},house:{15:'1–2 rooms',24:'3–4 rooms',36:'5–6 rooms',48:'7 or more rooms'},cellar:{3:'Small cellar',6:'Larger cellar',12:'Garage',20:'Large attic / double garage'}};
  const extraNames={'Balení věcí':'Packing belongings','Demontáž a montáž nábytku':'Furniture disassembly and reassembly','Vyklízení nepotřebných věcí':'Clearance of unwanted items','Úklid původního bytu':'Cleaning the original flat'};
  const details=row.service==='moving'?[

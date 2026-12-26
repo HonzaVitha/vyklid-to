@@ -93,8 +93,10 @@ test('English preference persists, customer mail is English, operator mail stays
 test('English moving summaries describe both access points and extras; invalid language is rejected',()=>{
  assert.throws(()=>normalizeInquiry(payload({language:'de'})),/jazyk/);
  const data=normalizeInquiry(payload({language:'en',service:'moving',size:2,fill:1,km:150,from:{floor:3,lift:0,carry:1},to:{floor:0,lift:2,carry:0},from_address:'TEST pickup',to_address:'TEST delivery',extras:['Balení věcí']}));
+ assert.deepEqual(data.scope.from,{floor:3,lift:0});assert.deepEqual(data.scope.to,{floor:0,lift:2});
  const result=inquirySummary({...data,inquiry_id:'TEST-EN',scope_json:JSON.stringify(data.scope),estimate_min_czk:data.quote.min_czk,estimate_max_czk:data.quote.max_czk,preferred_date:data.date,created_at:'2099-01-01',pricing_version:data.quote.pricing_version},'en');
  for(const part of ['Pickup address: TEST pickup','Delivery address: TEST delivery','floor 3','ground floor','150 km','Packing belongings','CZK'])assert.ok(result.includes(part),part);
+ assert.doesNotMatch(result,/carrying distance/);
 });
 test('optional email creates only operator notification; moving accepts unknown distance with an estimate',async t=>{
  const db=database();t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
