@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateContext,activeVersion,checkBindings,checkDatabase,pendingMigrations,makeConfig,checkHealth,TARGET,SITE} from '../tools/preprod-deploy.mjs';
+import {validateContext,activeVersion,checkBindings,checkDatabase,pendingMigrations,makeConfig,checkHealth,checkPages,TARGET,SITE} from '../tools/preprod-deploy.mjs';
 const id='11111111-2222-4333-8444-555555555555',version='22222222-3333-4444-8555-666666666666';
 const plain=(name,text)=>({name,text,type:'plain_text'});
 const bindings=[
@@ -45,4 +45,17 @@ test('private generated config preserves existing vars, secrets and target ident
  assert.doesNotThrow(()=>checkHealth(ok,body,true));
  assert.throws(()=>checkHealth(ok,{...body,intake_protection:'turnstile'},true));
  assert.throws(()=>checkHealth(new Response('{}'),body,true));assert.throws(()=>checkHealth(ok,{...body,inquiries_enabled:false},false));
+});
+
+test('live page smoke uses verified canonical Workers Assets routes, rejects redirects and missing noindex',async()=>{
+ const paths=[];
+ await checkPages(async(url,options)=>{
+  paths.push(new URL(url).pathname);
+  assert.equal(new URL(url).origin,SITE);
+  assert.equal(options.redirect,'error');
+  return new Response('page',{headers:{'X-Robots-Tag':'noindex'}});
+ });
+ assert.deepEqual(paths,['/','/stehovani','/en/','/en/stehovani']);
+ await assert.rejects(checkPages(async()=>new Response('page')),/Page smoke check failed: \/$/);
+ await assert.rejects(checkPages(async()=>{throw new TypeError('fetch failed');}),/Page smoke request failed: \/$/);
 });
