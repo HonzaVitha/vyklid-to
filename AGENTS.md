@@ -32,7 +32,7 @@ Kód verzuj odděleně od záloh databáze. Git ani Worker rollback neobnovují 
 
 ## Produktové hranice
 
-Zachovej originální službová loga z Google Disku „Vyřešíme.to – loga“ (`assets/vyklizeni-vyresime-to.svg` a `assets/stehovani-vyresime-to.svg`), jejich proporce, zeleno-krémový styl, typografii a mobilní jednoduchost. Žádné falešné recenze, pobočky ani dostupnost. Dodavatelé a smluvní podmínky se řeší podle skutečně potvrzených poptávek; nejsou podmínkou pro první spuštění příjmu poptávek. Úklid, zahrady, hodinový manžel a samostatný odvoz odpadu jsou budoucí služby; nyní na zákaznickém webu jen „připravujeme“. Cena kalkulačky je nezávazná, nikoli potvrzená nabídka dodavatele.
+Zachovej originální službová loga z Google Disku „Vyřešíme.to – loga“ (`assets/vyklizeni-vyresime-to.svg` a `assets/stehovani-vyresime-to.svg`), jejich proporce, zeleno-krémový styl, typografii a mobilní jednoduchost. Stěhování: kalkulačka má být hned po krátkém úvodu, bez dekorativního obrázku vozidel a nadbytečného textu; zachovat všechny potřebné údaje pro odhad, doplňkové služby volitelné. Žádné falešné recenze, pobočky ani dostupnost. Dodavatelé a smluvní podmínky se řeší podle skutečně potvrzených poptávek; nejsou podmínkou pro první spuštění příjmu poptávek. Úklid, zahrady, hodinový manžel a samostatný odvoz odpadu jsou budoucí služby; nyní na zákaznickém webu jen „připravujeme“. Cena kalkulačky je nezávazná, nikoli potvrzená nabídka dodavatele.
 
 Minimum zakázky a provizi sjednat individuálně před každou zakázkou podle nákladů a marže. Bez vstupního poplatku či počátečního kreditu; fakturace provize po realizaci. Konkrétní částky a smluvní podmínky řeší soukromý plán a právní kontrola v nové F1.
 
