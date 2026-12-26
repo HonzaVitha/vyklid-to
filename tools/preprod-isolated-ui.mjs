@@ -17,7 +17,7 @@ export function checkIsolatedBindings(bindings){
  const db=map.get('DB');
  ensure(db?.type==='d1'&&(db.database_id??db.id)===DB_ID,'Preview D1 binding differs.');
  for(const k of ['MAIL_API_KEY','INTAKE_GUARD_SECRET'])ensure(map.get(k)?.type==='secret_text','Expected preview credential not found.');
- const expected={INQUIRIES_ENABLED:'false',INTAKE_PROTECTION:'guard',PHOTOS_ENABLED:'false',MAPY_ENABLED:'false',METRICS_ENABLED:'false',PORTALS_ENABLED:'false',PRIVACY_URL:'/privacy.html',OPERATOR_EMAIL:'poptavky.nakup@gmail.com',MAIL_FROM:'Vyřešíme.to <poptavky@letenky.calverdeneditorial.com>'};
+ const expected={INQUIRIES_ENABLED:'false',INTAKE_PROTECTION:'guard',PHOTOS_ENABLED:'false',MAPY_ENABLED:'false',METRICS_ENABLED:'false',PORTALS_ENABLED:'false',PRIVACY_URL:'/privacy.html',OPERATOR_EMAIL:'poptavky.nakup@gmail.com',MAIL_FROM:'Zvládnem.to <poptavky@letenky.calverdeneditorial.com>'};
  for(const [k,value] of Object.entries(expected))ensure(map.get(k)?.type==='plain_text'&&map.get(k).text===value,'Unexpected preview flag or mail binding; stop.');
  return [...map.entries()].map(([name,b])=>[name,b.type,b.type==='plain_text'?b.text:null]).sort((a,b)=>a[0].localeCompare(b[0]));
 }
@@ -68,8 +68,13 @@ async function run(){
      ensure(html.includes('data-layout="compact-'+(isMoving?'moving':'clearance')+'"')&&html.includes('service-pages.css')&&!html.includes('hero-photo')&&!html.includes('vehicle-scene'),'Unified service layout not yet visible.');
      ensure(!/Další služby připravujeme|PŘIPRAVUJEME<|Other services are in preparation|IN PREPARATION<|Úklid původního bytu|Cleaning the original flat/.test(html),'Inactive service still displayed.');
      const [head,body]=html.split('</head>');
+     ensure(/<title>[^<]*Zvládnem\.to[^<]*<\/title>/u.test(head),'New brand missing from service title.');
      ensure(head.includes('<link rel="describedby" type="application/json" href="'+(url.startsWith('/en/')?'../':'./')+'agent-info.json">'),'AI catalogue metadata missing.');
      ensure(body&&!/Informace pro automatizované asistenty|Information for automated assistants|Strojově čitelný katalog služeb|Machine-readable service catalogue|href="[^"]*agent-info\.json"/i.test(body),'AI catalogue visible to customers.');
+    }
+    for(const url of ['/home','/en/home']){
+     const page=await get(url),html=await page.text();
+     ensure(page.ok&&/\bnoindex\b/i.test(page.headers.get('x-robots-tag')||'')&&html.includes('data-layout="service-hub"')&&html.includes('Zvládnem.to'),'New service hub not healthy.');
     }
     const catalogue=await get('/agent-info.json'),catalogueBody=await catalogue.json();
     ensure(catalogue.ok&&JSON.stringify(catalogueBody.services.map(s=>s.id))==='["clearance","moving"]','Unexpected public service catalog.');
