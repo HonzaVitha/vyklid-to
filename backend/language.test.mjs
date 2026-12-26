@@ -59,3 +59,18 @@ test('clearance and moving have separate service pages and countrywide enquiry c
  assert.match(englishHtml(home,'index.html'),/We accept property clearance enquiries from across the Czech Republic/);
  assert.match(englishHtml(moving,'stehovani.html'),/across the Czech Republic/);
 });
+
+
+test('service pages use their original distinct responsive artwork in CZ and EN',()=>{
+ for(const [page,kind,w,h,cz,en] of [['index.html','vyklizeni',462,146,'Vyklízení','Property clearance'],['stehovani.html','stehovani',489,146,'Stěhování','Moving']]){
+  const source=readFileSync(new URL('../'+page,import.meta.url),'utf8'),asset=kind+'-vyresime-to.svg';
+  const svg=readFileSync(new URL('../assets/'+asset,import.meta.url),'utf8');
+  assert.ok(svg.includes('viewBox="0 0 '+w+' '+h+'"'));
+  assert.ok(svg.includes('<title id="logo-title">'+cz+' – Vyřešíme.to</title>'));
+  assert.doesNotMatch(svg,/<(?:script|foreignObject|iframe|image)\b|\bon\w+\s*=|(?:href|src)\s*=/i);
+  assert.ok(source.includes('src="./assets/'+asset+'" alt="'+cz+' – Vyřešíme.to" width="'+w+'" height="'+h+'"'));
+  const html=englishHtml(source,page);
+  assert.ok(html.includes('src="../assets/'+asset+'" alt="'+en+' – Vyřešíme.to"'));
+  assert.match(source,/header \.service-brand img\{[^}]*max-width:100%;height:auto/);
+ }
+});
