@@ -63,3 +63,5 @@ Jan 11.12.2026 potvrdil přímou smlouvu zákazníka s dodavatelem a roli Vyře�
 - 11.12.2026: stránka stěhování má vlastní přístupnou ilustraci dodávky a nákladního vozu, příklad orientační ceny a krátké hodnocení s odkazem na veřejný profil. Osobní zkušenost uváděná od roku 2005 je na stránce odlišena od evidence podnikání pod IČO 88542190 od roku 2012. EN úvod opraven a nasazen na předprodukci; přesné důkazy a omezení jsou v [docs/preproduction.md](docs/preproduction.md). Aktuální F1.3 přejímka je vedena v živém plánu.
 
 - 26.12.2026: Jan potvrdil pořadí **nejdříve dokončit a přejmout web na předprodukci, teprve poté koupit nebo obnovit doménu**. DNS, platby a indexace čekají na výslovné schválení. Předprodukční změny jsou verzované, nikoli automaticky nasazené.
+
+- 26.12.2026: Jan požádal o použití originálních log ze složky Google Disku „Vyřešíme.to – loga“. Stránka vyklízení používá `assets/vyklizeni-vyresime-to.svg`, stěhování `assets/stehovani-vyresime-to.svg`. Zachovat originální proporce i zeleno-terakotové barvy a přístupný popis v CZ/EN. Worker se nasazuje samostatně.
