@@ -62,26 +62,6 @@
       ],
       "quote": "orientační kalkulace bez kontaktu",
       "binding": false
-    },
-    {
-      "id": "cleaning",
-      "name": "Úklid",
-      "status": "planned"
-    },
-    {
-      "id": "garden",
-      "name": "Údržba zahrad",
-      "status": "planned"
-    },
-    {
-      "id": "handyman",
-      "name": "Hodinový manžel",
-      "status": "planned"
-    },
-    {
-      "id": "removal",
-      "name": "Samostatný odvoz odpadu",
-      "status": "planned"
     }
   ],
   "actions": {

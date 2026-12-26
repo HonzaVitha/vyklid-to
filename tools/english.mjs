@@ -1,6 +1,6 @@
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {translate} from '../i18n.js';
-export const englishPages=['index.html','stehovani.html','odvoz.html','privacy.html','jak-to-funguje.html'];
+export const englishPages=['index.html','stehovani.html','privacy.html','jak-to-funguje.html'];
 const decode=s=>s.replace(/&(?:amp|lt|gt|quot|apos|nbsp);|&#(?:x[0-9a-f]+|[0-9]+);/gi,x=>{
  const named={'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&nbsp;':'\u00a0'};
  return named[x]??String.fromCodePoint(parseInt(x.slice(x[2]?.toLowerCase()==='x'?3:2,-1),x[2]?.toLowerCase()==='x'?16:10));

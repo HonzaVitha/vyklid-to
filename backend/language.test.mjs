@@ -52,7 +52,15 @@ test('clearance and moving have separate service pages and countrywide enquiry c
  assert.match(home,/Poptávky na vyklízení přijímáme z celé České republiky/);
  assert.match(home,/data-service-link="moving"/);assert.doesNotMatch(home,/id="combined"|Mám zájem také o stěhování/);
  assert.doesNotMatch(home,/data-type="(?:clean|garden|green|rubble)"/);
- assert.match(home,/Další služby, například úklid, péči o zahradu a hodinového manžela, připravujeme/);
+ for(const [page,html] of [['index.html',home],['stehovani.html',moving]]){
+  const en=englishHtml(html,page);
+  assert.doesNotMatch(html,/<span class="n">PŘIPRAVUJEME|Další služby připravujeme|hodinového manžela|Hodinový manžel|Péče o zahradu|Úklid původního bytu|Vyklízení je naše hlavní služba/);
+  assert.doesNotMatch(en,/IN PREPARATION|Other services are in preparation|Cleaning the original flat|Handyman|Property clearance is our main service/);
+ }
+ assert.match(englishHtml(home,'index.html'),/Get a non-binding property clearance estimate without entering your contact details/);
+ const localities=readFileSync(new URL('../lokality.html',import.meta.url),'utf8');
+ assert.doesNotMatch(localities,/lokalni\/(?:uklid|zahrady|odvoz)\//);
+ assert.equal(englishPages.includes('odvoz.html'),false);
  assert.match(moving,/1\+kk[\s\S]*?3 000–4 300 Kč/);assert.match(moving,/2\+kk[\s\S]*?3 600–5 200 Kč/);assert.match(moving,/3\+kk[\s\S]*?4 900–7 000 Kč/);assert.match(moving,/po celé České republice/);assert.match(moving,/data-service-link="clearance"/);
  assert.doesNotMatch(calculator,/querySelector\('#combined'\)/);
  for(const page of ['index.html','stehovani.html']){const source=readFileSync(new URL('../'+page,import.meta.url),'utf8'),html=englishHtml(source,page);assert.match(html,/(?:Example clearance estimates|How much might a move cost\?)/);assert.doesNotMatch(html,/Příklady orientačních cen|Poptávky na vyklízení přijímáme z celé České republiky/);}
