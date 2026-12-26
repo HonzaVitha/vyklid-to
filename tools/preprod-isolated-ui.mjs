@@ -64,7 +64,8 @@ async function run(){
     for(const url of ['/','/stehovani','/en/','/en/stehovani']){
      const page=await get(url),html=await page.text();
      ensure(page.ok&&/\bnoindex\b/i.test(page.headers.get('x-robots-tag')||''),'Preview page not healthy.');
-     if(url.endsWith('/stehovani'))ensure(html.includes('data-layout="compact-moving"')&&!html.includes('vehicle-scene'),'Updated moving UI not yet visible.');
+     const isMoving=url.endsWith('/stehovani');
+     ensure(html.includes('data-layout="compact-'+(isMoving?'moving':'clearance')+'"')&&html.includes('service-pages.css')&&!html.includes('hero-photo')&&!html.includes('vehicle-scene'),'Unified service layout not yet visible.');
      ensure(!/Další služby připravujeme|PŘIPRAVUJEME<|Other services are in preparation|IN PREPARATION<|Úklid původního bytu|Cleaning the original flat/.test(html),'Inactive service still displayed.');
      const [head,body]=html.split('</head>');
      ensure(head.includes('<link rel="describedby" type="application/json" href="'+(url.startsWith('/en/')?'../':'./')+'agent-info.json">'),'AI catalogue metadata missing.');
