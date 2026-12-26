@@ -65,3 +65,5 @@ Jan 11.12.2026 potvrdil přímou smlouvu zákazníka s dodavatelem a roli Vyře�
 - 26.12.2026: Jan potvrdil pořadí **nejdříve dokončit a přejmout web na předprodukci, teprve poté koupit nebo obnovit doménu**. DNS, platby a indexace čekají na výslovné schválení. Předprodukční změny jsou verzované, nikoli automaticky nasazené.
 
 - 26.12.2026: Jan požádal o použití originálních log ze složky Google Disku „Vyřešíme.to – loga“. Stránka vyklízení používá `assets/vyklizeni-vyresime-to.svg`, stěhování `assets/stehovani-vyresime-to.svg`. Zachovat originální proporce i zeleno-terakotové barvy a přístupný popis v CZ/EN. Worker se nasazuje samostatně.
+
+- 26.12.2026: po zjištění klientské chyby Turnstile 600010 připraveno bezpečné ruční zopakování ověření bez ztráty vyplněného formuláře a bez vypnutí ochrany. Přidán izolovaný regresní test 5+5 poptávek s kontrolou 20 simulovaných notifikací. Příčina zamítnutí výzvy Cloudflare ani skutečné nové doručení zatím nejsou ověřené; nasazení a živá přejímka čekají na přístup k hostingu. Viz [provozní postup](docs/preproduction.md).
