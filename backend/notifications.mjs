@@ -66,7 +66,7 @@ function englishSummary(row){
 }
 export async function deliverNotifications(env,fetcher=fetch){
  if(!env.DB||!env.MAIL_API_KEY||!env.MAIL_FROM||!env.OPERATOR_EMAIL)return;
- const rows=await env.DB.prepare("SELECT o.*,i.email,i.name,i.phone,i.service,i.postcode,i.scope_json,i.timing,i.preferred_date,i.note,i.estimate_min_czk,i.estimate_max_czk,i.created_at,i.pricing_version,i.privacy_version FROM notification_outbox o JOIN inquiries i ON i.id=o.inquiry_id WHERE o.sent_at IS NULL AND o.needs_review=0 AND (o.next_attempt IS NULL OR o.next_attempt<=CURRENT_TIMESTAMP) AND (o.last_attempt IS NULL OR o.last_attempt<datetime('now','-2 minutes')) ORDER BY o.created_at,o.kind DESC LIMIT 10").all();
+ const rows=await env.DB.prepare("SELECT o.*,i.email,i.name,i.phone,i.service,i.postcode,i.scope_json,i.timing,i.preferred_date,i.note,i.estimate_min_czk,i.estimate_max_czk,i.created_at,i.pricing_version,i.privacy_version FROM notification_outbox o JOIN inquiries i ON i.id=o.inquiry_id WHERE i.spam_state='clear' AND o.sent_at IS NULL AND o.needs_review=0 AND (o.next_attempt IS NULL OR o.next_attempt<=CURRENT_TIMESTAMP) AND (o.last_attempt IS NULL OR o.last_attempt<datetime('now','-2 minutes')) ORDER BY o.created_at,o.kind DESC LIMIT 10").all();
  for(const row of rows.results||[]){
   // Resend's idempotency window is 24h. Unknown outcomes past 23h need reconciliation,
   // not a blind resend. The inquiry and notification remain permanently recorded.
@@ -74,7 +74,7 @@ export async function deliverNotifications(env,fetcher=fetch){
    await env.DB.prepare("UPDATE notification_outbox SET needs_review=1,last_error='ambiguous_delivery_review_required' WHERE inquiry_id=? AND kind=? AND sent_at IS NULL").bind(row.inquiry_id,row.kind).run();
    console.error('notification_review_required',row.inquiry_id,row.kind);continue;
   }
-  const claim=await env.DB.prepare("UPDATE notification_outbox SET attempts=attempts+1,last_attempt=CURRENT_TIMESTAMP,first_attempt=COALESCE(first_attempt,CURRENT_TIMESTAMP) WHERE inquiry_id=? AND kind=? AND sent_at IS NULL AND needs_review=0 AND (last_attempt IS NULL OR last_attempt<datetime('now','-2 minutes')) AND (next_attempt IS NULL OR next_attempt<=CURRENT_TIMESTAMP)").bind(row.inquiry_id,row.kind).run();
+  const claim=await env.DB.prepare("UPDATE notification_outbox SET attempts=attempts+1,last_attempt=CURRENT_TIMESTAMP,first_attempt=COALESCE(first_attempt,CURRENT_TIMESTAMP) WHERE inquiry_id=? AND kind=? AND sent_at IS NULL AND needs_review=0 AND EXISTS(SELECT 1 FROM inquiries WHERE id=notification_outbox.inquiry_id AND spam_state='clear') AND (last_attempt IS NULL OR last_attempt<datetime('now','-2 minutes')) AND (next_attempt IS NULL OR next_attempt<=CURRENT_TIMESTAMP)").bind(row.inquiry_id,row.kind).run();
   if(claim.meta?.changes!==1)continue;
   const customer=row.kind==='customer';
   let summary,englishCustomer=false;

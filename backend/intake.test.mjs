@@ -242,3 +242,116 @@ test('failed or missing proof on a new request creates no inquiry or notificatio
  assert.equal((await worker.fetch(request(payload()),env)).status,403);
  assert.equal(verifications,1);assert.equal(count(db,'inquiries'),0);assert.equal(count(db,'notification_outbox'),0);
 });
+
+const guardEnv=db=>({...environment(db),INTAKE_PROTECTION:'guard',INTAKE_GUARD_SECRET:'unit-only-32-byte-secret-no-production',TURNSTILE_SECRET:undefined,TURNSTILE_SITE_KEY:undefined});
+const sessionRequest=(origin='https://preprod.example')=>new Request('https://preprod.example/api/inquiry-session',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:'{}'});
+async function newSession(env){
+ const res=await worker.fetch(sessionRequest(),env);assert.equal(res.status,201);const result=await res.json();assert.ok(result.token);return result.token;
+}
+test('first-party guard accepts five distinct moving and five clearance TEST enquiries without external verification; twenty mocked mail receipts',async t=>{
+ const db=database(),env=guardEnv(db);t.after(()=>db.sql.close());
+ let clock=Date.now();t.mock.method(Date,'now',()=>clock);
+ t.mock.method(globalThis,'fetch',async()=>{throw Error('must not call external verification');});
+ const regions=[['trebon','37901','Třeboň'],['praha-1','11000','Praha 1'],['ceske-budejovice','37001','České Budějovice']];
+ const clearance=[['flat',15,1],['item',2.5,1],['house',24,0.65],['cellar',6,1.5],['flat',34,0.35]];
+ const accepted=[];
+ for(let i=0;i<10;i++){
+  const n=String(i+1).padStart(2,'0'), [locality,postcode,city]=regions[i%3];
+  const service=i<5?'moving':clearance[i-5][0];
+  const scope=i<5?{size:i+1,fill:i%3,km:15+i*40,from:{floor:i,lift:i%3},to:{floor:0,lift:2},from_address:'TEST nakládka '+city,to_address:'TEST vykládka Třeboň',extras:i%2?['Balení věcí']:[]}:
+    {size:clearance[i-5][1],fill:clearance[i-5][2],floor:i-5,elevator:'small',carry:i%4,address:'TEST vyklízení '+city};
+  const guard_token=await newSession(env);clock+=3000;
+  const x=payload({...scope,service,locality,postcode,name:'TEST '+n,phone:'+420 000 000 '+String(i+1).padStart(3,'0'),email:'test-guard'+n+'@example.com',note:'TEST '+n+' – neprovádět zakázku',language:i===4||i===9?'en':'cs',turnstile_token:undefined,guard_token});
+  const response=await worker.fetch(request(x),env);
+  assert.equal(response.status,201,'TEST '+n);const result=await response.json();assert.equal(result.new_inquiry,true);assert.equal(result.review_pending,false);
+  accepted.push({id:result.inquiry_id,email:x.email,service});
+ }
+ assert.equal(count(db,'inquiries'),10);assert.equal(count(db,'notification_outbox'),20);
+ assert.equal(new Set(accepted.map(a=>a.id)).size,10);
+ assert.equal(db.sql.prepare("SELECT count(*) n FROM inquiries WHERE service='moving'").get().n,5);
+ const messages=[];
+ for(let i=0;i<2;i++)await deliverNotifications(env,async(_url,options)=>{
+  messages.push(JSON.parse(options.body));return Response.json({id:'sim-guard-'+messages.length});
+ });
+ assert.equal(messages.length,20);
+ for(const a of accepted){
+  const row=db.sql.prepare('SELECT service,spam_state,estimate_min_czk,estimate_max_czk FROM inquiries WHERE id=?').get(a.id);
+  assert.equal(row.service,a.service);assert.equal(row.spam_state,'clear');assert.ok(row.estimate_min_czk>0);assert.ok(row.estimate_max_czk>=row.estimate_min_czk);
+  const related=messages.filter(m=>m.subject.includes(a.id));assert.equal(related.length,2);
+  assert.equal(related.filter(m=>m.to[0]===env.OPERATOR_EMAIL&&m.reply_to===a.email).length,1);
+  assert.equal(related.filter(m=>m.to[0]===a.email&&m.reply_to===env.OPERATOR_EMAIL).length,1);
+ }
+ assert.equal(db.sql.prepare('SELECT count(*) n FROM notification_outbox WHERE sent_at IS NOT NULL AND provider_id IS NOT NULL').get().n,20);
+});
+
+test('guard fails closed with missing setup, cross-origin, unknown, expired and replayed tokens; legitimate retries deduplicate',async t=>{
+ const db=database(),env=guardEnv(db);t.after(()=>db.sql.close());let clock=Date.now();t.mock.method(Date,'now',()=>clock);
+ t.mock.method(globalThis,'fetch',async()=>{throw Error('unexpected external verification');});
+ const health=async settings=>(await (await worker.fetch(new Request('https://preprod.example/api/health'),settings)).json());
+ assert.equal((await health(env)).intake_protection,'guard');assert.equal((await health(env)).inquiries_enabled,true);assert.equal((await health(env)).turnstile_site_key,null);
+ assert.equal((await health({...env,INTAKE_GUARD_SECRET:''})).inquiries_enabled,false);
+ assert.equal((await health({...env,INTAKE_PROTECTION:'unexpected'})).inquiries_enabled,false);
+ assert.equal((await worker.fetch(sessionRequest('https://attacker.example'),env)).status,403);
+ assert.equal((await worker.fetch(sessionRequest(),{...env,INTAKE_GUARD_SECRET:''})).status,503);
+ assert.equal((await worker.fetch(request(payload({guard_token:undefined})),env)).status,400);
+ assert.equal((await worker.fetch(request(payload({guard_token:crypto.randomUUID()})),env)).status,403);
+ const expired=await newSession(env);clock+=3*3600000;
+ assert.equal((await worker.fetch(request(payload({guard_token:expired})),env)).status,403);
+ const token=await newSession(env);clock+=3000;
+ assert.equal((await worker.fetch(request(payload({guard_token:token,website:'trap'})),env)).status,400);
+ assert.equal(count(db,'inquiries'),0);assert.equal(count(db,'notification_outbox'),0);
+ const x=payload({guard_token:token});const first=await worker.fetch(request(x),env);assert.equal(first.status,201);
+ const accepted=await first.json();
+ const retry=await worker.fetch(request({...x,guard_token:undefined}),env);assert.equal(retry.status,200);assert.equal((await retry.json()).inquiry_id,accepted.inquiry_id);
+ assert.equal((await worker.fetch(request({...x,request_key:crypto.randomUUID(),name:'TEST 02'}),env)).status,403);
+ assert.equal(count(db,'inquiries'),1);assert.equal(count(db,'notification_outbox'),2);
+});
+
+test('suspicious guard submissions are quarantined without mail or supplier job; deliberate review atomically releases exactly two emails',async t=>{
+ const db=database(),env=guardEnv(db);t.after(()=>db.sql.close());let clock=Date.now();t.mock.method(Date,'now',()=>clock);
+ const guard_token=await newSession(env);
+ const x=payload({guard_token,note:'TEST https://example.com/a https://example.com/b https://example.com/c'});
+ const response=await worker.fetch(request(x),env);
+ assert.equal(response.status,201);const accepted=await response.json();assert.equal(accepted.review_pending,true);
+ const row=db.sql.prepare('SELECT spam_state,spam_reasons FROM inquiries WHERE id=?').get(accepted.inquiry_id);assert.equal(row.spam_state,'review');assert.deepEqual(JSON.parse(row.spam_reasons),['quick_submission','many_links']);
+ assert.equal(count(db,'notification_outbox'),0);assert.equal(count(db,'partner_jobs'),0);
+ assert.throws(()=>db.sql.prepare("INSERT INTO notification_outbox(inquiry_id,kind) VALUES(?,'operator')").run(accepted.inquiry_id),/awaiting review/);
+ const {portal}=await import('./portal.mjs');
+ const staff={role:'admin',subject:'test-admin'};
+ const list=await portal(new Request('https://preprod.example/api/portal/inquiries'),env,staff);assert.equal((await list.json()).inquiries.length,0);
+ const create=new Request('https://preprod.example/api/portal/jobs/create',{method:'POST',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},body:JSON.stringify({id:accepted.inquiry_id,price_czk:10000,fee_czk:1000})});
+ assert.equal((await portal(create,env,staff)).status,409);
+ const retry=await worker.fetch(request({...x,guard_token:undefined}),env);assert.equal((await retry.json()).review_pending,true);assert.equal(count(db,'notification_outbox'),0);
+ await db.prepare("UPDATE inquiries SET spam_state='clear' WHERE id=? AND spam_state='review'").bind(accepted.inquiry_id).run();
+ assert.equal(count(db,'notification_outbox'),2);
+ await db.prepare("UPDATE inquiries SET spam_state='clear' WHERE id=? AND spam_state='review'").bind(accepted.inquiry_id).run();
+ assert.equal(count(db,'notification_outbox'),2);
+ const messages=[];await deliverNotifications(env,async(_url,options)=>{messages.push(JSON.parse(options.body));return Response.json({id:'release-'+messages.length});});
+ assert.equal(messages.length,2);
+});
+
+test('guard global notification budget quarantines otherwise ordinary valid data and retains it without emails',async t=>{
+ const db=database(),env=guardEnv(db);t.after(()=>db.sql.close());let clock=Date.now();t.mock.method(Date,'now',()=>clock);
+ const guard_token=await newSession(env);clock+=3000;
+ db.sql.prepare("INSERT INTO intake_rate_limits(bucket,count,expires_at) VALUES (?,30,datetime('now','+1 hour'))").run('guard:notification:global:'+Math.floor(clock/3600000));
+ const response=await worker.fetch(request(payload({guard_token})),env);assert.equal(response.status,201);assert.equal((await response.json()).review_pending,true);
+ assert.equal(count(db,'inquiries'),1);assert.equal(count(db,'notification_outbox'),0);
+ assert.deepEqual(JSON.parse(db.sql.prepare('SELECT spam_reasons FROM inquiries').get().spam_reasons),['notification_budget']);
+});
+
+test('concurrent reuse of the same first-party session cannot create a second distinct inquiry',async t=>{
+ const db=database(),env=guardEnv(db);t.after(()=>db.sql.close());let clock=Date.now();t.mock.method(Date,'now',()=>clock);
+ const guard_token=await newSession(env);clock+=3000;
+ const a=payload({guard_token,name:'TEST A'}),b=payload({guard_token,name:'TEST B',phone:'+420000000002',email:'testb@example.com'});
+ const results=await Promise.all([worker.fetch(request(a),env),worker.fetch(request(b),env)]);
+ assert.equal(results.filter(x=>x.status===201).length,1);assert.equal(count(db,'inquiries'),1);assert.equal(count(db,'notification_outbox'),2);
+});
+
+test('first-party guard fails closed on transaction failure and preserves unspent session and zero notifications',async t=>{
+ const db=database(),env=guardEnv(db);t.after(()=>db.sql.close());let clock=Date.now();t.mock.method(Date,'now',()=>clock);
+ const guard_token=await newSession(env);clock+=3000;
+ db.sql.exec("CREATE TRIGGER reject_guard_outbox BEFORE INSERT ON notification_outbox BEGIN SELECT RAISE(FAIL,'unit'); END");
+ assert.equal((await worker.fetch(request(payload({guard_token})),env)).status,503);
+ assert.equal(count(db,'inquiries'),0);assert.equal(count(db,'notification_outbox'),0);
+ assert.equal(db.sql.prepare('SELECT request_key FROM intake_guard_sessions').get().request_key,null);
+});
