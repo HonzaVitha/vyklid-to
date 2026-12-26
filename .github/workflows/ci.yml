@@ -47,3 +47,42 @@ jobs:
           VYRESIME_PREPROD_DEPLOY: ${{ vars.VYRESIME_PREPROD_DEPLOY }}
           WRANGLER_SEND_METRICS: 'false'
         run: node tools/preprod-deploy.mjs
+
+  browser-acceptance:
+    needs: deploy-preproduction
+    if: github.repository == 'HonzaVitha/vyklid-to' && github.ref == 'refs/heads/main' && github.event_name == 'push' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[live-acceptance-261226]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/live-browser-acceptance.mjs
+  verify-acceptance:
+    needs: [deploy-preproduction, browser-acceptance]
+    if: always() && needs.deploy-preproduction.result == 'success' && (needs.browser-acceptance.result == 'success' || needs.browser-acceptance.result == 'failure') && github.repository == 'HonzaVitha/vyklid-to' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: vyresime-preproduction
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify only current TEST batch aggregate counts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VYRESIME_PREPROD_DEPLOY: ${{ vars.VYRESIME_PREPROD_DEPLOY }}
+        run: node tools/preprod-ops-check.mjs --batch
