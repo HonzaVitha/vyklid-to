@@ -195,3 +195,50 @@ test('first-party aggregate conversions are counted once only for a newly accept
  assert.equal(db.sql.prepare("SELECT total FROM daily_metrics WHERE event='page_view'").get().total,1);
  assert.deepEqual(db.sql.prepare('PRAGMA table_info(daily_metrics)').all().map(x=>x.name),['day','event','service','total']);
 });
+
+test('ten simulated TEST enquiries (five moving, five clearance) commit and route twenty mocked notifications',async t=>{
+ const db=database(),env=environment(db);t.after(()=>db.sql.close());
+ let verifications=0;
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  assert.equal(url,'https://challenges.cloudflare.com/turnstile/v0/siteverify');
+  assert.equal(options.body.get('response'),'unit-test-token');verifications++;return proof();
+ });
+ const regions=[['trebon','37901','Třeboň'],['praha-1','11000','Praha 1'],['ceske-budejovice','37001','České Budějovice']];
+ const clearance=[['flat',15,1],['item',2.5,1],['house',24,0.65],['cellar',6,1.5],['flat',34,0.35]];
+ const accepted=[];
+ for(let i=0;i<10;i++){
+  const n=String(i+1).padStart(2,'0'), [locality,postcode,city]=regions[i%3];
+  const service=i<5?'moving':clearance[i-5][0];
+  const scope=i<5?{size:i+1,fill:i%3,km:15+i*40,from:{floor:i,lift:i%3},to:{floor:0,lift:2},from_address:'TEST nakládka '+city,to_address:'TEST vykládka Třeboň',extras:i%2?['Balení věcí']:[]}:
+    {size:clearance[i-5][1],fill:clearance[i-5][2],floor:i-5,elevator:'small',carry:i%4,address:'TEST vyklízení '+city};
+  const x=payload({...scope,service,locality,postcode,name:'TEST '+n,phone:'+420 000 000 '+String(i+1).padStart(3,'0'),email:'test-reg'+n+'@example.com',note:'TEST '+n+' – neprovádět zakázku',language:i===4||i===9?'en':'cs'});
+  const response=await worker.fetch(request(x),env);
+  assert.equal(response.status,201,'TEST '+n);const result=await response.json();assert.equal(result.new_inquiry,true);
+  accepted.push({id:result.inquiry_id,email:x.email,service});
+ }
+ assert.equal(verifications,10);assert.equal(count(db,'inquiries'),10);assert.equal(count(db,'notification_outbox'),20);
+ assert.equal(new Set(accepted.map(a=>a.id)).size,10);
+ assert.equal(db.sql.prepare("SELECT count(*) n FROM inquiries WHERE service='moving'").get().n,5);
+ const messages=[];
+ for(let i=0;i<2;i++)await deliverNotifications(env,async(_url,options)=>{
+  messages.push(JSON.parse(options.body));return Response.json({id:'sim-'+messages.length});
+ });
+ assert.equal(messages.length,20);
+ for(const a of accepted){
+  const row=db.sql.prepare('SELECT service,estimate_min_czk,estimate_max_czk FROM inquiries WHERE id=?').get(a.id);
+  assert.equal(row.service,a.service);assert.ok(row.estimate_min_czk>0);assert.ok(row.estimate_max_czk>=row.estimate_min_czk);
+  const related=messages.filter(m=>m.subject.includes(a.id));
+  assert.equal(related.length,2);
+  assert.equal(related.filter(m=>m.to[0]===env.OPERATOR_EMAIL&&m.reply_to===a.email).length,1);
+  assert.equal(related.filter(m=>m.to[0]===a.email&&m.reply_to===env.OPERATOR_EMAIL).length,1);
+ }
+ assert.equal(db.sql.prepare('SELECT count(*) n FROM notification_outbox WHERE sent_at IS NOT NULL AND provider_id IS NOT NULL').get().n,20);
+});
+
+test('failed or missing proof on a new request creates no inquiry or notification',async t=>{
+ const db=database(),env=environment(db);t.after(()=>db.sql.close());let verifications=0;
+ t.mock.method(globalThis,'fetch',async()=>{verifications++;return Response.json({success:false,'error-codes':['invalid-input-response']});});
+ assert.equal((await worker.fetch(request(payload({turnstile_token:''})),env)).status,400);
+ assert.equal((await worker.fetch(request(payload()),env)).status,403);
+ assert.equal(verifications,1);assert.equal(count(db,'inquiries'),0);assert.equal(count(db,'notification_outbox'),0);
+});
