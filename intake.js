@@ -12,7 +12,7 @@ const receipt=document.getElementById(moving?'moving-receipt':'receipt');
 if(moving)form.querySelector('button[type=submit]').after(receipt);
 const live=document.getElementById(moving?'moving-live':'live-inquiry');
 const widgetElement=document.getElementById(moving?'moving-turnstile':'turnstile');
-let config=null,widget=null,busy=false,complete=false,proofReady=false,quoteValid=!moving,photoControl=null,routeControl=false,initializing=false,scriptPromise=null,onConfigReady=()=>{};
+let config=null,widget=null,busy=false,complete=false,proofReady=false,quoteValid=!moving,photoControl=null,routeControl=false,initializing=false,scriptPromise=null,guardToken=null,guardExpires=0,guardPromise=null,onConfigReady=()=>{};
 send.disabled=true;send.classList.add('intake-send');
 receipt.classList.add('intake-status');
 const status=(message,state='info')=>{receipt.textContent=t(message);receipt.dataset.state=state;};
@@ -30,6 +30,7 @@ retryVerification.addEventListener('click',()=>{
  if(busy||complete||initializing)return;
  recovery.hidden=true;proofReady=false;updateSend();
  if(!config){initialize();return;}
+ if(config.intake_protection==='guard'){ensureGuard();return;}
  status(t('Probíhá automatické ověření proti spamu. Tlačítko odeslání se poté zpřístupní.'));
  if(widget===null){ensureWidget();return;}
  try{window.turnstile.reset(widget);}catch{verificationError('');}
@@ -181,11 +182,13 @@ async function initialize(){
   const response=await fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw Error();
   const cfg=await response.json();
-  if(!cfg.inquiries_enabled||!cfg.turnstile_site_key||!cfg.privacy_version)throw Error();
+  if(!cfg.inquiries_enabled||!cfg.privacy_version)throw Error();
+  cfg.intake_protection=cfg.intake_protection||'turnstile';
+  if(!['guard','turnstile'].includes(cfg.intake_protection)||cfg.intake_protection==='turnstile'&&!cfg.turnstile_site_key)throw Error();
   const privacy=new URL(cfg.privacy_url,location.origin);
   if(privacy.origin!==location.origin)throw Error();
-  await loadVerificationScript();
-  config=cfg;
+  if(cfg.intake_protection==='turnstile')await loadVerificationScript();
+  config=cfg;widgetElement.hidden=cfg.intake_protection==='guard';
   if(cfg.photos_enabled===true&&!photoControl)photoControl=photoPicker(field('note').closest('label'),updateSend);
   if(cfg.route_enabled===true&&!routeControl){routeTools(form,moving);routeControl=true;}
   privacyLink.href=language==='en'?new URL('/en/privacy.html',location.origin).href:privacy.href;consent.required=true;
@@ -200,7 +203,25 @@ async function initialize(){
   retryVerification.hidden=false;retryVerification.textContent=t('Znovu ověřit připojení');recovery.hidden=false;
  }finally{initializing=false;}
 }
+async function ensureGuard(){
+ if(!config||config.intake_protection!=='guard')return;
+ if(guardToken&&Date.now()<guardExpires)return;
+ if(guardPromise)return guardPromise;
+ proofReady=false;updateSend();
+ if(receipt.dataset.state!=='error')status(t('Připravujeme bezpečné odeslání.'));
+ guardPromise=(async()=>{
+  try{
+   const response=await fetch('/api/inquiry-session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(12000)});
+   const session=await response.json();if(!response.ok||typeof session.token!=='string'||!Number.isFinite(session.ttl_ms)||session.ttl_ms<=0)throw Error();
+   guardToken=session.token;guardExpires=Date.now()+session.ttl_ms-5000;proofReady=true;recovery.hidden=true;
+   if(receipt.dataset.state!=='error')status(t('Formulář je připraven k odeslání.'));
+  }catch{guardToken=null;proofReady=false;status(t('Online odesílání je nyní nedostupné. Vyplněné údaje ponechte na stránce a zkuste znovu načíst připojení.'),'error');retryVerification.hidden=false;retryVerification.textContent=t('Znovu ověřit připojení');recovery.hidden=false;}
+  finally{guardPromise=null;updateSend();}
+ })();
+ return guardPromise;
+}
 function ensureWidget(){
+ if(config?.intake_protection==='guard')return ensureGuard();
  if(!config||widget!==null)return;
  status(t('Probíhá automatické ověření proti spamu. Tlačítko odeslání se poté zpřístupní.'));
  try{widget=window.turnstile.render(widgetElement,verificationOptions({
@@ -227,8 +248,10 @@ async function submit(e){
  validatePhone();validatePostcode();
  if(!postcode.reportValidity())return;
  if(!form.reportValidity())return;
- ensureWidget();
- const token=widget!==null?window.turnstile.getResponse(widget):'';
+ const firstParty=config.intake_protection==='guard';
+ if(firstParty)await ensureGuard();else ensureWidget();
+ if(busy||complete)return;
+ const token=firstParty?guardToken:widget!==null?window.turnstile.getResponse(widget):'';
  if(!token){status(t('Počkejte prosím na dokončení ověření proti spamu.'),'error');return;}
  if(!consent.checked){status(t('Potvrďte seznámení s informacemi o zpracování údajů.'),'error');consent.focus();return;}
  const payload={...scope(),language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:value('note'),timing:moving?['asap','week','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked').value,privacy_ack:true,privacy_version:config.privacy_version,website:form.elements.website.value};
@@ -237,17 +260,18 @@ async function submit(e){
  payload.date=payload.timing==='specific'?value('date'):null;
  busy=true;updateSend();status(t('Odesíláme poptávku…'));
  try{
-  payload.request_key=await stableKey(payload);payload.turnstile_token=token;
+  payload.request_key=await stableKey(payload);if(firstParty)payload.guard_token=token;else payload.turnstile_token=token;
   const response=await fetch('/api/inquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)});
   const result=await response.json();
   if(!response.ok||result.accepted!==true||!result.inquiry_id)throw Error(result.error||t('Přijetí se nepodařilo potvrdit. Zkuste znovu odeslat stejné údaje.'));
   complete=true;photoControl?.clear();
-  status(t('Děkujeme, poptávku jsme přijali. Číslo: ')+result.inquiry_id+t('. Ozveme se s upřesněním ceny a termínu.')+(payload.email?t(' Potvrzení Vám pošleme také e-mailem.'):''),'success');
-  if(result.new_inquiry)event('generate_lead',payload.service,result.inquiry_id);
+  if(result.review_pending)status(t('Poptávka byla uložena ke kontrole. Číslo: ')+result.inquiry_id+t('. E-mail zatím nebyl odeslán.'),'success');
+  else status(t('Děkujeme, poptávku jsme přijali. Číslo: ')+result.inquiry_id+t('. Ozveme se s upřesněním ceny a termínu.')+(payload.email?t(' Potvrzení Vám pošleme také e-mailem.'):''),'success');
+  if(result.new_inquiry&&!result.review_pending)event('generate_lead',payload.service,result.inquiry_id);
   const another=document.createElement('a');another.href=moving?'./stehovani.html#rozsah':'./#kalkulace';another.textContent=t('Zadat další poptávku');another.onclick=()=>location.reload();receipt.after(another);
   receipt.focus({preventScroll:true});receipt.scrollIntoView({block:'nearest'});
  }catch(error){status(error.message==='Failed to fetch'||error.name==='TimeoutError'?t('Přijetí se nepodařilo potvrdit kvůli připojení. Zkuste znovu odeslat stejné údaje; případnou duplicitu sloučíme.'):error.message,'error');}
- finally{busy=false;if(widget!==null&&!complete){proofReady=false;try{window.turnstile.reset(widget);}catch{verificationError('');}}updateSend();}
+ finally{busy=false;if(firstParty&&!complete){guardToken=null;proofReady=false;ensureGuard();}else if(widget!==null&&!complete){proofReady=false;try{window.turnstile.reset(widget);}catch{verificationError('');}}updateSend();}
 }
 if(moving)send.addEventListener('click',submit);else form.addEventListener('submit',submit);
 initialize();
