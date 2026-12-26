@@ -133,7 +133,7 @@ if(moving){
   quoteValid=true;result.textContent=t('Orientační cena: ')+quote.min_czk.toLocaleString(numberLocale)+'–'+quote.max_czk.toLocaleString(numberLocale)+t(' Kč')+(quote.transport_excluded?t(' bez dopravy (vzdálenost upřesníme)'):'')+t('. Konečnou nabídku včetně daní a dalších služeb potvrdíme individuálně.');
   const actions=document.createElement('div');actions.className='moving-share-actions';
   const copy=document.createElement('button');copy.type='button';copy.className='cta';copy.textContent=t('Zkopírovat odkaz');
-  const email=document.createElement('a');email.className='cta moving-share-secondary';email.href='mailto:?subject='+encodeURIComponent(t('Orientační kalkulace – Vyřešíme.to'))+'&body='+encodeURIComponent(t('Posílám odkaz na orientační kalkulaci stěhování:')+' '+movingShareUrl()+'\n\n'+t('Odhad je nezávazný. Přesné adresy a kontaktní údaje odkaz neobsahuje.'));
+  const email=document.createElement('a');email.className='cta moving-share-secondary';email.href='mailto:?subject='+encodeURIComponent(t('Orientační kalkulace – Zvládnem.to'))+'&body='+encodeURIComponent(t('Posílám odkaz na orientační kalkulaci stěhování:')+' '+movingShareUrl()+'\n\n'+t('Odhad je nezávazný. Přesné adresy a kontaktní údaje odkaz neobsahuje.'));
   const shareStatus=document.createElement('p');shareStatus.className='small';shareStatus.setAttribute('role','status');shareStatus.setAttribute('aria-live','polite');
   copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(movingShareUrl());shareStatus.textContent=t('Odkaz zkopírován.');}catch{shareStatus.textContent=t('Kopírování se nepodařilo. Odkaz:')+' '+movingShareUrl();}});
   actions.append(copy,email,shareStatus);result.append(actions);

@@ -1,7 +1,7 @@
-# Vyřešíme.to — SEO / AI discovery / agent commerce
+# Zvládnem.to — SEO / AI discovery / agent commerce
 Datum: 2026-12-10. Stav: návrh pro produkci, současné GitHub Pages demo zůstává noindex.
 ## Architektura
-Jedna značka, sdílený backend a zdroj dat, plánované hosty vyresime.to, vyklizeni.vyresime.to, stehovani.vyresime.to, uklid.vyresime.to, zahrady.vyresime.to, odvoz.vyresime.to. Doména dosud nepotvrzena. .to je ccTLD Tonga; ověřovat geografický dopad, případná česká doména jako alternativa, nikoli duplicitní indexace.
+Jedna značka Zvládnem.to, sdílený backend a zdroj dat, plánované hosty zvladnem.to, vyklizeni.zvladnem.to a stehovani.zvladnem.to. Doména koupena 26.12.2026; připojení a indexace zatím neověřeny. .to je ccTLD Tonga; geografický dopad ověřovat, bez duplicitní indexace.
 ## Launch gate
 - Ověřit vlastnictví domény, DNS, HTTPS, provozovatele, kontakty, podmínky, DPH, ochranu soukromí, skutečné pokrytí a funkční příjem poptávky. Bez toho neodstraňovat noindex.
 - SSR/statické HTML, unikátní title/H1/description, canonical vlastní indexovatelné URL, 301 pro duplicity, správné HTTP 200/404/410, sdílená navigace mezi službami, sitemap pouze skutečných kanonických URL po hostech, robots.txt po hostech, žádné osobní údaje ve veřejném repozitáři.

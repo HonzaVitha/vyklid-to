@@ -10,7 +10,8 @@ import {GUARD_TTL_MS,protectionMode,guardReady,uuid,guardKey,riskReasons} from '
 export {estimate,deliverNotifications};
 export const PRIVACY_VERSION='2026-12-26-v3';
 export function serviceSubdomainPath(host,path){
- if(host==='stehovani.vyresime.to')return path==='/en/'?'/en/stehovani.html':path==='/'?'/stehovani.html':path;
+ if(['zvladnem.to','www.zvladnem.to'].includes(host))return path==='/en/'||path==='/en'?'/en/home':path==='/'?'/home':path;
+ if(host==='stehovani.zvladnem.to')return path==='/en/'?'/en/stehovani.html':path==='/'?'/stehovani.html':path;
  return path;
 }
 const liveServices=new Set(['moving','item','flat','house','cellar']);
@@ -73,6 +74,9 @@ export default {
    catalog.actions={...catalog.actions,live_api:true,live_booking:false,inquiry_submission:enabled,attachments:photosReady(env),automatic_route:mapyReady(env),first_party_metrics:metricsReady(env)};
    catalog.health_url='/api/health';
    catalog.services=catalog.services.map(service=>({...service,status:['clearance','moving'].includes(service.id)?(enabled?'inquiries_enabled':'intake_setup'):'planned'}));
+   if(['zvladnem.to','www.zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to'].includes(u.hostname)){
+    catalog.services=catalog.services.map(service=>{const origin='https://'+(service.id==='moving'?'stehovani':'vyklizeni')+'.zvladnem.to';return {...service,pages:{cs:origin+'/',en:origin+'/en/'}}});
+   }
    catalog.notice=enabled?'Předprodukční web mimo index; přijímá nezávazné poptávky. Cena a termín se potvrzují individuálně.':'Předprodukční web mimo index; příjem poptávek zatím není aktivní. Cena a termín jsou nezávazné.';
    return json(catalog);
   }
@@ -199,4 +203,5 @@ export default {
   ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run();await deliverNotifications(env);if(env.PHOTOS_ENABLED==='true')await env.DB.prepare("DELETE FROM inquiry_photos WHERE inquiry_id IN (SELECT id FROM inquiries WHERE created_at<datetime('now','-30 days'))").run()})());
  }
 };
+
 

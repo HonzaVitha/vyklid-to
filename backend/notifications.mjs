@@ -82,9 +82,9 @@ export async function deliverNotifications(env,fetcher=fetch){
    await env.DB.prepare("UPDATE notification_outbox SET needs_review=1,last_error='invalid_notification_data' WHERE inquiry_id=? AND kind=? AND sent_at IS NULL").bind(row.inquiry_id,row.kind).run();
    console.error('notification_data_review_required',row.inquiry_id,row.kind);continue;
   }
-  const subject=(customer?(englishCustomer?'Thank you for your enquiry – Vyřešíme.to':'Děkujeme za poptávku – Vyřešíme.to'):`Nová poptávka – ${services[row.service]} – ${row.name.replace(/[\r\n]/g,' ')} – Vyřešíme.to`)+' – '+row.inquiry_id;
+  const subject=(customer?(englishCustomer?'Thank you for your enquiry – Zvládnem.to':'Děkujeme za poptávku – Zvládnem.to'):`Nová poptávka – ${services[row.service]} – ${row.name.replace(/[\r\n]/g,' ')} – Zvládnem.to`)+' – '+row.inquiry_id;
   const intro=customer?(englishCustomer?'Hello,\n\nThank you for your enquiry. We have received it and will contact you to confirm the price and date. Your enquiry is non-binding and does not confirm a booking.\n\n':'Dobrý den,\n\nděkujeme za Vaši poptávku. V pořádku jsme ji přijali. Ozveme se s upřesněním ceny a termínu. Poptávka je nezávazná a zatím nepotvrzuje rezervaci.\n\n'):'Nová poptávka je trvale uložená v databázi.\n\n';
-  const body=intro+summary+'\n\nVyřešíme.to\n'+(englishCustomer?'Contact: ':'Kontakt: ')+env.OPERATOR_EMAIL;
+  const body=intro+summary+'\n\nZvládnem.to\n'+(englishCustomer?'Contact: ':'Kontakt: ')+env.OPERATOR_EMAIL;
   let error='network_unknown',ambiguous=1;
   try{
    // The customer receipt never contains the original images; only the assigned operator receives them.
@@ -94,7 +94,7 @@ export async function deliverNotifications(env,fetcher=fetch){
     if(files.results?.length!==JSON.parse(row.scope_json).photo_count)throw Error('photo_count_mismatch');
     attachments=files.results.map(f=>({filename:'foto-'+f.ordinal+'.jpg',content:f.content_b64,content_type:'image/jpeg'}));
    }
-   const response=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':'inquiry/'+row.inquiry_id+'/'+row.kind},body:JSON.stringify({from:env.MAIL_FROM,to:[customer?row.email:env.OPERATOR_EMAIL],reply_to:customer?env.OPERATOR_EMAIL:(row.email||env.OPERATOR_EMAIL),subject,text:body,...(attachments.length?{attachments}:{})}),signal:AbortSignal.timeout(15000)});
+   const response=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':'inquiry/'+row.inquiry_id+'/'+row.kind},body:JSON.stringify({from:env.MAIL_FROM.replace(/^Vyřešíme\.to(?=\s*<)/,'Zvládnem.to'),to:[customer?row.email:env.OPERATOR_EMAIL],reply_to:customer?env.OPERATOR_EMAIL:(row.email||env.OPERATOR_EMAIL),subject,text:body,...(attachments.length?{attachments}:{})}),signal:AbortSignal.timeout(15000)});
    const result=await response.json().catch(()=>null);
    if(response.ok&&typeof result?.id==='string'){
     await env.DB.prepare("UPDATE notification_outbox SET sent_at=CURRENT_TIMESTAMP,provider_id=?,last_error=NULL,next_attempt=NULL,ambiguous=0 WHERE inquiry_id=? AND kind=?").bind(result.id,row.inquiry_id,row.kind).run();

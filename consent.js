@@ -61,8 +61,10 @@ export function emitEvent(name,service,id){
  if(payload)fetch('/api/metrics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,analytics_source:currentSource()}),keepalive:true}).catch(()=>{});
 }
 function pageService(){
+ // A hub visit is not a clearance view. No new metric category without approved schema migration.
+ if(document.body?.dataset?.layout==='service-hub')return null;
  const path=location.pathname.replace(/^\/en(?=\/)/,'').replace(/\.html$/,'');
- if(location.hostname==='stehovani.vyresime.to'&&(path==='/'||path==='/index'))return 'moving';
+ if(location.hostname==='stehovani.zvladnem.to'&&(path==='/'||path==='/index'))return 'moving';
  if(path==='/stehovani')return 'moving';
  if(path==='/jak-to-funguje')return 'process';
  if(path==='/privacy')return 'privacy';
@@ -118,3 +120,4 @@ function init(){
  }).catch(()=>{});
 }
 if(typeof document!=='undefined')init();
+

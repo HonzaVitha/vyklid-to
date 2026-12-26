@@ -73,3 +73,13 @@ test('visible CZ and EN privacy notice matches the server acknowledgement versio
  const result=await worker.fetch(new Request('https://preview.example/api/health'),{},{});
  assert.equal((await result.json()).privacy_version,PRIVACY_VERSION);
 });
+
+ test('new public host catalogue links lead to the corresponding service in both languages', async()=>{
+ const assets={fetch:()=>new Response(JSON.stringify(catalog))};
+ const res=await worker.fetch(new Request('https://stehovani.zvladnem.to/agent-info.json'),{ASSETS:assets},{});
+ const body=await res.json();
+ assert.equal(body.brand,'Zvládnem.to');
+ assert.deepEqual(body.services.map(s=>s.pages),[{cs:'https://vyklizeni.zvladnem.to/',en:'https://vyklizeni.zvladnem.to/en/'},{cs:'https://stehovani.zvladnem.to/',en:'https://stehovani.zvladnem.to/en/'}]);
+ assert.equal(body.indexing_enabled,false);
+ assert.equal(res.headers.get('X-Robots-Tag'),'noindex');
+ });

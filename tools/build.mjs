@@ -10,9 +10,9 @@ if((await lstat(outputPath).catch(()=>null))?.isSymbolicLink())throw Error('Publ
 await rm(outputPath,{recursive:true,force:true});
 await mkdir(out,{recursive:true});
 // Explicit allowlist: never publish backend source, docs, secrets or staff interfaces.
-for(const name of ['index.html','stehovani.html','jak-to-funguje.html','consent.js','consent.css','service-pages.css','intake-extras.js','turnstile-ui.js','service-entry.js','brand.svg','intake.js','intake.css','calculator.js','i18n.js','translations.js','hosting.js','pricing.js','validation.js','postal-codes.js','privacy.html','locations.json','lokality.html','agent-info.json'])
+for(const name of ['index.html','home.html','home.css','stehovani.html','jak-to-funguje.html','consent.js','consent.css','service-pages.css','intake-extras.js','turnstile-ui.js','service-entry.js','brand.svg','intake.js','intake.css','calculator.js','i18n.js','translations.js','hosting.js','pricing.js','validation.js','postal-codes.js','privacy.html','locations.json','lokality.html','agent-info.json'])
   await copyFile(new URL(name,root),new URL(name,out));
-await cp(new URL('assets/',root),new URL('assets/',out),{recursive:true});
+await cp(new URL('assets/',root),new URL('assets/',out),{recursive:true,filter:path=>!path.endsWith('-vyresime-to.svg')});
 // Publish only active service areas. Preserve future service source files in the repository, outside the Worker assets.
 await mkdir(new URL('lokalni/',out),{recursive:true});
 await copyFile(new URL('lokalni/local.css',root),new URL('lokalni/local.css',out));
@@ -22,7 +22,7 @@ for(const service of ['vyklizeni','stehovani']){
  for(const name of await readdir(new URL(path,root))){
   if(!name.endsWith('.html'))continue;
   const html=await readFile(new URL(path+name,root),'utf8');
-  await writeFile(new URL(path+name,out),html.replace(/<li><a href="\.\.\/(?:uklid|zahrady|odvoz)\/[^"]+">[^<]*<\/a><\/li>/g,''));
+  await writeFile(new URL(path+name,out),html.replaceAll('Vyřešíme.to','Zvládnem.to').replaceAll('Vyřešíme<span>','Zvládnem<span>').replaceAll('vyresime.to','zvladnem.to').replace(/<li><a href="\.\.\/(?:uklid|zahrady|odvoz)\/[^"]+">[^<]*<\/a><\/li>/g,''));
  }
 }
 await buildEnglish(root,out);
@@ -33,4 +33,5 @@ catalog.health_url='/api/health';
 catalog.notice='Předprodukční web mimo index. Stav příjmu ověřte přes health_url; cena i termín jsou nezávazné.';
 await writeFile(new URL('agent-info.json',out),JSON.stringify(catalog,null,2));
 console.log('Public assets built from explicit allowlist.');
+
 
