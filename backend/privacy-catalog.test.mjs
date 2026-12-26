@@ -25,8 +25,8 @@ test('measurement requires active analytics and explicit choice; only allowliste
  assert.equal(eventPayload('generate_lead','moving','fake',choice,active),null);
  assert.equal(eventPayload('unknown','moving',id,choice,active),null);
  assert.equal(eventPayload('inquiry_start','cleaning',null,choice,active),null);
- assert.deepEqual(eventPayload('generate_lead','moving',id,choice,active),{event:'generate_lead',service:'moving',environment:'preproduction',event_id:id});
- assert.deepEqual(eventPayload('estimate_completed','flat','not-included',choice,active),{event:'estimate_completed',service:'flat',environment:'preproduction'});
+ assert.equal(eventPayload('generate_lead','moving',id,choice,active),null); // conversions are counted on server only
+ assert.deepEqual(eventPayload('estimate_completed','flat','not-included',choice,active),{event:'estimate_completed',service:'flat',analytics_consent:true,analytics_policy:POLICY_VERSION});
 });
 test('Czech and English customer pages have functional shared privacy and process links',()=>{
  assert.ok(englishPages.includes('jak-to-funguje.html'));
@@ -63,3 +63,4 @@ test('AI catalogue reports real readiness, never claims bookings, and leaves pla
   assert.equal(body.services.find(s=>s.id==='cleaning').status,'planned');
  }
 });
+
