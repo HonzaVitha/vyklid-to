@@ -154,3 +154,44 @@ test('one damaged notification is retained for review without blocking another i
  let sends=0;await deliverNotifications(env,async()=>{sends++;return Response.json({id:'provider-valid'})});
  assert.equal(sends,1);assert.equal(count(db,'inquiries'),2);assert.equal(db.sql.prepare('SELECT count(*) n FROM notification_outbox WHERE needs_review=1').get().n,1);
 });
+
+
+test('private photos join the atomic intake; duplicate retry never creates extra files, and only operator gets attachments',async t=>{
+ const {TEST_JPEG}=await import('./test-photo-fixture.mjs'),db=database(),env={...environment(db),PHOTOS_ENABLED:'true'};
+ t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ const x=payload({photos:[TEST_JPEG,TEST_JPEG]});
+ assert.equal((await worker.fetch(request(x),environment(db))).status,400);
+ const first=await worker.fetch(request(x),env);assert.equal(first.status,201);const accepted=await first.json();
+ assert.equal(count(db,'inquiry_photos'),2);assert.equal(count(db,'inquiries'),1);assert.equal(count(db,'notification_outbox'),2);
+ const retry=await worker.fetch(request({...x,turnstile_token:''}),env);assert.equal((await retry.json()).inquiry_id,accepted.inquiry_id);
+ const alias=await worker.fetch(request({...x,request_key:crypto.randomUUID()}),env);assert.equal((await alias.json()).inquiry_id,accepted.inquiry_id);assert.equal(count(db,'inquiry_photos'),2);
+ const scope=db.sql.prepare('SELECT scope_json FROM inquiries').get().scope_json;assert.equal(JSON.parse(scope).photo_count,2);assert.ok(!scope.includes(TEST_JPEG));
+ const messages=[];await deliverNotifications(env,async(_url,options)=>{messages.push(JSON.parse(options.body));return Response.json({id:'photo-test-'+messages.length});});
+ assert.equal(messages.length,2);
+ const operator=messages.find(x=>x.to[0]===env.OPERATOR_EMAIL),customer=messages.find(x=>x.to[0]!==env.OPERATOR_EMAIL);
+ assert.equal(operator.attachments.length,2);assert.equal(operator.attachments[0].filename,'foto-1.jpg');assert.equal(customer.attachments,undefined);
+ assert.ok(!customer.text.includes(TEST_JPEG));assert.ok(!operator.text.includes(TEST_JPEG));
+});
+test('failure to store a photo rolls the entire inquiry and notification outbox back',async t=>{
+ const {TEST_JPEG}=await import('./test-photo-fixture.mjs'),db=database(),env={...environment(db),PHOTOS_ENABLED:'true'};
+ t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ db.sql.exec("CREATE TRIGGER reject_photo BEFORE INSERT ON inquiry_photos BEGIN SELECT RAISE(FAIL,'unit'); END");
+ assert.equal((await worker.fetch(request(payload({photos:[TEST_JPEG]})),env)).status,503);
+ assert.equal(count(db,'inquiries'),0);assert.equal(count(db,'notification_outbox'),0);assert.equal(count(db,'inquiry_photos'),0);
+});
+test('first-party aggregate conversions are counted once only for a newly accepted consented inquiry',async t=>{
+ const {METRICS_POLICY}=await import('./metrics.mjs'),db=database(),env={...environment(db),METRICS_ENABLED:'true'};
+ t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ const x=payload({analytics_policy:METRICS_POLICY,analytics_consent:true});
+ assert.equal((await worker.fetch(request(x),env)).status,201);
+ assert.equal((await worker.fetch(request({...x,turnstile_token:''}),env)).status,200);
+ assert.equal((await worker.fetch(request({...x,request_key:crypto.randomUUID()}),env)).status,200);
+ assert.equal((await worker.fetch(request(payload({name:'TEST 02',analytics_consent:false})),env)).status,201);
+ assert.equal(db.sql.prepare("SELECT total FROM daily_metrics WHERE event='generate_lead'").get().total,1);
+ const metric=(event,consent=true)=>new Request('https://preprod.example/api/metrics',{method:'POST',headers:{Origin:'https://preprod.example','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify({event,service:'moving',analytics_consent:consent,analytics_policy:METRICS_POLICY,email:'private-not-saved'})});
+ assert.equal((await worker.fetch(metric('page_view'),env)).status,200);
+ assert.equal((await worker.fetch(metric('generate_lead'),env)).status,400);
+ assert.equal((await worker.fetch(metric('page_view',false),env)).status,400);
+ assert.equal(db.sql.prepare("SELECT total FROM daily_metrics WHERE event='page_view'").get().total,1);
+ assert.deepEqual(db.sql.prepare('PRAGMA table_info(daily_metrics)').all().map(x=>x.name),['day','event','service','total']);
+});
