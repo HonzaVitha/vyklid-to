@@ -66,6 +66,9 @@ async function run(){
      ensure(page.ok&&/\bnoindex\b/i.test(page.headers.get('x-robots-tag')||''),'Preview page not healthy.');
      if(url.endsWith('/stehovani'))ensure(html.includes('data-layout="compact-moving"')&&!html.includes('vehicle-scene'),'Updated moving UI not yet visible.');
      ensure(!/Další služby připravujeme|PŘIPRAVUJEME<|Other services are in preparation|IN PREPARATION<|Úklid původního bytu|Cleaning the original flat/.test(html),'Inactive service still displayed.');
+     const [head,body]=html.split('</head>');
+     ensure(head.includes('<link rel="describedby" type="application/json" href="'+(url.startsWith('/en/')?'../':'./')+'agent-info.json">'),'AI catalogue metadata missing.');
+     ensure(body&&!/Informace pro automatizované asistenty|Information for automated assistants|Strojově čitelný katalog služeb|Machine-readable service catalogue|href="[^"]*agent-info\.json"/i.test(body),'AI catalogue visible to customers.');
     }
     const catalogue=await get('/agent-info.json'),catalogueBody=await catalogue.json();
     ensure(catalogue.ok&&JSON.stringify(catalogueBody.services.map(s=>s.id))==='["clearance","moving"]','Unexpected public service catalog.');

@@ -104,3 +104,15 @@ test('moving experience statement uses the approved short 2012 wording in both l
  assert.doesNotMatch(page,/Osobní zkušenosti se stěhováním od roku 2005/);
  assert.doesNotMatch(en,/Personal experience in moving since 2005/);
 });
+
+
+test('AI catalogue is discoverable in document metadata without visible customer copy',()=>{
+ for(const page of ['index.html','stehovani.html']){
+  const cs=readFileSync(new URL('../'+page,import.meta.url),'utf8'),en=englishHtml(cs,page);
+  for(const [html,href] of [[cs,'./agent-info.json'],[en,'../agent-info.json']]){
+   const head=html.split('</head>')[0],body=html.split('</head>')[1];
+   assert.ok(head.includes('<link rel="describedby" type="application/json" href="'+href+'">'));
+   assert.doesNotMatch(body,/Informace pro automatizované asistenty|Information for automated assistants|Strojově čitelný katalog služeb|Machine-readable service catalogue|href="[^"]*agent-info\.json"/i);
+  }
+ }
+});
