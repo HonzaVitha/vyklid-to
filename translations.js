@@ -1,5 +1,28 @@
 // Shared by the static English build and both calculators. Values and IDs stay language-neutral.
 export const english={
+ "Zvládnem.to | Stěhování a vyklízení":"Zvládnem.to | Moving and property clearance",
+ "Vyberte stěhování nebo vyklízení a spočítejte si nezávaznou orientační cenu bez kontaktu. Praha, jižní Čechy i další místa v ČR.":"Choose moving or property clearance and get a non-binding estimate without sharing your contact details. Prague, South Bohemia and other Czech locations.",
+ "Přejít na výběr služeb":"Skip to service selection",
+ "Hlavní navigace":"Main navigation",
+ "Praha · Jižní Čechy · Celá ČR":"Prague · South Bohemia · Czech Republic",
+ "Co potřebujete zvládnout?":"What can we help you with?",
+ "Vyberte službu a zjistěte orientační cenu online. Bez zadávání kontaktu a bez závazku.":"Choose a service and get an estimate online. No contact details or commitment required.",
+ "Potřebujete uvolnit byt, dům, sklep nebo odvézt nepotřebné vybavení?":"Need to clear a flat, house or cellar, or remove unwanted belongings?",
+ "Stěhujete byt, dům, kancelář nebo jen několik kusů nábytku?":"Moving a flat, house, office or just a few pieces of furniture?",
+ "Spočítat cenu stěhování":"Get a moving estimate",
+ "Jak to funguje?":"How does it work?",
+ "Více o průběhu →":"More about the process →",
+ "Vyberte službu":"Choose a service",
+ "Popište, co potřebujete.":"Describe what you need.",
+ "Zjistěte cenu":"Get an estimate",
+ "Kalkulačka zobrazí nezávazný odhad.":"The calculator shows a non-binding estimate.",
+ "Domluvte realizaci":"Arrange the job",
+ "Rozsah, cenu a termín potvrdíme individuálně.":"Scope, price and date are confirmed individually.",
+ "Pomáháme zprostředkovat služby. Smlouvu uzavíráte přímo s realizátorem.":"We help arrange services. You contract directly with the service provider.",
+ "Informace a soukromí":"Information and privacy",
+ "Zvládnem.to · Jan Vitha · IČO 88542190":"Zvládnem.to · Jan Vitha · Business ID 88542190",
+ "Všechny služby":"All services",
+
  "Připravujeme bezpečné odeslání.":"Preparing secure submission.",
  "Formulář je připraven k odeslání.":"The form is ready to submit.",
  "Ověření formuláře vypršelo. Zkuste poptávku odeslat znovu.":"The form verification has expired. Please submit the enquiry again.",
@@ -347,3 +370,4 @@ export const english={
 ,"Lokalita nakládky (nepovinné)":"Pickup area (optional)"
 ,"Doplňkové služby (nepovinné)":"Additional services (optional)"
 };
+

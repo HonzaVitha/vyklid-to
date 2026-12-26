@@ -7,7 +7,7 @@ if(location.hostname==='honzavitha.github.io'&&location.pathname.startsWith('/vy
 
 // Keep cross-service navigation inside the same preview; switch hosts only on the owned domain.
 const brandHost=['zvladnem.to','www.zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to'].includes(location.hostname);
-const english=location.pathname.startsWith('/en/');
+const english=location.pathname==='/en'||location.pathname.startsWith('/en/');
 for(const link of document.querySelectorAll('[data-service-link]')){
  const moving=link.dataset.serviceLink==='moving';
  const path=brandHost?(english?'/en/':'/'):(english?(moving?'/en/stehovani.html':'/en/'):(moving?'/stehovani.html':'/'));
@@ -24,4 +24,14 @@ if(brandHost&&location.pathname.startsWith('/lokalni/')){
   else if(location.pathname.startsWith('/lokalni/stehovani/')){target.hostname='stehovani.zvladnem.to';target.pathname='/';}
   link.href=target.href;
  }
+}
+
+
+// Home links target the main domain only after it is connected.
+for(const link of document.querySelectorAll('[data-home-link]')){
+ link.href=brandHost?'https://zvladnem.to'+(english?'/en/':'/'):(english?'/en/home.html':'/home.html');
+}
+// The language switch on the hub points at its apex entry (rather than a service).
+if(brandHost&&document.body?.dataset?.layout==='service-hub'){
+ for(const link of document.querySelectorAll('[data-language-switch]'))link.href='https://zvladnem.to'+(english?'/':'/en/');
 }
