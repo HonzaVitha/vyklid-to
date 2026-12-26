@@ -1,5 +1,7 @@
 // Shared by the static English build and both calculators. Values and IDs stay language-neutral.
 export const english={
+ 'Vyklízení – Vyřešíme.to':'Property clearance – Vyřešíme.to',
+ 'Stěhování – Vyřešíme.to':'Moving – Vyřešíme.to',
  "Doplňkové fotografie":"Optional photos",
  "Pokud je přikládání fotografií dostupné a využijete je, obrázky jsou zmenšené a zbavené původních metadat. Ukládají se neveřejně u přijaté poptávky a přikládají se k e-mailu provozovatele přes Resend, nikoli do potvrzení zákazníkovi. Z databáze se kopie po 30 dnech od potvrzeného přijetí e-mailu poskytovatelem odstraní; e-mailové kopie podléhají stejnému posouzení potřebnosti jako poptávka. Neposílejte doklady, obličeje ani citlivé údaje.":"If photo attachments are available and you use them, images are resized and original metadata removed. They are stored privately with the accepted enquiry and attached to the operator email through Resend, not the customer receipt. The database copy is removed 30 days after the email provider confirms acceptance; email copies are reviewed for necessity in the same way as the enquiry. Do not send identity documents, faces or sensitive information.",
  "Volitelné vyhledávání adres a trasy":"Optional address and route search",
