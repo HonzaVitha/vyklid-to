@@ -57,10 +57,12 @@ export default {
   if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-1',inquiries_enabled:ready(env),turnstile_site_key:env.TURNSTILE_SITE_KEY||null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,services:[...liveServices]});
   if(u.pathname==='/agent-info.json'){
    const catalog=await (await env.ASSETS.fetch(req)).json();
-   catalog.status=ready(env)?'preproduction':'preproduction_setup';
-   catalog.actions={...catalog.actions,live_api:true,live_booking:false,inquiry_submission:ready(env)};
+   const enabled=ready(env);
+   catalog.status=enabled?'preproduction':'preproduction_setup';
+   catalog.actions={...catalog.actions,live_api:true,live_booking:false,inquiry_submission:enabled};
    catalog.health_url='/api/health';
-   catalog.services=catalog.services.map(service=>({...service,status:['clearance','moving'].includes(service.id)?(ready(env)?'inquiries_enabled':'intake_setup'):'planned'}));
+   catalog.services=catalog.services.map(service=>({...service,status:['clearance','moving'].includes(service.id)?(enabled?'inquiries_enabled':'intake_setup'):'planned'}));
+   catalog.notice=enabled?'Předprodukční web mimo index; přijímá nezávazné poptávky. Cena a termín se potvrzují individuálně.':'Předprodukční web mimo index; příjem poptávek zatím není aktivní. Cena a termín jsou nezávazné.';
    return json(catalog);
   }
   if(u.pathname==='/robots.txt')return new Response('User-agent: *\nDisallow: /\n',{headers:{'Content-Type':'text/plain; charset=utf-8'}});
