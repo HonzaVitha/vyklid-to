@@ -1,5 +1,6 @@
 import {translate as t,language,numberLocale} from './i18n.js';
 import {estimate} from './pricing.js';
+import {emitEvent as event} from './consent.js';
 import {PHONE_PATTERN,normalizePhone,postcodeError} from './validation.js';
 
 const moving=!!document.getElementById('moving');
@@ -54,10 +55,7 @@ if(language==='en'){
  form.addEventListener('input',clear);form.addEventListener('change',clear);
 }
 
-// First-party events only. No trackers, click IDs, contacts or cookies are sent to ad vendors.
-window.dataLayer=window.dataLayer||[];
-window.dataLayer.push(['consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'}]);
-function event(name,service,id){window.dataLayer.push({event:name,service,environment:'preproduction',...(id?{event_id:id}:{})});}
+// Optional measurement is gated by consent.js; no vendor is active in preproduction.
 
 function scope(){
  if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',size:pick('size'),fill:pick('fill'),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:value('locality'),extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
