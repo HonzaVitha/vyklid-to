@@ -204,3 +204,7 @@ Jan upřesnil, že nejprve dokončíme web, až poté řešíme nákup nebo obno
 4. Správce před ostrým provozem potvrdí pravidla retence, příjemce a podmínky poskytovatelů. Ověřit reálný provoz od poptávky až k dodavateli a provizi; připravit kvalitní SEO a skutečnou vlastní doménu až po schválení. Předprodukční noindex zůstává.
 
 Žádné změny v DNS, registraci, placených službách, živé databázi, externím indexování ani zapnutí funkcí touto změnou.
+
+## Originální loga pro obě služby — 26.12.2026
+
+Na přání Jana jsou v hlavičkách hlavních CZ/EN stránek použity původní vektorové soubory `vyklizeni-vyresime-to.svg` a `stehovani-vyresime-to.svg` ze složky Google Disku „Vyřešíme.to – loga“. SVG jsou zkontrolovány jako statické cesty a tvary bez skriptů a externích referencí; proporce, nápisy a barvy jsou zachovány. Obrázky se načítají ze stejného hostingu, mají definované rozměry a přístupné CZ/EN názvy. Stěhování odkazuje logem na vlastní službu; vyklízení je nadále dostupné samostatným odkazem. Anglické stránky zachovávají originální české nápisy značky a mají přeložené alternativní texty. Změna pouze v kódu; předprodukční Worker vyžaduje samostatný deploy a UI přejímku. Doména, DNS, indexace, databáze a placené služby beze změny.
