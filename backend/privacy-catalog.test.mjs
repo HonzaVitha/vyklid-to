@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {CONFIG,POLICY_VERSION,readChoice,serializeChoice,eventPayload,MAX_AGE} from '../consent.js';
+import worker from './worker.mjs';
+import {englishHtml,englishPages} from '../tools/english.mjs';
+const catalog=JSON.parse(readFileSync(new URL('../agent-info.json',import.meta.url)));
+test('privacy defaults deny disabled vendors and reject expired, malformed or old choices',()=>{
+ const now=1000000000000, active={analytics:true,marketing:false};
+ assert.deepEqual(CONFIG,{analytics:false,marketing:false});
+ const grant=serializeChoice({analytics:true,marketing:true},active,now);
+ assert.deepEqual(readChoice(grant,active,now),{analytics:true,marketing:false});
+ assert.deepEqual(readChoice(grant,CONFIG,now),{analytics:false,marketing:false});
+ assert.equal(readChoice(grant,active,now+MAX_AGE),null);
+ assert.equal(readChoice(grant,active,now-1),null);
+ assert.equal(readChoice('invalid',active,now),null);
+ assert.equal(readChoice(JSON.stringify({version:POLICY_VERSION+'-old',at:now,analytics:true,marketing:true}),active,now),null);
+ assert.equal(readChoice(JSON.stringify({version:POLICY_VERSION,at:now,analytics:'true',marketing:false}),active,now),null);
+ assert.deepEqual(readChoice(serializeChoice({analytics:false,marketing:false},active,now),active,now),{analytics:false,marketing:false});
+});
+test('measurement requires active analytics and explicit choice; only allowlisted events',()=>{
+ const active={analytics:true,marketing:false},choice={analytics:true,marketing:false},id='b115ded7-2040-405d-81b7-1c446d1e26d1';
+ assert.equal(eventPayload('generate_lead','moving',id,choice),null);
+ assert.equal(eventPayload('generate_lead','moving',id,null,active),null);
+ assert.equal(eventPayload('generate_lead','moving','fake',choice,active),null);
+ assert.equal(eventPayload('unknown','moving',id,choice,active),null);
+ assert.equal(eventPayload('inquiry_start','cleaning',null,choice,active),null);
+ assert.deepEqual(eventPayload('generate_lead','moving',id,choice,active),{event:'generate_lead',service:'moving',environment:'preproduction',event_id:id});
+ assert.deepEqual(eventPayload('estimate_completed','flat','not-included',choice,active),{event:'estimate_completed',service:'flat',environment:'preproduction'});
+});
+test('Czech and English customer pages have functional shared privacy and process links',()=>{
+ assert.ok(englishPages.includes('jak-to-funguje.html'));
+ for(const page of englishPages){
+  const cs=readFileSync(new URL('../'+page,import.meta.url),'utf8'),en=englishHtml(cs,page);
+  assert.match(cs,/data-privacy-settings>Nastavení soukromí/);
+  assert.match(en,/data-privacy-settings>Privacy settings/);
+  assert.match(en,/src="\.\.\/consent\.js"/);
+  assert.match(en,/href="\.\.\/consent\.css"/);
+  assert.match(en,/noindex,follow/);
+  assert.doesNotMatch(en,/Nastavení soukromí|Od kalkulace po realizaci/);
+ }
+ const process=englishHtml(readFileSync(new URL('../jak-to-funguje.html',import.meta.url),'utf8'),'jak-to-funguje.html');
+ assert.match(process,/From estimate to completion/);
+ assert.match(process,/contract directly with the selected service provider/);
+ assert.match(process,/mailto:poptavky.nakup@gmail.com/);
+ const removal=englishHtml(readFileSync(new URL('../odvoz.html',import.meta.url),'utf8'),'odvoz.html');
+ assert.match(removal,/href="\.\.\/lokalni\/local\.css"/);
+});
+test('AI catalogue reports real readiness, never claims bookings, and leaves planned services disabled',async()=>{
+ const assets={fetch:()=>new Response(JSON.stringify(catalog))};
+ const base={ASSETS:assets};
+ const request=new Request('https://preview.example/agent-info.json');
+ for(const env of [base,{...base,INQUIRIES_ENABLED:'true',DB:{},TURNSTILE_SECRET:'test',TURNSTILE_SITE_KEY:'test',PRIVACY_URL:'/privacy.html',MAIL_API_KEY:'test',MAIL_FROM:'test',OPERATOR_EMAIL:'test'}]){
+  const res=await worker.fetch(request,env,{}),body=await res.json(),enabled=!!env.DB;
+  assert.equal(res.headers.get('X-Robots-Tag'),'noindex');
+  assert.equal(body.actions.inquiry_submission,enabled);
+  assert.equal(body.actions.live_booking,false);
+  assert.equal(body.actions.attachments,false);
+  assert.equal(body.indexing_enabled,false);
+  assert.equal(body.coverage.availability_verified,false);
+  assert.equal(body.services.find(s=>s.id==='moving').status,enabled?'inquiries_enabled':'intake_setup');
+  assert.equal(body.services.find(s=>s.id==='moving').binding,false);
+  assert.equal(body.services.find(s=>s.id==='cleaning').status,'planned');
+ }
+});
