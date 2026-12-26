@@ -9,6 +9,7 @@
   },
   "vars": {
     "INQUIRIES_ENABLED": "false",
+    "INTAKE_PROTECTION": "guard",
     "PHOTOS_ENABLED": "false",
     "MAPY_ENABLED": "false",
     "METRICS_ENABLED": "false",
