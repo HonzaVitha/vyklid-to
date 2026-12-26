@@ -10,15 +10,15 @@ if((await lstat(outputPath).catch(()=>null))?.isSymbolicLink())throw Error('Publ
 await rm(outputPath,{recursive:true,force:true});
 await mkdir(out,{recursive:true});
 // Explicit allowlist: never publish backend source, docs, secrets or staff interfaces.
-for(const name of ['index.html','stehovani.html','odvoz.html','service-entry.js','brand.svg','intake.js','intake.css','calculator.js','i18n.js','translations.js','hosting.js','pricing.js','validation.js','postal-codes.js','privacy.html','locations.json','lokality.html','agent-info.json'])
+for(const name of ['index.html','stehovani.html','odvoz.html','jak-to-funguje.html','consent.js','consent.css','service-entry.js','brand.svg','intake.js','intake.css','calculator.js','i18n.js','translations.js','hosting.js','pricing.js','validation.js','postal-codes.js','privacy.html','locations.json','lokality.html','agent-info.json'])
   await copyFile(new URL(name,root),new URL(name,out));
 await cp(new URL('assets/',root),new URL('assets/',out),{recursive:true});
 await cp(new URL('lokalni/',root),new URL('lokalni/',out),{recursive:true});
 await buildEnglish(root,out);
 const catalog=JSON.parse(await readFile(new URL('agent-info.json',out),'utf8'));
-catalog.status='preproduction';
-catalog.actions={...catalog.actions,live_api:true,inquiry_submission:false};
+catalog.status='preproduction_setup';
+catalog.actions={...catalog.actions,live_api:false,inquiry_submission:false};
 catalog.health_url='/api/health';
-catalog.notice='Předprodukční příjem nezávazných poptávek. Cena a dostupnost termínu se potvrzují individuálně.';
+catalog.notice='Předprodukční web mimo index. Stav příjmu ověřte přes health_url; cena i termín jsou nezávazné.';
 await writeFile(new URL('agent-info.json',out),JSON.stringify(catalog,null,2));
 console.log('Public assets built from explicit allowlist.');
