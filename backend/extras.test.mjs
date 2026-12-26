@@ -59,6 +59,7 @@ test('traffic attribution stores only an allowlisted category, never an arbitrar
  assert.equal(classifySource('https://test.example/','https://www.seznam.cz/'),'seznam');
  assert.equal(classifySource('https://test.example/','https://www.google.cz/?q=private'),'google');
  assert.equal(classifySource('https://test.example/','https://advitha.cz/'),'advitha');
+ assert.equal(classifySource('https://test.example/','https://magazin.calverdeneditorial.com/clanek.html'),'magazine');
  assert.equal(classifySource('https://test.example/?utm_medium=cpc'),'paid');
  assert.equal(sourceCategory('private@example.com'),'other');assert.equal(sourceCategory('magazine'),'magazine');
  assert.equal(metricsReady({METRICS_ENABLED:'true',DB:{},INTAKE_GUARD_SECRET:'test'}),true);

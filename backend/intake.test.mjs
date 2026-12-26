@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync,readdirSync} from 'node:fs';
+import {readFileSync,readdirSync,mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import worker,{normalizeInquiry,PRIVACY_VERSION} from './worker.mjs';
 import {deliverNotifications,inquirySummary} from './notifications.mjs';
 import {PHONE_PATTERN,normalizePhone,postcodeError} from '../validation.js';
@@ -449,4 +451,30 @@ test('actual Access JWT verification gates private staff pages and server roles;
  const bad=[await token({aud:['another-audience']}),await token({sub:'unmapped'}),await token({exp:1}),good.split('.').slice(0,2).join('.')+'.'+Buffer.from('forged').toString('base64url')];
  for(const x of bad){assert.equal((await worker.fetch(req('/staff',x),env)).status,401);assert.equal((await worker.fetch(req('/api/portal/inquiries',x),env)).status,401);}
  db.sql.exec("UPDATE portal_users SET enabled=0 WHERE subject='TEST-subject'");assert.equal((await worker.fetch(req('/staff',good),env)).status,401);
+});
+
+
+test('synthetic SQLite recovery retains intake, mail outbox, attachment, consent counts and commission draft',async t=>{
+ const db=database(),dir=mkdtempSync(join(tmpdir(),'vyresime-restore-TEST-')),backupFile=join(dir,'backup.sqlite');
+ t.after(()=>{db.sql.close();rmSync(dir,{recursive:true,force:true});});
+ const {TEST_JPEG}=await import('./test-photo-fixture.mjs');
+ const {METRICS_POLICY}=await import('./metrics.mjs');
+ const env={...environment(db),PHOTOS_ENABLED:'true',METRICS_ENABLED:'true'};t.mock.method(globalThis,'fetch',proof);
+ const x=payload({name:'TEST restore',photos:[TEST_JPEG],analytics_consent:true,analytics_policy:METRICS_POLICY,analytics_source:'magazine'});
+ const response=await worker.fetch(request(x),env);assert.equal(response.status,201);const accepted=await response.json();
+ await deliverNotifications(env,async()=>Response.json({id:'sim-restore'}));
+ db.sql.prepare("INSERT INTO partners(id,company_name,email,status,contract_accepted_at) VALUES ('TEST-P','TEST supplier','test@example.com','approved',CURRENT_TIMESTAMP)").run();
+ db.sql.prepare("INSERT INTO partner_jobs(id,inquiry_id,status,price_czk,fee_czk,partner_id) VALUES ('TEST-J',?,'done',10000,1500,'TEST-P')").run(accepted.inquiry_id);
+ db.sql.exec("INSERT INTO commission_invoices(id,job_id,partner_id,fee_czk) VALUES ('TEST-I','TEST-J','TEST-P',1500)");
+ db.sql.prepare("VACUUM INTO ?").run(backupFile);
+ const restored=new DatabaseSync(backupFile,{readOnly:true});
+ try {
+  assert.equal(restored.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+  assert.equal(restored.prepare('PRAGMA foreign_key_check').all().length,0);
+  assert.equal(restored.prepare("SELECT name FROM inquiries WHERE id=?").get(accepted.inquiry_id).name,'TEST restore');
+  assert.equal(restored.prepare("SELECT count(*) n FROM notification_outbox WHERE sent_at IS NOT NULL").get().n,2);
+  assert.equal(restored.prepare("SELECT count(*) n FROM inquiry_photos").get().n,1);
+  assert.equal(restored.prepare("SELECT total FROM daily_source_metrics WHERE event='generate_lead' AND source='magazine'").get().total,1);
+  assert.equal(restored.prepare("SELECT fee_czk FROM commission_invoices WHERE status='draft'").get().fee_czk,1500);
+ }finally{restored.close();}
 });

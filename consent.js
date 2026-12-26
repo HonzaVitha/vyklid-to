@@ -16,6 +16,7 @@ export function classifySource(url,referrer=''){
  const host=ref?.hostname?.toLowerCase()||'';
  const domain=d=>host===d||host.endsWith('.'+d);
  if(domain('advitha.cz'))return 'advitha';
+ if(domain('magazin.calverdeneditorial.com'))return 'magazine';
  if(domain('chatgpt.com')||domain('perplexity.ai')||domain('claude.ai')||domain('copilot.microsoft.com')||domain('gemini.google.com'))return 'ai';
  if(domain('google.com')||domain('google.cz'))return 'google';
  if(domain('seznam.cz'))return 'seznam';if(domain('bing.com'))return 'bing';
