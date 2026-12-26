@@ -89,12 +89,14 @@
     "live_booking": false,
     "inquiry_submission": false,
     "photo_analysis": false,
-    "attachments": false
+    "attachments": false,
+    "automatic_route": false,
+    "first_party_metrics": false
   },
   "health_url": "/api/health",
   "process_pages": {
     "cs": "/jak-to-funguje.html",
     "en": "/en/jak-to-funguje.html"
   },
-  "notice": "Předprodukční web mimo index. Poptávky nejsou rezervací. Cena a termín se potvrzují individuálně."
+  "notice": "Předprodukční web mimo index. Funkce příjmu, fotografií, trasy a měření se řídí ověřenou konfigurací; cena a termín nejsou závazné."
 }
