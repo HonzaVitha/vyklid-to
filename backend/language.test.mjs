@@ -74,3 +74,16 @@ test('service pages use their original distinct responsive artwork in CZ and EN'
   assert.match(source,/header \.service-brand img\{[^}]*max-width:100%;height:auto/);
  }
 });
+
+
+test('moving page is a compact calculator without the vehicle illustration',()=>{
+ const page=readFileSync(new URL('../stehovani.html',import.meta.url),'utf8'),en=englishHtml(page,'stehovani.html');
+ assert.match(page,/data-layout="compact-moving"/);assert.doesNotMatch(page,/vehicle-scene|vehicles-title|vehicles-desc|<figure\b/);
+ assert.match(page,/<h1>Spočítejte si cenu stěhování<\/h1>[\s\S]*?<form[^>]*id="moving"/);
+ assert.match(page,/Co stěhujete\?[\s\S]*?name="size"[\s\S]*?Odkud a kam\?[\s\S]*?name="from"[\s\S]*?name="to"[\s\S]*?Kdy se stěhujete\?/);
+ for(const field of ['size','fill','locality','from','to','km','floor0','lift0','floor1','lift1','extras','timing','date','customer','phone','email','postcode','note','privacy'])assert.ok(page.includes('name="'+field+'"'),field);
+ assert.match(page,/<details class="optional-services">[\s\S]*?name="extras"/);
+ assert.match(page,/<button class="cta primary-action" type="submit">/);
+ assert.match(en,/Calculate your moving estimate/);assert.match(en,/What are you moving\?/);assert.match(en,/Where from and where to\?/);assert.match(en,/When are you moving\?/);assert.match(en,/Additional services \(optional\)/);
+ assert.equal([...page.matchAll(/<section\b/g)].length,[...page.matchAll(/<\/section>/g)].length);
+});
