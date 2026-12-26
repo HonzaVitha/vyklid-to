@@ -66,6 +66,17 @@ export function checkHealth(response,body,after){
  if(after)ensure(body.release==='preproduction-guard-1'&&body.intake_protection==='guard'&&body.turnstile_site_key===null&&body.privacy_version==='2026-12-26-v2'&&body.photos_enabled===false&&body.route_enabled===false&&body.analytics_enabled===false,'Unexpected new release or feature state.');
 }
 
+// Workers Assets canonicalizes .html to extensionless paths. Keep strict redirect rejection.
+export async function checkPages(fetcher=fetch){
+ for(const path of ['/','/stehovani','/en/','/en/stehovani']){
+  let response;
+  try{response=await fetcher(SITE+path,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000),method:'GET'});}
+  catch{throw Error('Page smoke request failed: '+path);}
+  ensure(response.ok&&/\bnoindex\b/i.test(response.headers.get('x-robots-tag')||''),'Page smoke check failed: '+path);
+  await response.body?.cancel();
+ }
+}
+
 async function deploy(){
  validateContext(process.env);
  const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
@@ -89,11 +100,7 @@ async function deploy(){
   const response=await fetch(SITE+'/api/health',{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
   checkHealth(response,await response.json().catch(()=>null),after);
  };
- const checkPages=async()=>{for(const path of ['/','/stehovani.html','/en/','/en/stehovani.html']){
-  const response=await fetch(SITE+path,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000),method:'GET'});
-  ensure(response.ok&&/\bnoindex\b/i.test(response.headers.get('x-robots-tag')||''),'Page smoke check failed: '+path);
-  await response.body?.cancel();
- }};
+
  const head=spawnSync('git',['ls-remote','origin','refs/heads/main'],{cwd:root,encoding:'utf8',timeout:20000});
  ensure(head.status===0&&head.stdout.trim().split(/\s+/)[0]===process.env.GITHUB_SHA,'Main advanced or cannot be verified; refusing stale deployment.');
  await health(false);
