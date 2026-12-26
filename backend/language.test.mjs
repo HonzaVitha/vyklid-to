@@ -57,7 +57,7 @@ test('clearance and moving have separate service pages and countrywide enquiry c
   assert.doesNotMatch(html,/<span class="n">PŘIPRAVUJEME|Další služby připravujeme|hodinového manžela|Hodinový manžel|Péče o zahradu|Úklid původního bytu|Vyklízení je naše hlavní služba/);
   assert.doesNotMatch(en,/IN PREPARATION|Other services are in preparation|Cleaning the original flat|Handyman|Property clearance is our main service/);
  }
- assert.match(englishHtml(home,'index.html'),/Get a non-binding property clearance estimate without entering your contact details/);
+ assert.match(englishHtml(home,'index.html'),/Property clearance across the Czech Republic, especially Prague and South Bohemia/);
  const localities=readFileSync(new URL('../lokality.html',import.meta.url),'utf8');
  assert.doesNotMatch(localities,/lokalni\/(?:uklid|zahrady|odvoz)\//);
  assert.equal(englishPages.includes('odvoz.html'),false);
@@ -79,7 +79,7 @@ test('service pages use their original distinct responsive artwork in CZ and EN'
   assert.ok(source.includes('src="./assets/'+asset+'" alt="'+cz+' – Vyřešíme.to" width="'+w+'" height="'+h+'"'));
   const html=englishHtml(source,page);
   assert.ok(html.includes('src="../assets/'+asset+'" alt="'+en+' – Vyřešíme.to"'));
-  assert.match(source,/header \.service-brand img\{[^}]*max-width:100%;height:auto/);
+  assert.match(readFileSync(new URL("../service-pages.css",import.meta.url),"utf8"),/header \.service-brand img\{[^}]*max-width:100%;height:auto/);
  }
 });
 
@@ -114,5 +114,20 @@ test('AI catalogue is discoverable in document metadata without visible customer
    assert.ok(head.includes('<link rel="describedby" type="application/json" href="'+href+'">'));
    assert.doesNotMatch(body,/Informace pro automatizované asistenty|Information for automated assistants|Strojově čitelný katalog služeb|Machine-readable service catalogue|href="[^"]*agent-info\.json"/i);
   }
+ }
+});
+
+
+test('clearance and moving share the compact service layout, stylesheet and navigation in CZ and EN',()=>{
+ for(const [page,kind,calc,heading] of [['index.html','clearance','kalkulace','Calculate your clearance estimate'],['stehovani.html','moving','rozsah','Calculate your moving estimate']]){
+  const cs=readFileSync(new URL('../'+page,import.meta.url),'utf8'),en=englishHtml(cs,page);
+  assert.ok(cs.includes('data-layout="compact-'+kind+'"'));
+  assert.ok(cs.includes('<link rel="stylesheet" href="./service-pages.css">'));
+  assert.ok(en.includes('<link rel="stylesheet" href="../service-pages.css">'));
+  assert.ok(cs.includes('class="card calculator-card" id="'+calc+'"'));
+  assert.match(cs,/<header>[\s\S]*?class="service-nav"[\s\S]*?class="language-switch"[\s\S]*?<\/header>/);
+  assert.doesNotMatch(cs,/class="hero-photo"|<style>|class="dark"/);
+  assert.equal((cs.match(/class="price-example"/g)||[]).length,3);
+  assert.ok(en.includes(heading));
  }
 });

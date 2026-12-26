@@ -12,7 +12,7 @@ export function englishHtml(html,page){
  let result=html.split(/(<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>)/gi).map(chunk=>/^<(script|style)\b/i.test(chunk)?chunk:chunk.split(/(<[^>]+>)/g).map(part=>part.startsWith('<')?part.replace(/(\b(?:alt|title|placeholder|aria-label|label|content)=)(["'])(.*?)\2/g,(_m,key,q,v)=>key+q+localizeText(v)+q):localizeText(part)).join('')).join('');
  result=result.replace('<html lang="cs">','<html lang="en">').replace('property="og:locale" content="cs_CZ"','property="og:locale" content="en_GB"');
  result=result.replace(/url\((["']?)\.\/assets\//g,'url($1../assets/');
- result=result.replace(/(src|href)="\.\/(assets\/[^"#]*|lokalni\/local\.css|(?:hosting|calculator|intake|i18n|service-entry|consent)\.js|(?:intake|consent)\.css|brand\.svg|agent-info\.json)"/g,'$1="../$2"');
+ result=result.replace(/(src|href)="\.\/(assets\/[^"#]*|lokalni\/local\.css|(?:hosting|calculator|intake|i18n|service-entry|consent)\.js|(?:intake|consent|service-pages)\.css|brand\.svg|agent-info\.json)"/g,'$1="../$2"');
  result=result.replace(/href="\.\/lokality\.html"/g,'href="./#lokality"');
  result=result.replace(/href="\.\/en\/(?:[^"]*)"([^>]*data-language-switch[^>]*)>English<\/a>/g,`href="../${page}"$1>Čeština</a>`);
  result=result.replace('hreflang="en" lang="en" data-language-switch','hreflang="cs" lang="cs" data-language-switch');
