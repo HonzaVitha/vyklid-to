@@ -10,6 +10,7 @@ import {GUARD_TTL_MS,protectionMode,guardReady,uuid,guardKey,riskReasons} from '
 export {estimate,deliverNotifications};
 export const PRIVACY_VERSION='2026-12-26-v3';
 export function serviceSubdomainPath(host,path){
+ if(['zvladnem.to','www.zvladnem.to'].includes(host))return path==='/en/'||path==='/en'?'/en/home':path==='/'?'/home':path;
  if(host==='stehovani.zvladnem.to')return path==='/en/'?'/en/stehovani.html':path==='/'?'/stehovani.html':path;
  return path;
 }
@@ -202,4 +203,5 @@ export default {
   ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run();await deliverNotifications(env);if(env.PHOTOS_ENABLED==='true')await env.DB.prepare("DELETE FROM inquiry_photos WHERE inquiry_id IN (SELECT id FROM inquiries WHERE created_at<datetime('now','-30 days'))").run()})());
  }
 };
+
 
