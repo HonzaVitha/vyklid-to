@@ -85,7 +85,7 @@ export const english={
  'Vozidlo vybíráme podle zakázky.':'We choose a vehicle to suit each move.',
  'Konkrétní řešení a dostupnost potvrdíme po upřesnění rozsahu.':'We will confirm the suitable option and availability once we know more about your move.',
  'Zkušenosti a hodnocení':'Experience and reviews',
- 'Osobní zkušenosti se stěhováním od roku 2005. Podnikání pod IČO 88542190 je evidováno od roku 2012.':'Personal experience in moving since 2005. Business registration number 88542190 has been active since 2012.',
+ 'Zkušenosti se stěhováním máme už od roku 2012.':'We have been moving homes and businesses since 2012.',
  '„Naprostá spokojenost. Výborná domluva.“':'“Very satisfied. Excellent communication.”',
  'Zákaznické hodnocení profilu Jan Vitha na Firmy.cz · 2023':'Customer review on Jan Vitha’s Firmy.cz profile · 2023',
  'Přečíst hodnocení na Firmy.cz →':'Read the Firmy.cz review →',
