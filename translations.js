@@ -1,5 +1,10 @@
 // Shared by the static English build and both calculators. Values and IDs stay language-neutral.
 export const english={
+ 'Ověření proti spamu není dostupné. Zkuste to později nebo použijte kontaktní e-mail.':'The anti-spam check is unavailable. Try again later or use the contact email.',
+ 'Ověření proti spamu se nepodařilo. Údaje zůstávají vyplněné. Ověření můžete zopakovat.':'The anti-spam check failed. Your details remain on the form. You can try verification again.',
+ 'Zopakovat ověření proti spamu':'Try anti-spam verification again',
+ 'Napsat na kontaktní e-mail':'Write to the contact email',
+ 'samostatná zpráva, nikoli odeslaná webová poptávka. Údaje se automaticky nepřenesou.':'a separate email, not a submitted web enquiry. Your details are not transferred automatically.',
  'Vyklízení – Vyřešíme.to':'Property clearance – Vyřešíme.to',
  'Stěhování – Vyřešíme.to':'Moving – Vyřešíme.to',
  "Doplňkové fotografie":"Optional photos",
