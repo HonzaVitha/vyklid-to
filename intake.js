@@ -2,6 +2,7 @@ import {translate as t,language,numberLocale} from './i18n.js';
 import {estimate} from './pricing.js';
 import {emitEvent as event,analyticsConsent} from './consent.js';
 import {photoPicker,routeTools} from './intake-extras.js';
+import {verificationFailure,verificationOptions} from './turnstile-ui.js';
 import {PHONE_PATTERN,normalizePhone,postcodeError} from './validation.js';
 
 const moving=!!document.getElementById('moving');
@@ -11,10 +12,28 @@ const receipt=document.getElementById(moving?'moving-receipt':'receipt');
 if(moving)form.querySelector('button[type=submit]').after(receipt);
 const live=document.getElementById(moving?'moving-live':'live-inquiry');
 const widgetElement=document.getElementById(moving?'moving-turnstile':'turnstile');
-let config=null,widget=null,busy=false,complete=false,proofReady=false,quoteValid=!moving,photoControl=null,routeControl=false;
+let config=null,widget=null,busy=false,complete=false,proofReady=false,quoteValid=!moving,photoControl=null,routeControl=false,initializing=false,scriptPromise=null,onConfigReady=()=>{};
 send.disabled=true;send.classList.add('intake-send');
 receipt.classList.add('intake-status');
 const status=(message,state='info')=>{receipt.textContent=t(message);receipt.dataset.state=state;};
+const recovery=document.createElement('div');recovery.className='intake-recovery';recovery.hidden=true;
+const retryVerification=document.createElement('button');retryVerification.type='button';retryVerification.className='extras-button';retryVerification.textContent=t('Znovu ověřit připojení');
+const alternative=document.createElement('p');
+const contact=document.createElement('a');contact.href='mailto:poptavky.nakup@gmail.com';contact.textContent=t('Napsat na kontaktní e-mail');
+alternative.append(contact,document.createTextNode(' – '+t('samostatná zpráva, nikoli odeslaná webová poptávka. Údaje se automaticky nepřenesou.')));
+recovery.append(retryVerification,alternative);receipt.after(recovery);
+function verificationError(raw){
+ const detail=verificationFailure(raw);proofReady=false;updateSend();
+ if(!complete&&!busy){status(t(detail.message)+(detail.code?' ('+detail.code+')':''),'error');retryVerification.hidden=!detail.retryable;retryVerification.textContent=t('Zopakovat ověření proti spamu');recovery.hidden=false;}
+}
+retryVerification.addEventListener('click',()=>{
+ if(busy||complete||initializing)return;
+ recovery.hidden=true;proofReady=false;updateSend();
+ if(!config){initialize();return;}
+ status(t('Probíhá automatické ověření proti spamu. Tlačítko odeslání se poté zpřístupní.'));
+ if(widget===null){ensureWidget();return;}
+ try{window.turnstile.reset(widget);}catch{verificationError('');}
+});
 const field=(name)=>moving?form.elements[name]:document.getElementById(name);
 const value=name=>field(name).value.trim();
 const pick=name=>field(name).selectedIndex;
@@ -125,6 +144,7 @@ if(moving){
   result.hidden=false;if(renderQuote())event('estimate_completed','moving');
  };
  const openInquiry=()=>{live.hidden=false;contactNames.forEach(name=>field(name).disabled=false);['customer','phone','postcode','privacy'].forEach(name=>field(name).required=true);ensureWidget();event('inquiry_start','moving');};
+ onConfigReady=()=>{if(!result.hidden&&quoteValid&&!sharedMovingUrl&&live.hidden)openInquiry();};
  const scopeNames=new Set(['size','fill','km','floor0','lift0','floor1','lift1','extras']);
  const refreshQuote=e=>{if(!result.hidden&&scopeNames.has(e.target.name)&&!complete)renderQuote();};
  form.addEventListener('input',refreshQuote);form.addEventListener('change',refreshQuote);
@@ -143,7 +163,20 @@ if(moving){
  document.querySelectorAll('.option').forEach(button=>button.addEventListener('click',updateSend));
 }
 
+function loadVerificationScript(){
+ if(typeof window.turnstile?.render==='function')return Promise.resolve();
+ if(scriptPromise)return scriptPromise;
+ scriptPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;
+  const finish=ok=>{clearTimeout(timer);script.onload=null;script.onerror=null;if(ok&&typeof window.turnstile?.render==='function')resolve();else{script.remove();reject(Error('Verification script unavailable'));}};
+  const timer=setTimeout(()=>finish(false),15000);
+  script.onload=()=>finish(true);script.onerror=()=>finish(false);document.head.append(script);
+ }).catch(error=>{scriptPromise=null;throw error;});
+ return scriptPromise;
+}
 async function initialize(){
+ if(initializing||config)return;
+ initializing=true;
  try{
   const response=await fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw Error();
@@ -151,27 +184,32 @@ async function initialize(){
   if(!cfg.inquiries_enabled||!cfg.turnstile_site_key||!cfg.privacy_version)throw Error();
   const privacy=new URL(cfg.privacy_url,location.origin);
   if(privacy.origin!==location.origin)throw Error();
-  const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;
-  await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;document.head.append(script);});
+  await loadVerificationScript();
   config=cfg;
   if(cfg.photos_enabled===true&&!photoControl)photoControl=photoPicker(field('note').closest('label'),updateSend);
   if(cfg.route_enabled===true&&!routeControl){routeTools(form,moving);routeControl=true;}
   privacyLink.href=language==='en'?new URL('/en/privacy.html',location.origin).href:privacy.href;consent.required=true;
   if(!moving)live.hidden=false;
-  status(t('Poptávku odešleme bezpečně k individuálnímu potvrzení ceny a termínu.'));updateSend();
+  recovery.hidden=true;status(t('Poptávku odešleme bezpečně k individuálnímu potvrzení ceny a termínu.'));updateSend();
+  // A visitor can open/calculate the enquiry while health/script loading is still underway.
+  if(!moving&&form.style.display==='block')ensureWidget();
+  if(moving)onConfigReady();
  }catch{
+  config=null;proofReady=false;updateSend();
   status(t('Online odesílání je nyní nedostupné. Vyplněné údaje ponechte na stránce a zkuste znovu načíst připojení.'),'error');
-  const retry=document.createElement('button');retry.type='button';retry.textContent=t('Znovu ověřit připojení');retry.onclick=()=>{retry.remove();initialize();};receipt.after(retry);
- }
+  retryVerification.hidden=false;retryVerification.textContent=t('Znovu ověřit připojení');recovery.hidden=false;
+ }finally{initializing=false;}
 }
 function ensureWidget(){
  if(!config||widget!==null)return;
  status(t('Probíhá automatické ověření proti spamu. Tlačítko odeslání se poté zpřístupní.'));
- widget=window.turnstile.render(widgetElement,{sitekey:config.turnstile_site_key,action:'inquiry',language,
-  callback:()=>{proofReady=true;updateSend();if(!busy&&!complete&&(receipt.dataset.state!=='error'||receipt.textContent.startsWith(t('Ověření proti spamu'))))status(t('Ověření dokončeno. Můžete odeslat nezávaznou poptávku.'));},
-  'error-callback':()=>{proofReady=false;updateSend();status(t('Ověření proti spamu se nepodařilo. Zkontrolujte připojení; ověření se pokusí obnovit.'),'error');},
-  'expired-callback':()=>{proofReady=false;updateSend();status(t('Ověření proti spamu vypršelo. Obnovuje se.'));window.turnstile.reset(widget);}
- });
+ try{widget=window.turnstile.render(widgetElement,verificationOptions({
+  sitekey:config.turnstile_site_key,language,
+  ready:()=>{proofReady=true;recovery.hidden=true;updateSend();if(!busy&&!complete&&(receipt.dataset.state!=='error'||receipt.textContent.startsWith(t('Ověření proti spamu'))))status(t('Ověření dokončeno. Můžete odeslat nezávaznou poptávku.'));},
+  failure:verificationError,
+  expired:()=>{proofReady=false;updateSend();if(!busy&&!complete)status(t('Ověření proti spamu vypršelo. Obnovuje se.'));},
+  timeout:()=>verificationError('110620')
+ }));}catch{verificationError('');}
 }
 async function stableKey(payload){
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload)));
@@ -209,7 +247,7 @@ async function submit(e){
   const another=document.createElement('a');another.href=moving?'./stehovani.html#rozsah':'./#kalkulace';another.textContent=t('Zadat další poptávku');another.onclick=()=>location.reload();receipt.after(another);
   receipt.focus({preventScroll:true});receipt.scrollIntoView({block:'nearest'});
  }catch(error){status(error.message==='Failed to fetch'||error.name==='TimeoutError'?t('Přijetí se nepodařilo potvrdit kvůli připojení. Zkuste znovu odeslat stejné údaje; případnou duplicitu sloučíme.'):error.message,'error');}
- finally{busy=false;if(widget!==null&&!complete){proofReady=false;window.turnstile.reset(widget);}updateSend();}
+ finally{busy=false;if(widget!==null&&!complete){proofReady=false;try{window.turnstile.reset(widget);}catch{verificationError('');}}updateSend();}
 }
 if(moving)send.addEventListener('click',submit);else form.addEventListener('submit',submit);
 initialize();
