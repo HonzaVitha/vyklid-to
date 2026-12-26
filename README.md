@@ -33,7 +33,9 @@ npm run dev
 - `hosting.js`: převádí původní GitHub Pages testovací adresu na funkční Worker se zachováním stránky a parametrů.
 - `stehovani.html`, `intake.js`, `intake.css`: zákaznický postup, kontakty, termín, ochrana před spamem a skutečné odeslání obou formulářů.
 - `pricing.js`: společný výpočet frontend/backend. Vzdálenost u stěhování není povinná; bez ní je cena výslovně bez dopravy.
-- `privacy.html`: informace správce, zpracování údajů a kontakt.
+- `privacy.html`, `consent.js`, `consent.css`: informace správce, ovládání soukromí a výchozí zákaz nepovinného měření; konfigurace vypnutá, žádné měřicí skripty.
+- `jak-to-funguje.html`: průběh poptávky, role realizátora, příprava zákazníka a kontakt, CZ/EN.
+- `agent-info.json`: pravdivý katalog služeb, vstupů a předprodukčních omezení.
 - `translations.js`, `i18n.js`, `tools/english.mjs`: společný slovník a staticky generované anglické stránky; stejné výpočty a identifikátory formulářů, zákaznický e-mail ve zvoleném jazyce.
 - `backend/worker.mjs`, `backend/notifications.mjs`: veřejné API, trvalé uložení a e-mailová fronta.
 - `backend/migrations/`: postupné migrace. Historické tabulky zůstávají zachované; rozpracovaný partnerský model používá `partner_jobs`.
@@ -59,3 +61,5 @@ Jan 11.12.2026 potvrdil přímou smlouvu zákazníka s dodavatelem a roli Vyře�
 - Neaktivovat sledovací skripty ani sběr reklamních identifikátorů bez skutečné konfigurace účtů a odpovídajícího výběru souhlasu. Událost `generate_lead` vzniká až po potvrzeném novém uložení a nese UUID, nikoli kontakt.
 
 - 11.12.2026: stránka stěhování má vlastní přístupnou ilustraci dodávky a nákladního vozu, příklad orientační ceny a krátké hodnocení s odkazem na veřejný profil. Osobní zkušenost uváděná od roku 2005 je na stránce odlišena od evidence podnikání pod IČO 88542190 od roku 2012. EN úvod opraven a nasazen na předprodukci; přesné důkazy a omezení jsou v [docs/preproduction.md](docs/preproduction.md). Aktuální F1.3 přejímka je vedena v živém plánu.
+
+- 26.12.2026: Jan potvrdil pořadí **nejdříve dokončit a přejmout web na předprodukci, teprve poté koupit nebo obnovit doménu**. DNS, platby a indexace čekají na výslovné schválení. Předprodukční změny jsou verzované, nikoli automaticky nasazené.

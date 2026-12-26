@@ -1,57 +1,100 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "brand": "Vyřešíme.to",
-  "status": "demo",
+  "status": "preproduction_setup",
   "language": "cs-CZ",
+  "languages": [
+    "cs-CZ",
+    "en-GB"
+  ],
   "currency": "CZK",
   "coverage": {
-    "planned": [
+    "enquiries_from": "Česká republika",
+    "focus": [
       "Jihočeský kraj",
       "Praha"
     ],
     "availability_verified": false
   },
+  "indexing_enabled": false,
   "services": [
     {
       "id": "clearance",
       "name": "Vyklízení",
-      "status": "demo",
+      "status": "intake_setup",
+      "pages": {
+        "cs": "/",
+        "en": "/en/"
+      },
+      "intake_types": [
+        "item",
+        "flat",
+        "house",
+        "cellar"
+      ],
       "inputs": [
-        "dispozice nebo počet místností",
-        "zaplněnost",
+        "typ prostoru nebo předmětu",
+        "množství vybavení",
         "patro",
         "výtah",
         "vzdálenost k vozidlu",
         "PSČ"
       ],
-      "quote": "orientační kalkulace v prohlížeči"
+      "quote": "orientační kalkulace bez kontaktu",
+      "binding": false
     },
     {
       "id": "moving",
       "name": "Stěhování",
-      "status": "planned"
+      "status": "intake_setup",
+      "pages": {
+        "cs": "/stehovani.html",
+        "en": "/en/stehovani.html"
+      },
+      "intake_types": [
+        "moving"
+      ],
+      "inputs": [
+        "velikost prostoru",
+        "množství vybavení",
+        "patro a výtah na obou adresách",
+        "délka trasy v kilometrech (nepovinná; bez ní odhad nezahrnuje dopravu)"
+      ],
+      "quote": "orientační kalkulace bez kontaktu",
+      "binding": false
     },
     {
       "id": "cleaning",
       "name": "Úklid",
-      "status": "demo"
+      "status": "planned"
     },
     {
       "id": "garden",
       "name": "Údržba zahrad",
-      "status": "demo"
+      "status": "planned"
+    },
+    {
+      "id": "handyman",
+      "name": "Hodinový manžel",
+      "status": "planned"
     },
     {
       "id": "removal",
-      "name": "Odvoz odpadu",
-      "status": "demo"
+      "name": "Samostatný odvoz odpadu",
+      "status": "planned"
     }
   ],
   "actions": {
     "live_api": false,
     "live_booking": false,
     "inquiry_submission": false,
-    "photo_analysis": false
+    "photo_analysis": false,
+    "attachments": false
   },
-  "notice": "Testovací projekt. Neposílejte osobní údaje. Ceny nejsou závazné. Žádné skutečné rezervace."
+  "health_url": "/api/health",
+  "process_pages": {
+    "cs": "/jak-to-funguje.html",
+    "en": "/en/jak-to-funguje.html"
+  },
+  "notice": "Předprodukční web mimo index. Poptávky nejsou rezervací. Cena a termín se potvrzují individuálně."
 }

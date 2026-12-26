@@ -183,3 +183,8 @@ Tento záznam opravuje starší nepřesné pojmenování částek v předchozí 
 Po připomínce k původním hranatým autům byla inline SVG ilustrace předělána na propracovanější scénu s dodávkou a stěhovacím vozem, proporčnějším čelním sklem, koly, světly, stíny a decentní krajinou v barvách webu. Karta používá na mobilu obrázek přes šířku, bez roztahování vedle textu. Přístupný název a popis obrázku jsou zachované a lokalizované.
 
 Ověření: `npm test` 22/22, `npm run check` build a Wrangler dry-run úspěšné. Nasazeno na předprodukci Worker verzí `e4ed620b-a95e-4254-a760-b34f9ea66570`. Skutečný prohlížeč při šířce 390 px zobrazil novou ilustraci i českou stránku; EN alt popis byl ověřen v DOM. Formulář nebyl odeslán.
+
+
+## Příprava před nákupem domény — 26.12.2026
+
+Jan upřesnil, že nejprve dokončíme web, až poté řešíme nákup nebo obnovení domény. Připraveny CZ/EN stránka Jak to funguje a kontakt, lokální nastavení soukromí (výchozí zákaz nepovinných kategorií, verze a expirace volby; žádné skutečné analytické ani reklamní integrace), omezení first-party událostí na výslovně povolenou konfiguraci a opravený `agent-info.json` se skutečnou readiness. Dále oprava sdíleného CSS odvozu v EN. Předprodukce zůstává noindex, DOM volby a zákaznické odkazy vyžadují přejímku po nasazení. Žádné migrace, nevratné změny, DNS, platby nebo aktivace měření. Před změnou konfigurace měřicích služeb je nutná nová verze souhlasu, kontrola dodavatelů, dokumentace a skutečná přejímka. Zatím jde o připravenou změnu kódu, ne potvrzené nasazení Workeru.
