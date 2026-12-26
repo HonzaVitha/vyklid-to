@@ -1,5 +1,12 @@
 // Shared by the static English build and both calculators. Values and IDs stay language-neutral.
 export const english={
+ "Doplňkové fotografie":"Optional photos",
+ "Pokud je přikládání fotografií dostupné a využijete je, obrázky jsou zmenšené a zbavené původních metadat. Ukládají se neveřejně u přijaté poptávky a přikládají se k e-mailu provozovatele přes Resend, nikoli do potvrzení zákazníkovi. Z databáze se kopie po 30 dnech od potvrzeného přijetí e-mailu poskytovatelem odstraní; e-mailové kopie podléhají stejnému posouzení potřebnosti jako poptávka. Neposílejte doklady, obličeje ani citlivé údaje.":"If photo attachments are available and you use them, images are resized and original metadata removed. They are stored privately with the accepted enquiry and attached to the operator email through Resend, not the customer receipt. The database copy is removed 30 days after the email provider confirms acceptance; email copies are reviewed for necessity in the same way as the enquiry. Do not send identity documents, faces or sensitive information.",
+ "Volitelné vyhledávání adres a trasy":"Optional address and route search",
+ "Po výslovném zapnutí našeptávání se části napsané adresy a vybrané souřadnice předávají Mapy.com (Seznam.cz) za účelem vyhledání adres a orientační trasy. Adresy a kilometry můžete zadat i ručně bez této služby. Kontaktní údaje ani poznámky se mapové službě neposílají. Omezení množství dotazů používá krátkodobé odvozené technické identifikátory.":"If you explicitly enable suggestions, typed address fragments and selected coordinates are sent to Mapy.com (Seznam.cz) to find addresses and estimated routes. You can enter addresses and distance manually without this service. Contact details and notes are not sent to the map service. Request limits use short-lived derived technical identifiers.",
+ "Volitelné souhrnné měření":"Optional aggregate measurement",
+ "Po Vaší volbě, pokud je měření aktivní, zaznamenáváme denní souhrnné počty zobrazení hlavních stránek, dokončených kalkulací, zahájených a skutečně nově přijatých poptávek. Souhrny neobsahují identifikátory návštěvníků, přesné adresy, kontakty ani text poznámek. Ochrana rozhraní proti zneužití krátkodobě využívá odvozený technický identifikátor; reklamní sledování nepoužíváme. Volbu lze kdykoliv změnit v nastavení soukromí.":"With your choice, if measurement is active, we record daily aggregate counts of main-page views, completed estimates, started enquiries and genuinely new accepted enquiries. Aggregates contain no visitor identifiers, exact addresses, contact details or notes. Abuse protection temporarily uses a derived technical identifier; we do not use advertising tracking. You can change your choice at any time in privacy settings.",
+
  "Nastavení soukromí":"Privacy settings",
  "Jak to funguje a kontakt":"How it works and contact",
  "Jak to funguje a kontakt | Vyřešíme.to":"How it works and contact | Vyřešíme.to",
@@ -21,14 +28,14 @@ export const english={
  "U vyklízení: typ prostoru, množství vybavení, patro, výtah a vzdálenost k vozidlu.":"For clearance: type of space, quantity of furnishings, floor, lift and carrying distance.",
  "U stěhování: obě adresy, velikost bytu, vybavení, přístup a přibližnou délku trasy, pokud ji znáte.":"For moving: both addresses, property size, furnishings, access and the approximate route distance if known.",
  "Požadovaný termín a informace o těžkých nebo citlivých předmětech, parkování či dalších omezeních.":"Your preferred date and information about heavy or fragile items, parking or other restrictions.",
- "Pokud některý údaj neznáte, popište situaci v poznámce. Fotografie a další podklady zatím nelze přiložit přímo do formuláře.":"If you do not know a detail, describe the situation in the notes. Photos and other documents cannot yet be attached directly to the form.",
+ "Pokud některý údaj neznáte, popište situaci v poznámce. Fotografie lze přiložit, pokud je tato možnost ve formuláři dostupná.":"If you do not know a detail, describe the situation in the notes. You may attach photos if the option is available in the form.",
  "Kontakt":"Contact",
  "Máte dotaz k poptávce nebo potřebujete upřesnit rozsah? Napište nám na":"Have a question about an enquiry or need to clarify its scope? Email us at",
  ". Pokud už máte číslo poptávky, uveďte ho ve zprávě.":". If you already have an enquiry number, include it in your message.",
  "Provozovatel: Jan Vitha, IČO 88542190. Informace o zpracování údajů najdete v":"Operator: Jan Vitha, company ID 88542190. Information about data processing is provided in our",
  "zásadách ochrany osobních údajů":"privacy notice",
  "Předprodukční provoz – ceny a dostupnost nejsou potvrzené předem.":"Preproduction – prices and availability are not confirmed in advance.",
- "Volbu soukromí si můžete pro tento prohlížeč zobrazit a změnit. Ukládá se pouze verze volby, čas a nastavení kategorií; nepovinné kategorie jsou nyní vypnuté. Volba je platná nejdéle 180 dní nebo do změny verze.":"You can view and change privacy choices for this browser. Only the choice version, time and category preferences are stored; optional categories are currently disabled. The choice lasts up to 180 days or until the version changes.",
+ "Volbu soukromí si můžete pro tento prohlížeč zobrazit a změnit. Ukládá se pouze verze volby, čas a nastavení kategorií; reklamní sledování je vypnuté; souhrnné měření je dostupné jen po aktivaci a Vaší volbě. Volba je platná nejdéle 180 dní nebo do změny verze.":"You can view and change privacy choices for this browser. Only the choice version, time and category preferences are stored; advertising tracking is disabled; aggregate measurement is available only if activated and you choose it. The choice lasts up to 180 days or until the version changes.",
 
  "Přejít na samostatnou stránku vyklízení →":"Go to the separate clearance page →",
  "Vhodné vozidlo, cenu i termín potvrdíme po upřesnění zakázky. Kalkulačka dostupnost předem negarantuje.":"We will confirm a suitable vehicle, price and date after clarifying the job. The calculator does not guarantee availability.",
@@ -187,7 +194,7 @@ export const english={
  'Můžete požádat o přístup k údajům, jejich opravu, výmaz nebo omezení zpracování; za zákonných podmínek také o přenositelnost. Proti zpracování založenému na oprávněném zájmu můžete vznést námitku. Žádosti řešte na kontaktním e-mailu správce. Máte právo podat stížnost u':'You may request access to, correction or deletion of your data, or restriction of processing; data portability is also available where the legal conditions apply. You may object to processing based on legitimate interests. Send requests to the controller’s contact email. You have the right to lodge a complaint with the',
  'Úřadu pro ochranu osobních údajů':'Czech Office for Personal Data Protection',
  'Cookies, reklamy a automatizace':'Cookies, advertising and automation',
- 'Nenačítáme analytické ani reklamní sledovací skripty. V úložišti Vaší karty prohlížeče může být dočasný náhodný identifikátor odeslání a kontrolní otisk údajů, které brání duplicitám; celý obsah formuláře do tohoto úložiště neukládáme. Pro vyřízení poptávky nepoužíváme automatizované rozhodování s právními nebo obdobně významnými účinky. Orientační kalkulace není závaznou nabídkou ani rezervací.':'We do not load analytics or advertising tracking scripts. Your browser tab storage may contain a temporary random submission identifier and a fingerprint of the data to prevent duplicates; we do not store the full form contents there. We do not use automated decision-making with legal or similarly significant effects to handle enquiries. An estimate is not a binding quote or a booking.',
+ 'Nenačítáme žádné externí analytické ani reklamní sledovací skripty. V úložišti Vaší karty prohlížeče může být dočasný náhodný identifikátor odeslání a kontrolní otisk údajů, které brání duplicitám; celý obsah formuláře do tohoto úložiště neukládáme. Pro vyřízení poptávky nepoužíváme automatizované rozhodování s právními nebo obdobně významnými účinky. Orientační kalkulace není závaznou nabídkou ani rezervací.':'We do not load external analytics or advertising tracking scripts. Your browser tab storage may contain a temporary random submission identifier and a fingerprint of the data to prevent duplicates; we do not store the full form contents there. We do not use automated decision-making with legal or similarly significant effects to handle enquiries. An estimate is not a binding quote or a booking.',
  'Zpět na kalkulaci →':'Back to the calculator →',
  'Jeden menší kus':'One smaller item','Sedačka / velká skříň':'Sofa / large wardrobe','Několik kusů nábytku':'Several items of furniture','Vybavení celé místnosti':'Contents of a whole room','Celá místnost':'A whole room',
  '1+kk / 1 místnost':'Studio / one room','1+1 / 2+kk':'One or two main rooms','2+1 / 3+kk':'Two or three main rooms','3+1 / 4+kk':'Three or four main rooms','4+1 / 5+kk':'Four or five main rooms','5+1 a větší':'Five or more main rooms',
@@ -259,7 +266,7 @@ export const english={
  'Několik kusů nábytku:':'A few pieces of furniture:',
  'Běžně vybavený byt o velikosti přibližně 3+kk:':'A typically furnished two-bedroom apartment:',
  'Běžně vybavený dům s pěti až šesti místnostmi:':'A typically furnished house with five to six rooms:',
- 'Fotografie ani videa zatím nelze k poptávce přes web přiložit. Pro odhad vyplňte údaje o prostoru a množství věcí; případné podrobnosti upřesníme při zpracování poptávky.':'Photos and videos cannot yet be attached to an enquiry on this website. Enter details about the space and the amount of items for an estimate; we will clarify any further details while handling the enquiry.',
+ 'Možnost přiložit fotografie se zobrazí ve formuláři, pokud je dostupná. Pro odhad vyplňte údaje o prostoru a množství věcí; případné podrobnosti upřesníme při zpracování poptávky.':'The form will show the option to attach photos if available. Enter details about the space and the amount of items for an estimate; we will clarify any further details while handling the enquiry.',
  'Zatím fotografie ani videa přes web přiložit nelze. Rozsah popište ve formuláři.':'Photos and videos cannot yet be attached through this website. Please describe the scope in the form.',
  'Další služby připravujeme':'Other services are in preparation',
  'Aktuálně přijímáme nezávazné poptávky na stěhování a vyklízení.':'We currently accept non-binding enquiries for moving and property clearance.',
@@ -272,10 +279,10 @@ export const english={
  'Stěhování a vyklízení v jižních Čechách a Praze. Nezávazný odhad a online poptávka.':'Moving and property clearance in South Bohemia and Prague. Get an estimate and send a non-binding enquiry online.',
  'Stěhování bytů, domů a kanceláří v jižních Čechách a Praze. Spočítejte orientační cenu bez kontaktu a odešlete nezávaznou poptávku.':'Moving homes and offices in South Bohemia and Prague. Calculate an estimate without sharing your contact details and send a non-binding enquiry.',
  'Stěhování v jižních Čechách a Praze. Nezávazná orientační cena a online poptávka.':'Moving in South Bohemia and Prague. Non-binding estimate and online enquiry.',
- 'Odhad podle velikosti prostoru a množství věcí. Fotografie a videa zatím nelze k poptávce přiložit.':'Estimate based on the space and amount of items. Photos and videos cannot yet be attached to an enquiry.',
+ 'Odhad podle velikosti prostoru a množství věcí. Fotografie lze přiložit podle dostupnosti ve formuláři.':'Estimate based on the space and amount of items. Photos can be attached if the option is available in the form.',
  'Mám zájem také o stěhování (upřesním v poznámce)':'I am also interested in moving (I will describe it in the notes)',
  'Kanceláře a provozovny':'Offices and business premises',
- 'Verze platná od 11. prosince 2026. Předprodukční zákaznický web.':'Version effective from 11 December 2026. Preproduction customer website.',
+ 'Verze 26. prosince 2026. Předprodukční zákaznický web.':'Version 26 December 2026. Preproduction customer website.',
  'Vyklízení bytů a domů | Celá ČR | Vyřešíme.to':'Property clearance | Czech Republic | Vyřešíme.to',
  'Vyřešíme.to – vyklízení bytů a domů':'Vyřešíme.to – property clearance',
  'Vyklízení bytů, domů a sklepů. Poptávky z celé ČR, hlavní zaměření Praha a Jižní Čechy.':'Property clearance for homes, flats and cellars. Enquiries from across Czechia, with a focus on Prague and South Bohemia.',
@@ -296,11 +303,11 @@ export const english={
  'STĚHOVÁNÍ · JIŽNÍ ČECHY A PRAHA':'MOVING · CZECH REPUBLIC',
  'Odkaz zkopírován.':'Link copied.',
  'Mám zájem také o stěhování (upřesním v poznámce)':'I am also interested in moving (I will describe it in the notes)',
- 'Fotografie ani videa zatím nelze přiložit. Popište rozsah ve formuláři a případné podrobnosti upřesníme individuálně.':'Photos and videos cannot yet be attached. Describe the scope in the form and we will clarify any details individually.',
+ 'Fotografie můžete přiložit, pokud je tato možnost ve formuláři dostupná. Popište rozsah ve formuláři a případné podrobnosti upřesníme individuálně.':'You may attach photos if the option is available in the form. Describe the scope in the form and we will clarify any details individually.',
  'Možnost realizace, termín a cenu potvrdíme individuálně předem.':'We will confirm feasibility, timing and price individually in advance.',
  'Vyklízení je naše hlavní služba.':'Property clearance is our main service.',
  'Další služby, například úklid, péči o zahradu a hodinového manžela, připravujeme.':'Other services, such as cleaning, garden care and handyman work, are in preparation.',
- 'Fotografie ani videa zatím nelze k poptávce přes web přiložit.':'Photos and videos cannot yet be attached to an enquiry through this website.',
+ 'Možnost přiložit fotografie se zobrazí ve formuláři, pokud je dostupná.':'The form will show the option to attach photos if available.',
  'Poptávky přijímáme z celé České republiky. Hlavní zaměření máme v Praze a Jižních Čechách. Možnost realizace, cenu a termín potvrdíme individuálně.':'We accept enquiries from across the Czech Republic, with a focus on Prague and South Bohemia. Feasibility, price and timing are confirmed individually.',
  'Stěhování bytů, domů a kanceláří po celé České republice. Orientační cenu spočítáte bez kontaktu; realizaci potvrdíme individuálně.':'Moving homes and offices across the Czech Republic. Calculate an estimate without sharing your contact details; feasibility is confirmed individually.',
  'Stěhování po celé České republice. Hlavní zaměření Praha a Jižní Čechy; termín potvrdíme individuálně.':'Moving throughout the Czech Republic, with a focus on Prague and South Bohemia. Dates are confirmed individually.'
@@ -313,5 +320,6 @@ export const english={
  ,'Běžně vybavený dům s pěti až šesti místnostmi:':'A typically furnished house with five to six rooms:'
  ,'Zobrazit orientační ceny':'View example estimates'
  ,' Kč':' CZK'
- ,'Pro orientační odhad stačí dispozice bytu nebo počet místností, množství vybavení, patro, výtah, vzdálenost k vozidlu a PSČ. Kubíky odpadu nemusíte počítat. Fotografie ani videa zatím nelze k poptávce přes web přiložit. Pro odhad vyplňte údaje o prostoru a množství věcí; případné podrobnosti upřesníme při zpracování poptávky.':'For an estimate, tell us the flat layout or number of rooms, how much furniture there is, the floor, lift access, carrying distance and postcode. You do not need to calculate cubic metres. Photos and videos cannot yet be attached to a web enquiry. Enter the space and quantity details for an estimate; we will clarify anything else while handling your enquiry.'
+ ,'Pro orientační odhad stačí dispozice bytu nebo počet místností, množství vybavení, patro, výtah, vzdálenost k vozidlu a PSČ. Kubíky odpadu nemusíte počítat. Možnost přiložit fotografie se zobrazí ve formuláři, pokud je dostupná. Pro odhad vyplňte údaje o prostoru a množství věcí; případné podrobnosti upřesníme při zpracování poptávky.':'For an estimate, tell us the flat layout or number of rooms, how much furniture there is, the floor, lift access, carrying distance and postcode. You do not need to calculate cubic metres. Photos and videos cannot yet be attached to a web enquiry. Enter the space and quantity details for an estimate; we will clarify anything else while handling your enquiry.'
 };
+
