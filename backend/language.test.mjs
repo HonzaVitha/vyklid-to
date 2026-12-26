@@ -87,3 +87,12 @@ test('moving page is a compact calculator without the vehicle illustration',()=>
  assert.match(en,/Calculate your moving estimate/);assert.match(en,/What are you moving\?/);assert.match(en,/Where from and where to\?/);assert.match(en,/When are you moving\?/);assert.match(en,/Additional services \(optional\)/);
  assert.equal([...page.matchAll(/<section\b/g)].length,[...page.matchAll(/<\/section>/g)].length);
 });
+
+
+test('moving experience statement uses the approved short 2012 wording in both languages',()=>{
+ const page=readFileSync(new URL('../stehovani.html',import.meta.url),'utf8'),en=englishHtml(page,'stehovani.html');
+ assert.ok(page.includes('<p>Zkušenosti se stěhováním máme už od roku 2012.</p>'));
+ assert.ok(en.includes('<p>We have been moving homes and businesses since 2012.</p>'));
+ assert.doesNotMatch(page,/Osobní zkušenosti se stěhováním od roku 2005/);
+ assert.doesNotMatch(en,/Personal experience in moving since 2005/);
+});
