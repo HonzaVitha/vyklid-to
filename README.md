@@ -37,7 +37,7 @@ npm run dev
 - `pricing.js`: společný výpočet frontend/backend. Vzdálenost u stěhování není povinná; bez ní je cena výslovně bez dopravy.
 - `privacy.html`, `consent.js`, `consent.css`: informace správce, ovládání soukromí a výchozí zákaz nepovinného měření; nepovinné souhrnné měření pouze po souhlasu; žádné externí měřicí skripty.
 - `jak-to-funguje.html`: průběh poptávky, role realizátora, příprava zákazníka a kontakt, CZ/EN.
-- `agent-info.json`: pravdivý katalog služeb, vstupů a předprodukčních omezení.
+- `agent-info.json`: pravdivý katalog služeb, vstupů a předprodukčních omezení. Odkaz `rel="describedby"` v HTML `<head>` CZ/EN stránek; na přání Jana není součástí viditelného zákaznického obsahu.
 - `translations.js`, `i18n.js`, `tools/english.mjs`: společný slovník a staticky generované anglické stránky; stejné výpočty a identifikátory formulářů, zákaznický e-mail ve zvoleném jazyce.
 - `backend/worker.mjs`, `backend/notifications.mjs`: veřejné API, trvalé uložení a e-mailová fronta.
 - `backend/migrations/`: postupné migrace. Historické tabulky zůstávají zachované; rozpracovaný partnerský model používá `partner_jobs`.
