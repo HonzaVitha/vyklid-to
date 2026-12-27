@@ -1,6 +1,6 @@
 import {portal,identity} from './portal.mjs';
 import {STAFF_HTML,STAFF_JS} from './staff-ui.mjs';
-import {normalizePhotos} from './photos.mjs';
+import {normalizePhotos,MAX_PHOTOS,MAX_PHOTO_REQUEST_BYTES} from './photos.mjs';
 import {photoEstimateReady,photoRequest,analyzePhotos,verifyPhotoEstimate} from './photo-estimate.mjs';
 import {mapyReady,mapyRequest,fetchMapy} from './mapy.mjs';
 import {metricsReady,metricEvent,metricStatement,sourceMetricStatement,METRICS_POLICY} from './metrics.mjs';
@@ -67,7 +67,7 @@ export default {
    if(req.method!=='GET'||!await identity(req,env))return json({error:'Přihlášení vyžadováno.'},401);
    return new Response(u.pathname.endsWith('.js')?STAFF_JS:STAFF_HTML,{headers:{'Content-Type':u.pathname.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
-  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,services:[...liveServices],photos_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:METRICS_POLICY});
+  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,services:[...liveServices],photos_enabled:photosReady(env),max_photos:MAX_PHOTOS,photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:METRICS_POLICY});
   if(u.pathname==='/agent-info.json'){
    const catalog=await (await env.ASSETS.fetch(req)).json();
    const enabled=ready(env);
@@ -97,7 +97,7 @@ export default {
   try{
    const reader=req.body?.getReader();let size=0,chunks=[];
    if(!reader)throw Error();
-   while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>((u.pathname==='/api/inquiries'&&photosReady(env)||u.pathname==='/api/photo-estimate'&&photoEstimateReady(env))?600000:16000)){await reader.cancel();return json({error:'Příliš velký požadavek.'},413)}chunks.push(value)}
+   while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>((u.pathname==='/api/inquiries'&&photosReady(env)||u.pathname==='/api/photo-estimate'&&photoEstimateReady(env))?MAX_PHOTO_REQUEST_BYTES:16000)){await reader.cancel();return json({error:'Příliš velký požadavek.'},413)}chunks.push(value)}
    x=JSON.parse(await new Blob(chunks).text());
    if(!x||typeof x!=='object'||Array.isArray(x))throw Error();
   }catch{return json({error:'Neplatný požadavek.'},400)}
@@ -121,6 +121,10 @@ export default {
     if(!await limit(env.DB,'photo-ai:'+bucket,4)||!await limit(env.DB,'photo-ai:global:'+hour,12))return json({error:'Limit analýz byl dosažen. Použijte běžnou kalkulačku.'},429,{'Retry-After':'3600'});
     const daily=await env.DB.prepare("INSERT INTO intake_rate_limits(bucket,count,expires_at) VALUES (?,1,datetime('now','+1 day')) ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count").bind('photo-ai:day:'+day).first();
     if(daily.count>30)return json({error:'Denní limit analýz byl dosažen. Použijte běžnou kalkulačku.'},429,{'Retry-After':'3600'});
+    const imageBudget=await env.DB.prepare("INSERT INTO intake_rate_limits(bucket,count,expires_at) VALUES (?,?,datetime('now','+1 day')) ON CONFLICT(bucket) DO UPDATE SET count=count+excluded.count WHERE count+excluded.count<=60 RETURNING count").bind('photo-ai:images:day:'+day,photos.length).first();
+    // Bound actual model calls, irrespective of how many requests contain ten photos.
+    if(!imageBudget)return json({error:'Denní limit zpracovaných fotografií byl dosažen. Použijte běžnou kalkulačku.'},429,{'Retry-After':'3600'});
+
     return json(await analyzePhotos(x,env,photos));
    }catch{return json({error:'Z fotografií se nepodařilo spolehlivě odhadnout rozsah. Použijte běžnou kalkulačku.'},422)}
   }

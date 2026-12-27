@@ -38,6 +38,7 @@ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH
 const results=[];
 async function scenario(i){
  const moving=i<5,en=i===4||i===9,mobile=i%2===0,service=moving?'moving':['item','flat','house','cellar','flat'][i-5];
+ const count=i===0||i===6?10:1;
  const n=String(i+1).padStart(2,'0'),ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,locale:en?'en-GB':'cs-CZ',timezoneId:'Europe/Prague',extraHTTPHeaders:{'X-Local-Test-Client':String(i+1)}});
  const p=await ctx.newPage();p.setDefaultTimeout(15000);
  try{
@@ -46,13 +47,23 @@ async function scenario(i){
   if(!moving)await p.locator('.option[data-type="'+service+'"]').click();
   await p.locator('#photo-estimate').waitFor();
   const field=name=>p.locator(moving?'#moving [name="'+name+'"]':'#'+name);
-  await p.locator('input[type=file]').setInputFiles({name:'TEST-foto.jpg',mimeType:'image/jpeg',buffer:Buffer.from(TEST_JPEG,'base64')});
-  await p.locator('.photo-previews img').waitFor();
+  const picker=p.locator('input[type=file]'),previews=p.locator('.photo-previews img');
+  if(count===10){
+   const b64=await p.evaluate(()=>Array.from({length:11},(_,i)=>{const c=document.createElement('canvas');c.width=32;c.height=32;const g=c.getContext('2d');g.fillStyle='rgb('+i*23+',100,150)';g.fillRect(0,0,32,32);return c.toDataURL('image/jpeg').split(',')[1]}));
+   const files=b64.map((data,j)=>({name:'TEST-foto-'+j+'.jpg',mimeType:'image/jpeg',buffer:Buffer.from(data,'base64')}));
+   await picker.setInputFiles(files.slice(0,5));await p.waitForFunction(()=>document.querySelectorAll('.photo-previews img').length===5);
+   await picker.setInputFiles(files.slice(5,10));await p.waitForFunction(()=>document.querySelectorAll('.photo-previews img').length===10);
+   await picker.setInputFiles(files.slice(10));assert.equal(await previews.count(),10);
+  }else{
+   await picker.setInputFiles({name:'TEST-foto.jpg',mimeType:'image/jpeg',buffer:Buffer.from(TEST_JPEG,'base64')});
+   await previews.waitFor();
+  }
   assert.ok(await p.locator('#photo-analyze').isDisabled());
   await p.locator('#photo-ai-consent').check();
+  if(count===10){assert.ok(await p.locator('#photo-analyze').isDisabled());await p.locator('#photo-separate').check();}
   const [analysis]=await Promise.all([p.waitForResponse(r=>r.url()===site+'/api/photo-estimate'),p.locator('#photo-analyze').click()]);
   assert.equal(analysis.status(),200);
-  const quote=await analysis.json();assert.equal(quote.low_m3,3);
+  const quote=await analysis.json();assert.equal(quote.low_m3,3*count);
   await p.locator('#photo-use').click();
   if(moving){
    assert.equal(await field('size').evaluate(e=>e.selectedIndex),quote.suggestion.size);
@@ -73,20 +84,21 @@ async function scenario(i){
   const body=await response.json();assert.equal(response.status(),201,JSON.stringify(body));assert.equal(body.review_pending,false);
   await p.locator((moving?'#moving-receipt':'#receipt')+'[data-state=success]').waitFor();
   const row=sql.prepare('SELECT * FROM inquiries WHERE id=?').get(body.inquiry_id);
-  const scope=JSON.parse(row.scope_json);assert.equal(scope.photo_count,1);assert.equal(scope.photo_estimate.method,'ai_photo_v1');assert.equal(scope.photo_estimate.low_m3,3);assert.ok(row.estimate_min_czk>0);
+  const scope=JSON.parse(row.scope_json);assert.equal(scope.photo_count,count);assert.equal(scope.photo_estimate.method,'ai_photo_v1');assert.equal(scope.photo_estimate.low_m3,3*count);assert.ok(row.estimate_min_czk>0);
   results.push(n+' '+service+' '+(en?'EN':'CZ')+' '+(mobile?'mobile':'desktop')+' '+row.estimate_min_czk+'–'+row.estimate_max_czk+' Kč');console.log('PASS TEST',results.at(-1));
  }finally{await ctx.close();}
 }
 try{
  // Small groups keep the local browser and guard test representative.
  for(let i=0;i<10;i+=2)await Promise.all([scenario(i),scenario(i+1)]);
- assert.equal(aiCalls,10);assert.equal(sql.prepare('SELECT count(*) n FROM inquiries').get().n,10);
- assert.equal(sql.prepare('SELECT count(*) n FROM inquiry_photos').get().n,10);
+ assert.equal(aiCalls,28);assert.equal(sql.prepare('SELECT count(*) n FROM inquiries').get().n,10);
+ assert.equal(sql.prepare('SELECT count(*) n FROM inquiry_photos').get().n,28);
  assert.equal(sql.prepare('SELECT count(*) n FROM notification_outbox').get().n,20);
  const mails=[];for(let i=0;i<2;i++)await deliverNotifications(env,async(_url,options)=>{mails.push(JSON.parse(options.body));return Response.json({id:'TEST-'+mails.length})});
  assert.equal(mails.length,20);
- assert.equal(mails.filter(m=>m.attachments?.length===1).length,10);
+ assert.equal(mails.filter(m=>m.attachments?.length===1).length,8);
+ assert.equal(mails.filter(m=>m.attachments?.length===10).length,2);
  assert.ok(mails.every(m=>/TEST PHOTO/.test(m.text)));
  assert.equal(sql.prepare('SELECT count(*) n FROM notification_outbox WHERE sent_at IS NOT NULL').get().n,20);
- console.log('PASS: 10/10 UI enquiries (5+5), 10 private photos, 20/20 mock mail deliveries. AI and mail providers mocked; no production requests.');
+ console.log('PASS: 10/10 UI enquiries (5+5), 28 private photos (two enquiries with ten each), 20/20 mock mail deliveries. AI and mail providers mocked; no production requests.');
 }finally{await browser.close();await new Promise(r=>server.close(r));sql.close()}

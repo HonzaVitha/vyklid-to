@@ -185,7 +185,7 @@ async function initialize(){
   if(cfg.photo_estimate_enabled===true&&!photoControl){
    const anchor=field(moving?'size':'volume').closest('label');
    const photoChanged=()=>{photoAnalysis?.sync();updateSend();};
-   photoControl=photoPicker(anchor,photoChanged,true);
+   photoControl=photoPicker(anchor,photoChanged,true,cfg.max_photos===10?10:2);
    const selectedService=()=>moving?'moving':document.querySelector('.option.active').dataset.type;
    photoAnalysis=photoEstimateTools(photoControl,selectedService,suggestion=>{
     if(moving){field('size').selectedIndex=suggestion.size;field('fill').selectedIndex=suggestion.fill;}
@@ -201,7 +201,7 @@ async function initialize(){
   if(privacy.origin!==location.origin)throw Error();
   if(cfg.intake_protection==='turnstile')await loadVerificationScript();
   config=cfg;widgetElement.hidden=cfg.intake_protection==='guard';
-  if(cfg.photos_enabled===true&&!photoControl)photoControl=photoPicker(field('note').closest('label'),updateSend);
+  if(cfg.photos_enabled===true&&!photoControl)photoControl=photoPicker(field('note').closest('label'),updateSend,false,cfg.max_photos===10?10:2);
   if(cfg.route_enabled===true&&!routeControl){routeTools(form,moving);routeControl=true;}
   privacyLink.href=language==='en'?new URL('/en/privacy.html',location.origin).href:privacy.href;consent.required=true;
   if(!moving)live.hidden=false;

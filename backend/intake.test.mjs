@@ -9,9 +9,9 @@ import {deliverNotifications,inquirySummary} from './notifications.mjs';
 import {PHONE_PATTERN,normalizePhone,postcodeError} from '../validation.js';
 import {postalCodes} from '../postal-codes.js';
 
-function database(){
+function database(beforeTenPhotos=false){
  const sql=new DatabaseSync(':memory:');
- for(const name of readdirSync(new URL('./migrations/',import.meta.url)).sort())sql.exec(readFileSync(new URL('./migrations/'+name,import.meta.url),'utf8'));
+ for(const name of readdirSync(new URL('./migrations/',import.meta.url)).sort().filter(n=>!beforeTenPhotos||!n.startsWith('0102_')))sql.exec(readFileSync(new URL('./migrations/'+name,import.meta.url),'utf8'));
  const db={sql,prepare(query){let args=[];const stmt={bind(...a){args=a;return stmt;},async first(){return sql.prepare(query).get(...args)||null;},async all(){return {results:sql.prepare(query).all(...args)};},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}};},runSync(){return sql.prepare(query).run(...args);}};return stmt;},async batch(statements){sql.exec('BEGIN');try{const results=statements.map(s=>({meta:{changes:Number(s.runSync().changes)}}));sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}}};
  return db;
 }
@@ -173,6 +173,29 @@ test('private photos join the atomic intake; duplicate retry never creates extra
  const operator=messages.find(x=>x.to[0]===env.OPERATOR_EMAIL),customer=messages.find(x=>x.to[0]!==env.OPERATOR_EMAIL);
  assert.equal(operator.attachments.length,2);assert.equal(operator.attachments[0].filename,'foto-1.jpg');assert.equal(customer.attachments,undefined);
  assert.ok(!customer.text.includes(TEST_JPEG));assert.ok(!operator.text.includes(TEST_JPEG));
+});
+test('TEST: widened photo migration preserves existing attachments and supports 10 atomically with operator mail only',async t=>{
+ const {TEST_JPEG}=await import('./test-photo-fixture.mjs'),db=database(true),env={...environment(db),PHOTOS_ENABLED:'true'};
+ t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ const prior=await worker.fetch(request(payload({photos:[TEST_JPEG,TEST_JPEG]})),env);
+ assert.equal(prior.status,201);
+ const original=db.sql.prepare('SELECT * FROM inquiry_photos ORDER BY ordinal').all();
+ db.sql.exec(readFileSync(new URL('./migrations/0102_ten_private_photos.sql',import.meta.url),'utf8'));
+ assert.deepEqual(db.sql.prepare('SELECT * FROM inquiry_photos ORDER BY ordinal').all(),original);
+ assert.equal(db.sql.prepare('PRAGMA foreign_key_check').all().length,0);
+ const tag='x'.repeat(65000);const binary=atob(TEST_JPEG);
+ // Valid structural JPEG with application data: ten copies exceed the previous 600 kB request cap.
+ const large=btoa(binary.slice(0,2)+'\xff\xe1'+String.fromCharCode((tag.length+2)>>8,(tag.length+2)&255)+tag+binary.slice(2));
+ const data=payload({name:'TEST 10 photos',phone:'+420000000010',photos:Array(10).fill(large)});
+ assert.ok(JSON.stringify(data).length>600000);
+ const result=await worker.fetch(request(data),env);assert.equal(result.status,201);
+ const {inquiry_id}=await result.json();
+ assert.equal(db.sql.prepare('SELECT count(*) n FROM inquiry_photos WHERE inquiry_id=?').get(inquiry_id).n,10);
+ assert.equal((await worker.fetch(request({...data,photos:Array(11).fill(TEST_JPEG),request_key:crypto.randomUUID()}),env)).status,400);
+ assert.throws(()=>db.sql.prepare('INSERT INTO inquiry_photos(inquiry_id,ordinal,content_b64) VALUES (?,?,?)').run(inquiry_id,11,TEST_JPEG));
+ const messages=[];await deliverNotifications(env,async(_url,options)=>{messages.push(JSON.parse(options.body));return Response.json({id:'photo-test-'+messages.length})});
+ const ten=messages.find(m=>m.attachments?.length===10);assert.ok(ten);assert.equal(ten.attachments.at(-1).filename,'foto-10.jpg');
+ assert.ok(messages.filter(m=>m.to[0]!==env.OPERATOR_EMAIL).every(m=>m.attachments===undefined));
 });
 test('failure to store a photo rolls the entire inquiry and notification outbox back',async t=>{
  const {TEST_JPEG}=await import('./test-photo-fixture.mjs'),db=database(),env={...environment(db),PHOTOS_ENABLED:'true'};

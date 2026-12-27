@@ -1,5 +1,6 @@
-export const MAX_PHOTOS=2;
+export const MAX_PHOTOS=10;
 export const MAX_BYTES=210000;
+export const MAX_PHOTO_REQUEST_BYTES=MAX_PHOTOS*280000+40000;
 const bad=()=>{throw Error('Fotografie není platný podporovaný obrázek. Vyberte jinou fotografii nebo ji odeberte.');};
 const encode=bytes=>btoa(Array.from(bytes,x=>String.fromCharCode(x)).join(''));
 // Accept the narrow baseline-JPEG subset produced by a browser canvas.
