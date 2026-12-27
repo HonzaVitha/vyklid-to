@@ -1,5 +1,7 @@
 // Shared by the static English build and both calculators. Values and IDs stay language-neutral.
 export const english={
+ "Volitelné nacenění pomocí AI":"Optional AI-assisted estimate",
+ "Pokud je fotografické nacenění dostupné a výslovně s ním souhlasíte, zmenšené fotografie bez původních metadat předáme službě Cloudflare Workers AI za účelem odhadu viditelného objemu věcí. Nepředáváme kontaktní údaje ani adresy z formuláře. Analýza bez odeslání poptávky nezakládá poptávku ani neukládá obrázky do naší databáze; potvrdíte-li návrh a odešlete poptávku s fotografiemi, její přílohy a odhad se uloží k poptávce. AI odhad je pouze pomocný a lze jej upravit nebo použít ruční kalkulačku. Neposílejte doklady, obličeje ani citlivé údaje.":"If photo-based estimation is available and you explicitly agree, we send resized photos without original metadata to Cloudflare Workers AI to estimate the visible volume of items. No contact details or form addresses are shared. Analysis without submitting an enquiry does not create an enquiry or store images in our database. If you confirm the suggestion and submit an enquiry with photos, the attachments and estimate are stored with it. AI estimates are only an aid and you may adjust them or use the manual calculator. Do not send identity documents, faces or sensitive information.",
  "Zvládnem.to | Stěhování a vyklízení":"Zvládnem.to | Moving and property clearance",
  "Vyberte stěhování nebo vyklízení a spočítejte si nezávaznou orientační cenu bez kontaktu. Praha, jižní Čechy i další místa v ČR.":"Choose moving or property clearance and get a non-binding estimate without sharing your contact details. Prague, South Bohemia and other Czech locations.",
  "Přejít na výběr služeb":"Skip to service selection",
@@ -317,7 +319,7 @@ export const english={
  'Odhad podle velikosti prostoru a množství věcí. Fotografie lze přiložit podle dostupnosti ve formuláři.':'Estimate based on the space and amount of items. Photos can be attached if the option is available in the form.',
  'Mám zájem také o stěhování (upřesním v poznámce)':'I am also interested in moving (I will describe it in the notes)',
  'Kanceláře a provozovny':'Offices and business premises',
- 'Verze 26. prosince 2026 (v3). Předprodukční zákaznický web.':'Version 26 December 2026 (v3). Preproduction customer website.',
+ 'Verze 26. prosince 2026 (v4). Předprodukční zákaznický web.':'Version 26 December 2026 (v4). Preproduction customer website.',
  'Vyklízení bytů a domů | Celá ČR | Zvládnem.to':'Property clearance | Czech Republic | Zvládnem.to',
  'Zvládnem.to – vyklízení bytů a domů':'Zvládnem.to – property clearance',
  'Vyklízení bytů, domů a sklepů. Poptávky z celé ČR, hlavní zaměření Praha a Jižní Čechy.':'Property clearance for homes, flats and cellars. Enquiries from across Czechia, with a focus on Prague and South Bohemia.',

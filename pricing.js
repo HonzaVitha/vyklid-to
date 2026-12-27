@@ -16,3 +16,15 @@ export function estimate(x){
  const round=n=>Math.round(n/100)*100;
  return {min_czk:round(Math.max(min,total*.9)),max_czk:round(Math.max(min,total*1.25)),currency:'CZK',pricing_version:version,binding:false,vat_status:'unconfirmed',availability:'unverified',additional_services_excluded:true};
 }
+
+// Convert an approximate photographed volume to the standard pricing inputs.
+// The customer must confirm (and may edit) the proposed scope; never let a model set money.
+export function suggestPhotoScope(service,volume){
+ if(!Number.isFinite(volume)||volume<=0)return null;
+ const volumes=service==='moving'?[2,8,14,22,32,40,16]:sizes[service];
+ if(!['moving','item','flat','house','cellar'].includes(service)||!volumes)return null;
+ const levels=service==='moving'?[.55,1,1.5]:service==='item'?[1]:[.35,.65,1,1.5,2];
+ const options=volumes.flatMap((size,i)=>levels.map((fill,j)=>({size:service==='moving'?i:size,fill:service==='moving'?j:fill,volume_m3:Math.round(size*fill*100)/100})));
+ const byVolume=options.sort((a,b)=>a.volume_m3-b.volume_m3);
+ return byVolume.find(x=>x.volume_m3>=volume)||null;
+}

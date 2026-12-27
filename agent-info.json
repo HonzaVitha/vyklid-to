@@ -66,6 +66,7 @@
   ],
   "actions": {
     "live_api": false,
+    "photo_estimate": false,
     "live_booking": false,
     "inquiry_submission": false,
     "photo_analysis": false,

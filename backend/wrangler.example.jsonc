@@ -11,6 +11,7 @@
     "INQUIRIES_ENABLED": "false",
     "INTAKE_PROTECTION": "guard",
     "PHOTOS_ENABLED": "false",
+    "PHOTO_ESTIMATE_ENABLED": "false",
     "MAPY_ENABLED": "false",
     "METRICS_ENABLED": "false",
     "TURNSTILE_SITE_KEY": "",

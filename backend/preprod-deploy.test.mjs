@@ -41,7 +41,7 @@ test('private generated config preserves existing vars, secrets and target ident
  assert.equal(config.routes,undefined);assert.equal(config.custom_domains,undefined);
  assert.equal(SITE,'https://vyresime-to-preprod.honzavitha.workers.dev');
  const ok=new Response('{}',{headers:{'X-Robots-Tag':'noindex'}});
- const body={status:'ok',inquiries_enabled:true,release:'preproduction-operations-1',intake_protection:'guard',turnstile_site_key:null,privacy_version:'2026-12-26-v3',photos_enabled:true,route_enabled:false,analytics_enabled:true};
+ const body={status:'ok',inquiries_enabled:true,release:'preproduction-operations-1',intake_protection:'guard',turnstile_site_key:null,privacy_version:'2026-12-26-v4',photos_enabled:true,route_enabled:false,analytics_enabled:true};
  assert.doesNotThrow(()=>checkHealth(ok,body,true));
  assert.throws(()=>checkHealth(ok,{...body,intake_protection:'turnstile'},true));
  assert.throws(()=>checkHealth(new Response('{}'),body,true));assert.throws(()=>checkHealth(ok,{...body,inquiries_enabled:false},false));

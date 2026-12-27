@@ -30,7 +30,7 @@ try{
    row=await query(`SELECT count(*) AS enquiries,
    count(CASE WHEN i.service='moving' THEN 1 END) AS moving,
    count(CASE WHEN i.spam_state='review' THEN 1 END) AS quarantined,
-   count(CASE WHEN i.privacy_version='2026-12-26-v3' AND i.marketing_consent=0 THEN 1 END) AS privacy_ok,
+   count(CASE WHEN i.privacy_version='2026-12-26-v4' AND i.marketing_consent=0 THEN 1 END) AS privacy_ok,
    (SELECT count(*) FROM inquiry_photos p JOIN inquiries q ON q.id=p.inquiry_id WHERE q.name LIKE ?) AS photos,
    (SELECT count(*) FROM notification_outbox o JOIN inquiries q ON q.id=o.inquiry_id WHERE q.name LIKE ? AND o.sent_at IS NOT NULL AND o.provider_id IS NOT NULL AND o.kind='operator') AS operator_accepted,
    (SELECT count(*) FROM notification_outbox o JOIN inquiries q ON q.id=o.inquiry_id WHERE q.name LIKE ? AND o.sent_at IS NOT NULL AND o.provider_id IS NOT NULL AND o.kind='customer') AS customer_accepted

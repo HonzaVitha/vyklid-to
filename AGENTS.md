@@ -51,3 +51,7 @@ Jan schválil převod pouze Zvládnem.to na nový účet Cloudflare (workers.dev
 ## Domovský rozcestník
 
 `home.html` je rozcestník značky pouze pro vyklízení a stěhování (CZ/EN). Předprodukční přístup přes `/home.html` a `/en/home.html`; existující vstup na kalkulačku `/` zůstává zachovaný. Na cílovém apexu `zvladnem.to` servírovat rozcestník na `/` a `/en/`, kalkulačky na jejich subdoménách. Rozcestník musí zůstat noindex a nemá započítávat návštěvu jako vyklízení. Žádné budoucí služby, připojování domény ani změny příjmu bez samostatného schválení.
+
+## Fotografické nacenění (27. 12. 2026)
+
+Jan požádal o nacenění z fotografií pro obě služby. AI navrhuje pouze viditelný objem; cenu vždy počítá společný ceník z potvrzeného nebo ručně upraveného rozsahu, s údaji o přístupu a trase. Bez výslovného souhlasu fotografie analyzovat nelze. Neodesílat adresy, kontakty nebo poznámky do modelu. Zachovat ruční cestu, noindex a vypnutý ostrý příjem; skutečné aktivaci bindingu AI a přejímce patří samostatný krok podle README. Integrační test s maketou modelu a e-mailů není ověřením skutečné přesnosti ani doručení. Nezapisovat modelové odhady jako skutečná měření.

@@ -18,6 +18,11 @@ jobs:
       - run: npm test
       - run: npm run check
       - run: node --check tools/preprod-restore-check.mjs && node --check tools/live-browser-acceptance.mjs && node --check tools/preprod-ops-check.mjs && node --check tools/public-quality-audit.mjs && node --check tools/preprod-isolated-ui.mjs
+      - name: Install isolated browser test dependencies
+        run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - name: TEST photo estimates through both real UI forms (isolated SQLite, simulated providers)
+        run: node tools/photo-browser-test.mjs
 
   deploy-preproduction:
     needs: validate
