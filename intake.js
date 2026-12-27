@@ -1,7 +1,7 @@
 import {translate as t,language,numberLocale} from './i18n.js';
 import {estimate} from './pricing.js';
 import {emitEvent as event,analyticsConsent} from './consent.js';
-import {photoPicker,routeTools} from './intake-extras.js';
+import {photoPicker,photoEstimateTools,routeTools} from './intake-extras.js';
 import {verificationFailure,verificationOptions} from './turnstile-ui.js';
 import {PHONE_PATTERN,normalizePhone,postcodeError} from './validation.js';
 
@@ -12,7 +12,7 @@ const receipt=document.getElementById(moving?'moving-receipt':'receipt');
 if(moving)form.querySelector('button[type=submit]').after(receipt);
 const live=document.getElementById(moving?'moving-live':'live-inquiry');
 const widgetElement=document.getElementById(moving?'moving-turnstile':'turnstile');
-let config=null,widget=null,busy=false,complete=false,proofReady=false,quoteValid=!moving,photoControl=null,routeControl=false,initializing=false,scriptPromise=null,guardToken=null,guardExpires=0,guardPromise=null,onConfigReady=()=>{};
+let config=null,widget=null,busy=false,complete=false,proofReady=false,quoteValid=!moving,photoControl=null,photoAnalysis=null,routeControl=false,initializing=false,scriptPromise=null,guardToken=null,guardExpires=0,guardPromise=null,onConfigReady=()=>{};
 send.disabled=true;send.classList.add('intake-send');
 receipt.classList.add('intake-status');
 const status=(message,state='info')=>{receipt.textContent=t(message);receipt.dataset.state=state;};
@@ -84,7 +84,7 @@ function scope(){
  return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:false,locality:value('locality'),address:value('address')};
 }
 function allowedService(){const id=moving?'moving':document.querySelector('.option.active').dataset.type;return config?.services.includes(id);}
-function updateSend(){send.disabled=busy||photoControl?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid;if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
+function updateSend(){send.disabled=busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid;if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
 
 if(moving){
  const movingShareFields=['size','fill','km','floor0','lift0','floor1','lift1'];
@@ -182,6 +182,18 @@ async function initialize(){
   const response=await fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw Error();
   const cfg=await response.json();
+  if(cfg.photo_estimate_enabled===true&&!photoControl){
+   const anchor=field(moving?'size':'volume').closest('label');
+   const photoChanged=()=>{photoAnalysis?.sync();updateSend();};
+   photoControl=photoPicker(anchor,photoChanged,true);
+   const selectedService=()=>moving?'moving':document.querySelector('.option.active').dataset.type;
+   photoAnalysis=photoEstimateTools(photoControl,selectedService,suggestion=>{
+    if(moving){field('size').selectedIndex=suggestion.size;field('fill').selectedIndex=suggestion.fill;}
+    else{field('volume').value=String(suggestion.size);field('fill').value=String(suggestion.fill);}
+    field(moving?'size':'volume').dispatchEvent(new Event('change',{bubbles:true}));
+   },updateSend);
+   if(!moving)document.querySelectorAll('.option').forEach(button=>button.addEventListener('click',photoChanged));
+  }
   if(!cfg.inquiries_enabled||!cfg.privacy_version)throw Error();
   cfg.intake_protection=cfg.intake_protection||'turnstile';
   if(!['guard','turnstile'].includes(cfg.intake_protection)||cfg.intake_protection==='turnstile'&&!cfg.turnstile_site_key)throw Error();
@@ -243,7 +255,7 @@ async function stableKey(payload){
 }
 async function submit(e){
  e.preventDefault();
- if(busy||photoControl?.busy||complete)return;
+ if(busy||photoControl?.busy||photoAnalysis?.busy||complete)return;
  if(!config||!allowedService()){updateSend();return;}
  validatePhone();validatePostcode();
  if(!postcode.reportValidity())return;
@@ -255,7 +267,7 @@ async function submit(e){
  if(!token){status(t('Počkejte prosím na dokončení ověření proti spamu.'),'error');return;}
  if(!consent.checked){status(t('Potvrďte seznámení s informacemi o zpracování údajů.'),'error');consent.focus();return;}
  const payload={...scope(),language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:value('note'),timing:moving?['asap','week','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked').value,privacy_ack:true,privacy_version:config.privacy_version,website:form.elements.website.value};
- if(photoControl?.photos.length)payload.photos=photoControl.photos;
+ if(config.photos_enabled===true&&photoControl?.photos.length){payload.photos=photoControl.photos;if(photoAnalysis?.applied)payload.photo_estimate=photoAnalysis.applied;}
  Object.assign(payload,analyticsConsent());
  payload.date=payload.timing==='specific'?value('date'):null;
  busy=true;updateSend();status(t('Odesíláme poptávku…'));

@@ -88,3 +88,10 @@ Jan schválil převod pouze Zvládnem.to na nový účet Cloudflare (workers.dev
 
 - 26.12.2026: Jan schválil v zákaznickém textu stěhování pouze větu „Zkušenosti se stěhováním máme už od roku 2012.“ a její anglický překlad; hodnocení, veřejné odkazy a zákonné identifikační údaje v patičce zachovány. Dřívější formulace s rokem 2005 je historická a již se na této stránce nepoužívá.
 
+
+## Fotografické nacenění (pilot, 27. 12. 2026)
+
+- Obě zákaznické kalkulačky mohou po samostatném souhlasu použít nejvýše dvě zmenšené fotografie různých věcí. Cloudflare Workers AI (Moondream 3.1) navrhne rozmezí viditelného objemu, nikoli cenu. Návrh zaokrouhlujeme na existující podporovaný kalkulační rozsah, zákazník jej potvrdí nebo upraví a doplní přístup a trasu. Z prostředků AI neodvozujeme skryté věci, závaznou cenu, volnou kapacitu ani provizi.
+- Skutečná cena se nadále počítá na serveru stávající verzí ceníku. Podepsaný původní odhad je po odeslání s původními fotografiemi uložen v existujícím `scope_json`, zobrazen v administraci a zmíněn v notifikacích. Analýza samotná poptávku nevytvoří; při chybě zůstává ruční kalkulačka.
+- **Výchozí stav vypnuto.** Pro izolovaný pilot je potřeba na schváleném Workeru binding `AI` (Wrangler `"ai":{"binding":"AI"}`), `PHOTO_ESTIMATE_ENABLED="true"`, DB a stávající ochrana guard. Při zapnutém příjmu vyžaduje rovněž `PHOTOS_ENABLED="true"`. Běžný deploy nové bindingy nepřidává; jeho stávající ochrana zastaví nečekanou změnu konfigurace. Před zapnutím ověřit model, dostupný rozpočet, podmínky zpracování fotografií a provést pilot se syntetickými nebo vlastními TEST fotografiemi. Službu nelze označit za přijatou na základě simulovaného modelu. Po dosažení limitu (4 analýzy/IP/h, 12 celkem/h, 30 celkem/den) je dostupná ruční kalkulačka. Vypnutí flagu obnoví standardní cestu.
+- Testy: `npm test`, `npm run check`, `node tools/photo-browser-test.mjs` (Playwright; izolované SQLite, simulace inference a e-mailů; žádné skutečné poptávky). Před ostrým spuštěním samostatná skutečná UI přejímka s modelem, D1 a ověřením doručení, 5+5, TEST.

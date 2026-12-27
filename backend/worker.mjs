@@ -1,6 +1,7 @@
 import {portal,identity} from './portal.mjs';
 import {STAFF_HTML,STAFF_JS} from './staff-ui.mjs';
 import {normalizePhotos} from './photos.mjs';
+import {photoEstimateReady,photoRequest,analyzePhotos,verifyPhotoEstimate} from './photo-estimate.mjs';
 import {mapyReady,mapyRequest,fetchMapy} from './mapy.mjs';
 import {metricsReady,metricEvent,metricStatement,sourceMetricStatement,METRICS_POLICY} from './metrics.mjs';
 import {estimate} from '../pricing.js';
@@ -8,7 +9,7 @@ import {deliverNotifications} from './notifications.mjs';
 import {normalizePhone,postcodeError} from '../validation.js';
 import {GUARD_TTL_MS,protectionMode,guardReady,uuid,guardKey,riskReasons} from './intake-guard.mjs';
 export {estimate,deliverNotifications};
-export const PRIVACY_VERSION='2026-12-26-v3';
+export const PRIVACY_VERSION='2026-12-26-v4';
 export function serviceSubdomainPath(host,path){
  if(['zvladnem.to','www.zvladnem.to'].includes(host))return path==='/en/'||path==='/en'?'/en/home':path==='/'?'/home':path;
  if(host==='stehovani.zvladnem.to')return path==='/en/'?'/en/stehovani.html':path==='/'?'/stehovani.html':path;
@@ -66,12 +67,12 @@ export default {
    if(req.method!=='GET'||!await identity(req,env))return json({error:'Přihlášení vyžadováno.'},401);
    return new Response(u.pathname.endsWith('.js')?STAFF_JS:STAFF_HTML,{headers:{'Content-Type':u.pathname.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
-  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,services:[...liveServices],photos_enabled:photosReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:METRICS_POLICY});
+  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,services:[...liveServices],photos_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:METRICS_POLICY});
   if(u.pathname==='/agent-info.json'){
    const catalog=await (await env.ASSETS.fetch(req)).json();
    const enabled=ready(env);
    catalog.status=enabled?'preproduction':'preproduction_setup';
-   catalog.actions={...catalog.actions,live_api:true,live_booking:false,inquiry_submission:enabled,attachments:photosReady(env),automatic_route:mapyReady(env),first_party_metrics:metricsReady(env)};
+   catalog.actions={...catalog.actions,live_api:true,live_booking:false,inquiry_submission:enabled,attachments:photosReady(env),photo_estimate:photoEstimateReady(env),automatic_route:mapyReady(env),first_party_metrics:metricsReady(env)};
    catalog.health_url='/api/health';
    catalog.services=catalog.services.map(service=>({...service,status:['clearance','moving'].includes(service.id)?(enabled?'inquiries_enabled':'intake_setup'):'planned'}));
    if(['zvladnem.to','www.zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to'].includes(u.hostname)){
@@ -88,7 +89,7 @@ export default {
    if(headers.get('Content-Type')?.includes('text/html'))headers.set('Cache-Control','no-cache');
    return new Response(res.body,{status:res.status,headers});
   }
-  if(!['/api/inquiries','/api/inquiry-session','/api/estimate','/api/address-suggest','/api/route','/api/metrics'].includes(u.pathname))return json({error:'Nenalezeno.'},404);
+  if(!['/api/inquiries','/api/inquiry-session','/api/estimate','/api/photo-estimate','/api/address-suggest','/api/route','/api/metrics'].includes(u.pathname))return json({error:'Nenalezeno.'},404);
   if(req.method!=='POST')return json({error:'Použijte POST.'},405,{Allow:'POST'});
   if(req.headers.get('Origin')!==u.origin)return json({error:'Nepovolený původ požadavku.'},403);
   if(!req.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'Je vyžadován JSON.'},415);
@@ -96,7 +97,7 @@ export default {
   try{
    const reader=req.body?.getReader();let size=0,chunks=[];
    if(!reader)throw Error();
-   while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>(u.pathname==='/api/inquiries'&&photosReady(env)?600000:16000)){await reader.cancel();return json({error:'Příliš velký požadavek.'},413)}chunks.push(value)}
+   while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>((u.pathname==='/api/inquiries'&&photosReady(env)||u.pathname==='/api/photo-estimate'&&photoEstimateReady(env))?600000:16000)){await reader.cancel();return json({error:'Příliš velký požadavek.'},413)}chunks.push(value)}
    x=JSON.parse(await new Blob(chunks).text());
    if(!x||typeof x!=='object'||Array.isArray(x))throw Error();
   }catch{return json({error:'Neplatný požadavek.'},400)}
@@ -110,6 +111,18 @@ export default {
     await env.DB.prepare('INSERT INTO intake_guard_sessions(token_hash,host,issued_ms,expires_ms) VALUES (?,?,?,?)').bind(tokenHash,u.hostname,now,now+GUARD_TTL_MS).run();
     return json({token,ttl_ms:GUARD_TTL_MS},201);
    }catch{return json({error:'Online odesílání je nyní nedostupné. Vyplněné údaje ponechte na stránce a zkuste znovu načíst připojení.'},503)}
+  }
+  if(u.pathname==='/api/photo-estimate'){
+   if(!photoEstimateReady(env))return json({error:'Nacenění z fotografií nyní není dostupné.'},503);
+   let photos;try{photos=photoRequest(x)}catch(e){return json({error:e.message},400)}
+   try{
+    const hour=Math.floor(Date.now()/3600000),day=Math.floor(Date.now()/86400000),ip=req.headers.get('CF-Connecting-IP')||'unknown';
+    const bucket=await guardKey(env.INTAKE_GUARD_SECRET,'photo-ai-ip',ip+'|'+hour);
+    if(!await limit(env.DB,'photo-ai:'+bucket,4)||!await limit(env.DB,'photo-ai:global:'+hour,12))return json({error:'Limit analýz byl dosažen. Použijte běžnou kalkulačku.'},429,{'Retry-After':'3600'});
+    const daily=await env.DB.prepare("INSERT INTO intake_rate_limits(bucket,count,expires_at) VALUES (?,1,datetime('now','+1 day')) ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count").bind('photo-ai:day:'+day).first();
+    if(daily.count>30)return json({error:'Denní limit analýz byl dosažen. Použijte běžnou kalkulačku.'},429,{'Retry-After':'3600'});
+    return json(await analyzePhotos(x,env,photos));
+   }catch{return json({error:'Z fotografií se nepodařilo spolehlivě odhadnout rozsah. Použijte běžnou kalkulačku.'},422)}
   }
   if(u.pathname==='/api/estimate'){try{return json(estimate(x))}catch{return json({error:'Zkontrolujte rozsah kalkulace.'},400)}}
   if(u.pathname==='/api/address-suggest'||u.pathname==='/api/route'){
@@ -137,7 +150,7 @@ export default {
   if(x.website)return json({error:'Ověření proti spamu selhalo.'},400);
   if(typeof x.request_key!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x.request_key))return json({error:'Neplatný identifikátor odeslání.'},400);
   let data,photos;
-  try{data=normalizeInquiry(x);photos=normalizePhotos(x.photos,photosReady(env));if(photos.length)data.scope.photo_count=photos.length;}catch(e){return json({error:e.message},400)}
+  try{data=normalizeInquiry(x);photos=normalizePhotos(x.photos,photosReady(env));if(photos.length)data.scope.photo_count=photos.length;const analysis=await verifyPhotoEstimate(x.photo_estimate,data.service,photos,env);if(analysis)data.scope.photo_estimate=analysis;}catch(e){return json({error:e.message},400)}
   try{
    // Changing the UI language must not create another job or invalidate an otherwise identical retry.
    const fingerprintData={...data,scope:{...data.scope}};delete fingerprintData.scope.language;

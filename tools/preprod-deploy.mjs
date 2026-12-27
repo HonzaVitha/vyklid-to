@@ -64,7 +64,7 @@ export function makeConfig(dbId){
 }
 export function checkHealth(response,body,after){
  ensure(response.ok&&/\bnoindex\b/i.test(response.headers.get('x-robots-tag')||'')&&body?.status==='ok'&&body.inquiries_enabled===true,'Preproduction health/noindex check failed.');
- if(after)ensure(body.release==='preproduction-operations-1'&&body.intake_protection==='guard'&&body.turnstile_site_key===null&&body.privacy_version==='2026-12-26-v3'&&body.photos_enabled===true&&body.route_enabled===false&&body.analytics_enabled===true,'Unexpected new release or feature state.');
+ if(after)ensure(body.release==='preproduction-operations-1'&&body.intake_protection==='guard'&&body.turnstile_site_key===null&&body.privacy_version==='2026-12-26-v4'&&body.photos_enabled===true&&body.route_enabled===false&&body.analytics_enabled===true,'Unexpected new release or feature state.');
 }
 
 // Workers Assets canonicalizes .html to extensionless paths. Keep strict redirect rejection.

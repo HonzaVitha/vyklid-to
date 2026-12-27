@@ -1,0 +1,92 @@
+// TEST only: real browser -> actual Worker -> isolated SQLite -> mocked mail/model.
+// Never uses a real provider, domain, customer, supplier, production D1 or secret.
+import {createRequire} from 'node:module';
+const {chromium}=createRequire(import.meta.url)('playwright');
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,readdirSync} from 'node:fs';
+import {createServer} from 'node:http';
+import {resolve,extname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';
+import worker from '../backend/worker.mjs';
+import {deliverNotifications} from '../backend/notifications.mjs';
+import {TEST_JPEG} from '../backend/test-photo-fixture.mjs';
+const root=fileURLToPath(new URL('../backend/public/',import.meta.url));
+const sql=new DatabaseSync(':memory:');
+for(const f of readdirSync(new URL('../backend/migrations/',import.meta.url)).sort())sql.exec(readFileSync(new URL('../backend/migrations/'+f,import.meta.url),'utf8'));
+const DB={prepare(q){let args=[];const s={bind(...a){args=a;return s;},async first(){return sql.prepare(q).get(...args)||null},async all(){return {results:sql.prepare(q).all(...args)}},async run(){return {meta:{changes:Number(sql.prepare(q).run(...args).changes)}}},runSync(){return sql.prepare(q).run(...args)}};return s},async batch(stmts){sql.exec('BEGIN');try{const results=stmts.map(s=>({meta:{changes:Number(s.runSync().changes)}}));sql.exec('COMMIT');return results}catch(e){sql.exec('ROLLBACK');throw e}}};
+const MIME={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.png':'image/png','.jpg':'image/jpeg'};
+let aiCalls=0;
+const env={DB,INTAKE_PROTECTION:'guard',INTAKE_GUARD_SECRET:'isolated-test-key-only-never-use-in-production',PHOTO_ESTIMATE_ENABLED:'true',METRICS_ENABLED:'true',PHOTOS_ENABLED:'true',INQUIRIES_ENABLED:'true',MAIL_API_KEY:'never-sent',MAIL_FROM:'TEST <test@example.invalid>',OPERATOR_EMAIL:'operator@example.invalid',PRIVACY_URL:'/privacy.html',AI:{run:async(_model,input)=>{assert.match(input.image,/^data:image\/jpeg;base64,/);aiCalls++;return {answer:JSON.stringify({usable:true,review:false,low_m3:3,high_m3:5})}}},ASSETS:{fetch:async req=>{
+ const path=new URL(req.url).pathname;const name=resolve(root,'.'+path+(path.endsWith('/')?'index.html':extname(path)?'':'.html'));
+ if(!name.startsWith(root))return new Response('Not found',{status:404});
+ try{return new Response(readFileSync(name),{headers:{'Content-Type':MIME[extname(name)]||'application/octet-stream'}})}catch{return new Response('Not found',{status:404})}
+}}};
+const server=createServer(async(req,res)=>{
+ try{
+  const chunks=[];for await(const c of req)chunks.push(c);
+  const headers=new Headers();for(const [k,v] of Object.entries(req.headers))if(typeof v==='string')headers.set(k,v);
+  // Distinct fictitious test clients exercise real rate limiting, no production exceptions.
+  headers.set('CF-Connecting-IP','192.0.2.'+(Number(headers.get('X-Local-Test-Client'))||1));
+  const result=await worker.fetch(new Request('http://127.0.0.1:'+server.address().port+req.url,{method:req.method,headers,...(req.method==='POST'?{body:Buffer.concat(chunks)}:{})}),env);
+  res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));
+ }catch(e){console.error(e.message);res.writeHead(500);res.end('TEST failure');}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const site='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})});
+const results=[];
+async function scenario(i){
+ const moving=i<5,en=i===4||i===9,mobile=i%2===0,service=moving?'moving':['item','flat','house','cellar','flat'][i-5];
+ const n=String(i+1).padStart(2,'0'),ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,locale:en?'en-GB':'cs-CZ',timezoneId:'Europe/Prague',extraHTTPHeaders:{'X-Local-Test-Client':String(i+1)}});
+ const p=await ctx.newPage();p.setDefaultTimeout(15000);
+ try{
+  await p.goto(site+(en?'/en':'')+(moving?'/stehovani.html':'/'));
+  const prompt=p.locator('.privacy-prompt');await prompt.getByRole('button',{name:en?'Essential only':'Pouze nezbytné',exact:true}).click();
+  if(!moving)await p.locator('.option[data-type="'+service+'"]').click();
+  await p.locator('#photo-estimate').waitFor();
+  const field=name=>p.locator(moving?'#moving [name="'+name+'"]':'#'+name);
+  await p.locator('input[type=file]').setInputFiles({name:'TEST-foto.jpg',mimeType:'image/jpeg',buffer:Buffer.from(TEST_JPEG,'base64')});
+  await p.locator('.photo-previews img').waitFor();
+  assert.ok(await p.locator('#photo-analyze').isDisabled());
+  await p.locator('#photo-ai-consent').check();
+  const [analysis]=await Promise.all([p.waitForResponse(r=>r.url()===site+'/api/photo-estimate'),p.locator('#photo-analyze').click()]);
+  assert.equal(analysis.status(),200);
+  const quote=await analysis.json();assert.equal(quote.low_m3,3);
+  await p.locator('#photo-use').click();
+  if(moving){
+   assert.equal(await field('size').evaluate(e=>e.selectedIndex),quote.suggestion.size);
+   await field('locality').selectOption('trebon');await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka Budějovice');await field('km').fill(String(20+i*10));
+   await p.locator('#moving button.cta').first().click();await p.locator('#moving-live').waitFor();
+   await field('customer').fill('TEST PHOTO '+n);await field('postcode').fill('37901');
+  }else{
+   assert.equal(Number(await field('volume').inputValue()),quote.suggestion.size);
+   await field('locality').selectOption('trebon');await field('postcode').fill('37901');await p.locator('#next').click();
+   await field('name').fill('TEST PHOTO '+n);await field('address').fill('TEST Třeboň');
+  }
+  await field('phone').fill('+420 000 200 '+String(i+1).padStart(3,'0'));await field('email').fill('test'+n+'@example.invalid');await field('note').fill('TEST PHOTO '+n+' – neprovádět zakázku.');
+  await (moving?field('privacy'):p.locator('#privacy-ack')).check();
+  await p.waitForTimeout(2100);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'horizontal overflow');
+  const btn=moving?p.locator('#moving-send'):p.locator('#result button[type=submit]');
+  const [response]=await Promise.all([p.waitForResponse(r=>r.url()===site+'/api/inquiries'),btn.click()]);
+  const body=await response.json();assert.equal(response.status(),201,JSON.stringify(body));assert.equal(body.review_pending,false);
+  await p.locator((moving?'#moving-receipt':'#receipt')+'[data-state=success]').waitFor();
+  const row=sql.prepare('SELECT * FROM inquiries WHERE id=?').get(body.inquiry_id);
+  const scope=JSON.parse(row.scope_json);assert.equal(scope.photo_count,1);assert.equal(scope.photo_estimate.method,'ai_photo_v1');assert.equal(scope.photo_estimate.low_m3,3);assert.ok(row.estimate_min_czk>0);
+  results.push(n+' '+service+' '+(en?'EN':'CZ')+' '+(mobile?'mobile':'desktop')+' '+row.estimate_min_czk+'–'+row.estimate_max_czk+' Kč');console.log('PASS TEST',results.at(-1));
+ }finally{await ctx.close();}
+}
+try{
+ // Small groups keep the local browser and guard test representative.
+ for(let i=0;i<10;i+=2)await Promise.all([scenario(i),scenario(i+1)]);
+ assert.equal(aiCalls,10);assert.equal(sql.prepare('SELECT count(*) n FROM inquiries').get().n,10);
+ assert.equal(sql.prepare('SELECT count(*) n FROM inquiry_photos').get().n,10);
+ assert.equal(sql.prepare('SELECT count(*) n FROM notification_outbox').get().n,20);
+ const mails=[];for(let i=0;i<2;i++)await deliverNotifications(env,async(_url,options)=>{mails.push(JSON.parse(options.body));return Response.json({id:'TEST-'+mails.length})});
+ assert.equal(mails.length,20);
+ assert.equal(mails.filter(m=>m.attachments?.length===1).length,10);
+ assert.ok(mails.every(m=>/TEST PHOTO/.test(m.text)));
+ assert.equal(sql.prepare('SELECT count(*) n FROM notification_outbox WHERE sent_at IS NOT NULL').get().n,20);
+ console.log('PASS: 10/10 UI enquiries (5+5), 10 private photos, 20/20 mock mail deliveries. AI and mail providers mocked; no production requests.');
+}finally{await browser.close();await new Promise(r=>server.close(r));sql.close()}

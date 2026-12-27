@@ -27,7 +27,7 @@ export function inquirySummary(row,language='cs'){
   'Služba: '+(services[row.service]||row.service),...(s.language==='en'?['Jazyk komunikace: angličtina']:[]),'Jméno: '+row.name,'Telefon: '+row.phone,
   'E-mail: '+(row.email||'neuveden'),'PSČ: '+row.postcode,'Lokalita: '+(s.locality||'jiná / neuvedena'),
   'Požadovaný termín: '+timing[row.timing]+(row.preferred_date?' – '+row.preferred_date:''),
-  ...scope,'Orientační cena: '+row.estimate_min_czk.toLocaleString('cs-CZ')+'–'+row.estimate_max_czk.toLocaleString('cs-CZ')+' Kč',
+  ...scope,...(s.photo_estimate?['Odhad z fotografií: '+s.photo_estimate.low_m3+'–'+s.photo_estimate.high_m3+' m³ (rozsah potvrdil zákazník; ověřit při nacenění)']:[]),'Orientační cena: '+row.estimate_min_czk.toLocaleString('cs-CZ')+'–'+row.estimate_max_czk.toLocaleString('cs-CZ')+' Kč',
   'Cenu, dopravu, daňový režim a dostupnost termínu je nutné individuálně potvrdit.',
   'Poznámka: '+(row.note||'bez poznámky'),...(s.photo_count?['Počet přiložených fotografií: '+s.photo_count]:[]),'Verze kalkulace: '+row.pricing_version,
   'Informace o ochraně údajů: '+row.privacy_version
@@ -58,7 +58,7 @@ function englishSummary(row){
   'Enquiry reference: '+row.inquiry_id,'Received: '+row.created_at+' UTC',
   'Service: '+(service[row.service]||row.service),'Name: '+row.name,'Phone: '+row.phone,
   'Email: '+(row.email||'not provided'),'Postcode: '+row.postcode,'Area: '+(postalCodes[s.locality]?.name||s.locality||'other / not specified').replace(/^Praha (\d+)$/,'Prague $1'),
-  'Preferred timing: '+dates[row.timing]+(row.preferred_date?' – '+row.preferred_date:''),...details,
+  'Preferred timing: '+dates[row.timing]+(row.preferred_date?' – '+row.preferred_date:''),...details,...(s.photo_estimate?['Photo-based estimate: '+s.photo_estimate.low_m3+'–'+s.photo_estimate.high_m3+' m³ (customer-confirmed scope; verify individually)']:[]),
   'Estimated price: '+row.estimate_min_czk.toLocaleString('en-GB')+'–'+row.estimate_max_czk.toLocaleString('en-GB')+' CZK',
   'The price, transport, applicable taxes and availability must be confirmed individually.',
   'Notes: '+(row.note||'none'),...(s.photo_count?['Number of attached photos: '+s.photo_count]:[]),'Pricing version: '+row.pricing_version,'Privacy information version: '+row.privacy_version
