@@ -51,3 +51,7 @@ Jan schválil převod pouze Zvládnem.to na nový účet Cloudflare (workers.dev
 ## Domovský rozcestník
 
 `home.html` je rozcestník značky pouze pro vyklízení a stěhování (CZ/EN). Předprodukční přístup přes `/home.html` a `/en/home.html`; existující vstup na kalkulačku `/` zůstává zachovaný. Na cílovém apexu `zvladnem.to` servírovat rozcestník na `/` a `/en/`, kalkulačky na jejich subdoménách. Rozcestník musí zůstat noindex a nemá započítávat návštěvu jako vyklízení. Žádné budoucí služby, připojování domény ani změny příjmu bez samostatného schválení.
+
+## 27. 12. 2026 – příprava lead kampaní F2
+
+Jan požádal o samostatné kampaně vyklízení a stěhování: první návštěva, popup po 15 s bez rušení kalkulačky, jednorázový 10% poukaz na 14 dní, e-mail na vyžádání a až čtyři následná obchodní sdělení po samostatném potvrzeném marketingovém souhlasu. CZ/EN texty a izolovaná pravidla viz `backend/lead-campaigns.mjs`; bezpečné napojení a přejímka viz `docs/lead-campaigns.md`. V přípravné větvi nic neposílat a nenabízet neověřenou slevu. Nezvyšovat referenční cenu pouze k vytvoření zdánlivé slevy. Nezasahovat do ostrého příjmu, cen, D1 migrací ani marketingu bez přejímky a schválení; F1 zůstává prioritou. Další kroky evidovat v jediném živém plánu.
