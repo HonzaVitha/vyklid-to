@@ -46,6 +46,24 @@ test('TEST: Worker checks origin, flag, consent, rate budget and real model erro
  for(let i=0;i<4;i++){const res=await worker.fetch(req(data),e,{});assert.equal(res.status,200);assert.equal((await res.json()).binding,false)}
  assert.equal((await worker.fetch(req(data),e,{})).status,429);assert.equal(calls,4);
 });
+test('TEST: ten distinct images require explicit nonoverlap and consume ten image budget units',async t=>{
+ const binary=atob(TEST_JPEG),at=binary.indexOf('\xff\xdb')+5;
+ assert.ok(at>4);
+ const photos=Array.from({length:10},(_,i)=>btoa(binary.slice(0,at)+String.fromCharCode(10+i)+binary.slice(at+1)));
+ assert.throws(()=>photoRequest({...data,photos,separate_views:false}));
+ assert.throws(()=>photoRequest({...data,photos:[...photos,photos[0]],separate_views:true}));
+ assert.equal(photoRequest({...data,photos,separate_views:true}).length,10);
+ const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());
+ sql.exec("CREATE TABLE intake_rate_limits(bucket TEXT PRIMARY KEY,count INTEGER,expires_at TEXT)");
+ const DB={prepare(q){return {bind(...args){return {first:async()=>sql.prepare(q).get(...args)}}}}};let calls=0;
+ const e={...env,DB,AI:{run:async()=>{calls++;return fixture()}}};
+ const day=Math.floor(Date.now()/86400000);
+ sql.prepare("INSERT INTO intake_rate_limits VALUES(?,?,datetime('now','+1 day'))").run('photo-ai:images:day:'+day,50);
+ const req=x=>new Request('https://test.example/api/photo-estimate',{method:'POST',headers:{Origin:'https://test.example','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify(x)});
+ const r=await worker.fetch(req({...data,photos,separate_views:true}),e,{});assert.equal(r.status,200);assert.equal((await r.json()).low_m3,30);
+ assert.equal((await worker.fetch(req(data),e,{})).status,429);assert.equal(calls,10);
+ assert.equal(sql.prepare('SELECT count FROM intake_rate_limits WHERE bucket=?').get('photo-ai:images:day:'+day).count,60);
+});
 test('TEST: privacy disclosure is translated in both languages',()=>{
  const privacy=readFileSync(new URL('../privacy.html',import.meta.url),'utf8');
  assert.match(privacy,/Volitelné nacenění pomocí AI/);

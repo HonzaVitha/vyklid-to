@@ -10,7 +10,7 @@ const fail=()=>{throw Error('Z fotografií se nepodařilo spolehlivě odhadnout 
 const round=x=>Math.round(x*10)/10;
 const valid=(low,high)=>typeof low==='number'&&typeof high==='number'&&Number.isFinite(low)&&Number.isFinite(high)&&low>=.1&&high>=low&&high<=96;
 export function photoRequest(x){
- if(!services.has(x?.service)||x.photo_ai_consent!==true||!Array.isArray(x.photos)||!x.photos.length||x.photos.length===2&&x.separate_views!==true)throw Error('Potvrďte zpracování fotografií a použijte různé pohledy na různé věci.');
+ if(!services.has(x?.service)||x.photo_ai_consent!==true||!Array.isArray(x.photos)||!x.photos.length||x.photos.length>1&&x.separate_views!==true)throw Error('Potvrďte zpracování fotografií a potvrďte, že každý snímek zachycuje jiné věci.');
  const photos=normalizePhotos(x.photos,true);
  if(new Set(photos).size!==photos.length)throw Error('Stejnou fotografii přiložte pouze jednou.');
  return photos;
@@ -30,7 +30,8 @@ async function signature(secret,service,record,photos){
  return guardKey(secret,'photo-estimate-v1',JSON.stringify([service,record.low_m3,record.high_m3,...await Promise.all(photos.map(imageHash))]));
 }
 export async function analyzePhotos(x,env,photos=photoRequest(x)){
- const estimates=await Promise.all(photos.map(async image=>parsePhotoAnswer(await env.AI.run(PHOTO_MODEL,{task:'query',image:'data:image/jpeg;base64,'+image,question:question(x.service),reasoning:false,temperature:0,max_tokens:160}))));
+ const estimates=[];
+ for(let i=0;i<photos.length;i+=5)estimates.push(...await Promise.all(photos.slice(i,i+5).map(async image=>parsePhotoAnswer(await env.AI.run(PHOTO_MODEL,{task:'query',image:'data:image/jpeg;base64,'+image,question:question(x.service),reasoning:false,temperature:0,max_tokens:160})))));
  const low_m3=round(estimates.reduce((n,r)=>n+r.low_m3,0)),high_m3=round(estimates.reduce((n,r)=>n+r.high_m3,0));
  if(!valid(low_m3,high_m3))fail();
  const suggestion=suggestPhotoScope(x.service,(low_m3+high_m3)/2);

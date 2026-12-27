@@ -55,3 +55,7 @@ Jan schválil převod pouze Zvládnem.to na nový účet Cloudflare (workers.dev
 ## Fotografické nacenění (27. 12. 2026)
 
 Jan požádal o nacenění z fotografií pro obě služby. AI navrhuje pouze viditelný objem; cenu vždy počítá společný ceník z potvrzeného nebo ručně upraveného rozsahu, s údaji o přístupu a trase. Bez výslovného souhlasu fotografie analyzovat nelze. Neodesílat adresy, kontakty nebo poznámky do modelu. Zachovat ruční cestu, noindex a vypnutý ostrý příjem; skutečné aktivaci bindingu AI a přejímce patří samostatný krok podle README. Integrační test s maketou modelu a e-mailů není ověřením skutečné přesnosti ani doručení. Nezapisovat modelové odhady jako skutečná měření.
+
+27. 12. 2026: Jan požaduje více fotografií; nový limit je 10 na poptávku v obou službách. Přidávání po dávkách, při překryvu ruční kalkulačka, maximálně 60 volání modelu za den. Migrace 0102 vyžaduje samostatný souhlas a ověření dat před/po, neprovádět v ostré databázi ani bez schválení.
+
+27. 12. 2026 (pozdější rozhodnutí): pouze sběr fotografií 1–10 a individuální nacenění Jan + asistent. AI binding a flag zatím vypnuté. V obou službách volitelná samostatná cesta foto-poptávky bez ceny, množství a automatického odhadu; vyžaduje e-mail a alespoň jednu fotografii. Operátor obdrží přílohy; zákazník jen potvrzení bez nabídky. Nabídku připravit a odeslat až po Janově schválení.

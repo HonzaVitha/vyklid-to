@@ -12,7 +12,7 @@ const receipt=document.getElementById(moving?'moving-receipt':'receipt');
 if(moving)form.querySelector('button[type=submit]').after(receipt);
 const live=document.getElementById(moving?'moving-live':'live-inquiry');
 const widgetElement=document.getElementById(moving?'moving-turnstile':'turnstile');
-let config=null,widget=null,busy=false,complete=false,proofReady=false,quoteValid=!moving,photoControl=null,photoAnalysis=null,routeControl=false,initializing=false,scriptPromise=null,guardToken=null,guardExpires=0,guardPromise=null,onConfigReady=()=>{};
+let config=null,widget=null,busy=false,complete=false,proofReady=false,quoteValid=!moving,photoControl=null,photoAnalysis=null,routeControl=false,initializing=false,scriptPromise=null,guardToken=null,guardExpires=0,guardPromise=null,onConfigReady=()=>{},onManualPhotoMode=()=>{},manualPhotoCheck=null;
 send.disabled=true;send.classList.add('intake-send');
 receipt.classList.add('intake-status');
 const status=(message,state='info')=>{receipt.textContent=t(message);receipt.dataset.state=state;};
@@ -84,7 +84,8 @@ function scope(){
  return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:false,locality:value('locality'),address:value('address')};
 }
 function allowedService(){const id=moving?'moving':document.querySelector('.option.active').dataset.type;return config?.services.includes(id);}
-function updateSend(){send.disabled=busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid;if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
+const manualPhotoActive=()=>manualPhotoCheck?.checked===true;
+function updateSend(){send.disabled=manualPhotoActive()&&!photoControl?.photos.length||busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid;if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
 
 if(moving){
  const movingShareFields=['size','fill','km','floor0','lift0','floor1','lift1'];
@@ -127,6 +128,7 @@ if(moving){
  const result=document.getElementById('result');
  const renderQuote=()=>{
   result.replaceChildren();
+  if(manualPhotoActive()){quoteValid=field('km').validity.valid;result.textContent=language==='en'?'We will review your photos and send an individual quote by email.':'Fotografie projdeme a individuální nabídku pošleme e-mailem.';updateSend();return quoteValid;}
   let quote;try{if(!field('km').validity.valid)throw Error();quote=estimate(scope());}catch{
    quoteValid=false;result.textContent=t('Zkontrolujte rozsah, vzdálenost (0 až 1 500 km) a přístup do obou míst. Odhad nyní nelze vypočítat.');updateSend();return false;
   }
@@ -153,8 +155,12 @@ if(moving){
   e.preventDefault();
   if(!['from','to'].every(name=>field(name).reportValidity())||!['km','date'].every(name=>field(name).reportValidity()))return;
   result.hidden=false;if(!renderQuote())return;
-  event('estimate_completed','moving');if(config)openInquiry();
+  if(!manualPhotoActive())event('estimate_completed','moving');if(config)openInquiry();
   result.focus({preventScroll:true});result.scrollIntoView({block:'nearest'});
+ };
+ onManualPhotoMode=()=>{
+  calculateButton.textContent=manualPhotoActive()?(language==='en'?'Continue to enquiry':'Pokračovat k poptávce'):t('Zjistit orientační cenu →');
+  if(!result.hidden&&!complete)renderQuote();
  };
  calculateButton.addEventListener('click',calculate);
  openingShared();
@@ -185,7 +191,7 @@ async function initialize(){
   if(cfg.photo_estimate_enabled===true&&!photoControl){
    const anchor=field(moving?'size':'volume').closest('label');
    const photoChanged=()=>{photoAnalysis?.sync();updateSend();};
-   photoControl=photoPicker(anchor,photoChanged,true);
+   photoControl=photoPicker(anchor,photoChanged,true,cfg.max_photos===10?10:2);
    const selectedService=()=>moving?'moving':document.querySelector('.option.active').dataset.type;
    photoAnalysis=photoEstimateTools(photoControl,selectedService,suggestion=>{
     if(moving){field('size').selectedIndex=suggestion.size;field('fill').selectedIndex=suggestion.fill;}
@@ -201,7 +207,28 @@ async function initialize(){
   if(privacy.origin!==location.origin)throw Error();
   if(cfg.intake_protection==='turnstile')await loadVerificationScript();
   config=cfg;widgetElement.hidden=cfg.intake_protection==='guard';
-  if(cfg.photos_enabled===true&&!photoControl)photoControl=photoPicker(field('note').closest('label'),updateSend);
+  if(cfg.photos_enabled===true&&!photoControl){
+   const anchor=field(moving?'size':'volume').closest('label');
+   photoControl=photoPicker(anchor,updateSend,false,cfg.max_photos===10?10:2);
+   if(cfg.manual_photo_quote_enabled===true){
+    const label=document.createElement('label');label.className='route-optin';
+    manualPhotoCheck=document.createElement('input');manualPhotoCheck.type='checkbox';manualPhotoCheck.id='manual-photo-mode';
+    label.append(manualPhotoCheck,document.createTextNode(language==='en'?' I want an individual quote from photos by email':' Chci individuální nabídku podle fotografií e-mailem'));
+    const help=document.createElement('p');help.className='small';help.textContent=language==='en'?'Attach at least one photo and enter your email. We review the photos; no automatic price is calculated.':'Přiložte alespoň jednu fotografii a zadejte e-mail. Fotografie osobně projdeme, automatická cena se nevypočítá.';help.hidden=true;
+    photoControl.section.querySelector('legend').after(label,help);
+    const emailLabel=field('email').closest('label'),emailText=emailLabel.firstChild,originalEmail=emailText.textContent;
+    manualPhotoCheck.addEventListener('change',()=>{
+     const manual=manualPhotoActive();help.hidden=!manual;anchor.hidden=manual;field('fill').closest('label').hidden=manual;
+     field('email').required=manual;emailText.textContent=manual?(language==='en'?'Email for your quote':'E-mail pro zaslání nabídky'):originalEmail;
+     if(!moving){
+      const price=document.getElementById('price');price.previousElementSibling.textContent=manual?(language==='en'?'Individual quote':'Individuální nabídka'):(language==='en'?'Estimated price':'Orientační cena');
+      for(const id of ['share','copy'])document.getElementById(id).hidden=manual;
+      document.dispatchEvent(new Event('manual-photo-mode'));
+     }
+     onManualPhotoMode();updateSend();
+    });
+   }
+  }
   if(cfg.route_enabled===true&&!routeControl){routeTools(form,moving);routeControl=true;}
   privacyLink.href=language==='en'?new URL('/en/privacy.html',location.origin).href:privacy.href;consent.required=true;
   if(!moving)live.hidden=false;
@@ -268,6 +295,7 @@ async function submit(e){
  if(!consent.checked){status(t('Potvrďte seznámení s informacemi o zpracování údajů.'),'error');consent.focus();return;}
  const payload={...scope(),language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:value('note'),timing:moving?['asap','week','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked').value,privacy_ack:true,privacy_version:config.privacy_version,website:form.elements.website.value};
  if(config.photos_enabled===true&&photoControl?.photos.length){payload.photos=photoControl.photos;if(photoAnalysis?.applied)payload.photo_estimate=photoAnalysis.applied;}
+ if(manualPhotoActive()){if(!payload.photos?.length){status(language==='en'?'Attach at least one photo.':'Přiložte alespoň jednu fotografii.','error');return;}payload.manual_photo_quote=true;delete payload.size;delete payload.fill;}
  Object.assign(payload,analyticsConsent());
  payload.date=payload.timing==='specific'?value('date'):null;
  busy=true;updateSend();status(t('Odesíláme poptávku…'));
