@@ -88,3 +88,7 @@ Jan schválil převod pouze Zvládnem.to na nový účet Cloudflare (workers.dev
 
 - 26.12.2026: Jan schválil v zákaznickém textu stěhování pouze větu „Zkušenosti se stěhováním máme už od roku 2012.“ a její anglický překlad; hodnocení, veřejné odkazy a zákonné identifikační údaje v patičce zachovány. Dřívější formulace s rokem 2005 je historická a již se na této stránce nepoužívá.
 
+
+## F2 – lead kampaně (přípravná větev)
+
+27. 12. 2026 Jan schválil přípravu dvou servisních kampaní s prvním popupem a jednorázovým 10% poukazem, platným 14 dní. [Kampaně CZ/EN a realizační plán](docs/lead-campaigns.md), [šablony a izolovaná pravidla](backend/lead-campaigns.mjs) a automatické testy jsou připravené. Nejsou napojené do veřejného webu ani odesílání. Další krok: schválit skutečný ceník/podmínky, soukromí, odesílatele a izolované D1/API/outbox napojení, potom ověřit TEST 5+5, doručení a teprve následně schválit aktivaci F2.
