@@ -1,3 +1,4 @@
+import {marketingAdmin} from './marketing-admin.mjs';
 // Server-side portal authorization. Never trust a browser-supplied role.
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'}});
 const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
@@ -17,6 +18,7 @@ export async function identity(req,env){
 export async function portal(req,env,actorOverride){
  const url=new URL(req.url);const actor=actorOverride||await identity(req,env);if(!actor)return reply({error:'Authentication required'},401);const admin=actor.role==='admin';if(!admin&&actor.role!=='partner')return reply({error:'Forbidden'},403);
  const path=url.pathname;
+ if(path.startsWith('/api/portal/marketing/'))return marketingAdmin(req,env,actor);
  try{
  if(req.method==='GET'){
  if(path==='/api/portal/me')return reply({role:actor.role});

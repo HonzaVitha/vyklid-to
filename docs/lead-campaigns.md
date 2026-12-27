@@ -1,6 +1,6 @@
 # Kampaně pro zájemce – pilot 1 (27. 12. 2026)
 
-**Stav: připravený obsah a otestovaná izolovaná pravidla, nenasazeno.** Tato větev pouze připravuje F2. Nevytváří databázi, žádné skutečné kontakty, odeslání ani veřejný popup. F1, ostré ceny, DNS, indexace a příjem poptávek zůstávají nedotčeny.
+**Stav: připravený obsah a otestovaná izolovaná pravidla, nenasazeno.** Tato větev připravuje F2 včetně chráněné administrace a aditivní migrace (neaplikované). Nevytváří žádné skutečné kontakty, odeslání ani veřejný popup. F1, ostré ceny, DNS, indexace a příjem poptávek zůstávají nedotčeny.
 
 ## Dvě samostatné cesty
 
@@ -39,3 +39,11 @@ Plné texty předmětů, preheaderů, odstavců a CTA pro obě služby v CZ/EN j
 Na izolovaném prostředí s vypnutou živou kampaní a při autorizovaných TEST adresách: 5 stěhování + 5 vyklízení, CZ/EN a desktop/mobil, odmítnutí i udělení souhlasu, zavření a návštěva bez popupu, poškozený/expirující kód, duplikát, zablokovaná rozesílka, odhlášení i potvrzená poptávka zastavující sekvenci. Zkontrolovat D1, outbox a skutečné doručení do vyhrazené schránky, nikoli jen API stav. Ověřit kalkulační regresi, ochranu proti spamu, HTML escapování, DNS a doručitelnost. Až po přejímce a schválení F1/ostré ceny/retence/odesílatele/marketingu zapnout samostatný flag.
 
 Lokální kontrola izolovaných pravidel: `node --test backend/lead-campaigns.test.mjs` (5/5). Žádný nový zákaznický kód se zatím nenasazuje, neprovádí se migrace ani skutečné odeslání.
+
+
+## Správa e-mailů v administraci (přípravná větev)
+
+- `/staff` přidává administrátorské záložky **E-mailové kontakty** a **E-mailové kampaně**; partner a nepřihlášený uživatel nemají k API přístup. Kontakty jsou deduplikované z existujících poptávek a budoucích záznamů `lead_email_contacts`, s vyhledáváním, stránkováním, službou, zdrojem, poslední aktivitou (Europe/Prague), stavem souhlasu a možností globálně zablokovat marketing. Karanténa je označena, odmítnutý spam vynechán. Historické poptávky nezakládají souhlas ani členství v kampani.
+- Čtyři výchozí jazykové varianty (2 služby × CZ/EN) a vlastní koncepty: úprava názvu, předmětu, preheaderu, odstavců, CTA a dne 0–13, náhled, uložení s revizí, stavy koncept/připraveno k přejímce/pozastaveno. Limit max. 5 kroků a 4 obchodní připomínky. Stav „připraveno“ není aktivace. Přehled příjemců je konzervativní plánovací počet unikátních způsobilých kontaktů v dané službě a jazyce (ověření, platný souhlas a nevypršelý poukaz, bez následné poptávky, odvolání či blokace). Překryvy mezi kampaněmi před případnou rozesílkou musí řešit outbox.
+- Aditivní migrace `0102_email_marketing_admin.sql` připravena, **neaplikována**. Nové API pod `/api/portal/marketing/`, výhradně admin ověření Access, POST se stejným originem, žádná veřejná data, žádný grant souhlasu ani send endpoint. Příjem pop-upu a ověřovací/odhlašovací flow, ochrana guard, poukazy, napojení vlastních šablon do skutečné fronty, deduplikace odesílek, limit a webhooky Resend, doručovací výsledky a retenční proces zůstávají dalším krokem. Žádné automatické odesílání a metriky doručení neprezentujeme jako funkční. Neaplikovat migraci či aktivovat v produkci bez přejímky a schválení.
+- Lokálně prošlo `npm test`: 79/79 (včetně SQLite migrací, role, filtrování, deduplikace, blokace, revizí a validačních omezení). Úplný `npm run check` nechán na CI vzhledem k neúplnému lokálnímu checkoutu statických lokalit. Skutečná UI přejímka a doručení na předprodukci dosud neprovedeny.

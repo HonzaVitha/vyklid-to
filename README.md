@@ -92,3 +92,8 @@ Jan schválil převod pouze Zvládnem.to na nový účet Cloudflare (workers.dev
 ## F2 – lead kampaně (přípravná větev)
 
 27. 12. 2026 Jan schválil přípravu dvou servisních kampaní s prvním popupem a jednorázovým 10% poukazem, platným 14 dní. [Kampaně CZ/EN a realizační plán](docs/lead-campaigns.md), [šablony a izolovaná pravidla](backend/lead-campaigns.mjs) a automatické testy jsou připravené. Nejsou napojené do veřejného webu ani odesílání. Další krok: schválit skutečný ceník/podmínky, soukromí, odesílatele a izolované D1/API/outbox napojení, potom ověřit TEST 5+5, doručení a teprve následně schválit aktivaci F2.
+
+
+### Správa e-mailových kampaní (27. 12. 2026)
+
+Připraveny dvě chráněné záložky `/staff`: adresář e-mailů z poptávek a budoucího sběru zájemců (deduplikace, filtry, stav souhlasu, globální blokace marketingu) a koncepty kampaní (CZ/EN, tvorba, úprava, náhled, dny, revize, pozastavení). Aditivní migrace `0102_email_marketing_admin.sql` zatím neaplikována. Lokálně 79/79 testů. Bez veřejného popupu a automatické rozesílky. Přejímka a zbývající napojení viz [lead kampaně](docs/lead-campaigns.md).
