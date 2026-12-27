@@ -58,7 +58,7 @@ export function makeConfig(dbId){
  ensure(uuid(dbId),'Invalid existing database ID.');
  return {name:TARGET,main:'worker.mjs',compatibility_date:'2026-12-10',workers_dev:true,keep_vars:true,
   assets:{directory:'./public',binding:'ASSETS',run_worker_first:true},
-  vars:{INTAKE_PROTECTION:'guard',PHOTOS_ENABLED:'true',MAPY_ENABLED:'false',METRICS_ENABLED:'true',PORTALS_ENABLED:'false'},
+  vars:{INTAKE_PROTECTION:'guard',PHOTOS_ENABLED:'true',PHOTO_ESTIMATE_ENABLED:'false',MAPY_ENABLED:'false',METRICS_ENABLED:'true',PORTALS_ENABLED:'false'},
   d1_databases:[{binding:'DB',database_name:TARGET,database_id:dbId,migrations_dir:'migrations'}],
   triggers:{crons:['* * * * *']}};
 }

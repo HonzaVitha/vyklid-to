@@ -197,6 +197,28 @@ test('TEST: widened photo migration preserves existing attachments and supports 
  const ten=messages.find(m=>m.attachments?.length===10);assert.ok(ten);assert.equal(ten.attachments.at(-1).filename,'foto-10.jpg');
  assert.ok(messages.filter(m=>m.to[0]!==env.OPERATOR_EMAIL).every(m=>m.attachments===undefined));
 });
+test('TEST: manual photo-only quotes require email and photos, store pending status, and never send a price or invoke AI',async t=>{
+ const {TEST_JPEG}=await import('./test-photo-fixture.mjs'),db=database();t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ let ai=0;const env={...environment(db),PHOTOS_ENABLED:'true',PHOTO_ESTIMATE_ENABLED:'false',AI:{run:async()=>{ai++;throw Error('AI forbidden in this test')}}};
+ const flat=payload({manual_photo_quote:true,photos:Array(10).fill(TEST_JPEG),size:undefined,fill:undefined});
+ assert.equal((await worker.fetch(request({...flat,email:''}),env)).status,400);
+ assert.equal((await worker.fetch(request({...flat,photos:[]}),env)).status,400);
+ assert.equal((await worker.fetch(request({...flat,photo_estimate:{}}),env)).status,400);
+ assert.equal((await worker.fetch(request(flat),env)).status,201);
+ const moving=payload({service:'moving',manual_photo_quote:true,photos:[TEST_JPEG],size:undefined,fill:undefined,from:{floor:0,lift:0},to:{floor:1,lift:1},km:30,from_address:'TEST Třeboň',to_address:'TEST České Budějovice',name:'TEST moving',phone:'+420000000011',email:'moving@example.com',language:'en'});
+ assert.equal((await worker.fetch(request(moving),env)).status,201);
+ const rows=db.sql.prepare('SELECT * FROM inquiries').all();assert.equal(rows.length,2);
+ for(const row of rows){const scope=JSON.parse(row.scope_json);assert.equal(scope.quote_mode,'manual_photos');assert.equal(scope.size,undefined);assert.equal(scope.fill,undefined);assert.equal(row.pricing_version,'manual-photo-v1');assert.equal(row.estimate_min_czk,0);assert.equal(row.estimate_max_czk,0);}
+ const mails=[];await deliverNotifications(env,async(_url,options)=>{mails.push(JSON.parse(options.body));return Response.json({id:'manual-test-'+mails.length})});
+ assert.equal(mails.length,4);assert.equal(ai,0);
+ assert.equal(mails.filter(m=>m.subject.startsWith('Nacenit fotografie')).length,2);
+ assert.ok(mails.every(m=>!m.text.includes('0–0')&&!m.text.includes('undefined')&&!m.text.includes('Orientační cena:')&&!m.text.includes('Estimated price:')));
+ assert.ok(mails.some(m=>m.to[0]==='moving@example.com'&&m.text.includes('No price has been set')&&m.attachments===undefined));
+ assert.equal(mails.filter(m=>m.attachments?.length===10).length,1);
+ const {portal}=await import('./portal.mjs');
+ const response=await portal(new Request('https://preprod.example/api/portal/inquiries'),env,{role:'admin',subject:'test'});
+ assert.equal(response.status,200);assert.ok((await response.json()).inquiries.every(r=>r.pricing_version==='manual-photo-v1'&&r.estimate_min_czk===null&&r.estimate_max_czk===null));
+});
 test('failure to store a photo rolls the entire inquiry and notification outbox back',async t=>{
  const {TEST_JPEG}=await import('./test-photo-fixture.mjs'),db=database(),env={...environment(db),PHOTOS_ENABLED:'true'};
  t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);

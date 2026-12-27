@@ -21,7 +21,7 @@ jobs:
       - name: Install isolated browser test dependencies
         run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
       - run: npx playwright install --with-deps chromium
-      - name: TEST photo estimates through both real UI forms (isolated SQLite, simulated providers)
+      - name: TEST manual photo quotes through both real UI forms (isolated SQLite, simulated mail)
         run: node tools/photo-browser-test.mjs
 
   deploy-preproduction:
