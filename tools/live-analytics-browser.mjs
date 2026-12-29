@@ -64,6 +64,7 @@ try{
    await p.waitForTimeout(3000);
    const layout=await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2);
    if(!layout)failures.push(n+': horizontal overflow');
+   await p.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));await p.waitForTimeout(400);
    const btn=moving?p.locator('#moving-send'):p.locator('#result button[type=submit]');
    const [reply]=await Promise.all([p.waitForResponse(r=>r.url()===site+'/api/inquiries'&&r.request().method()==='POST'),btn.click()]);
    const body=await reply.json();
@@ -73,7 +74,7 @@ try{
    assert.match(await p.locator(moving?'#moving-receipt':'#receipt').textContent(),new RegExp(body.inquiry_id));
    const submitted=reply.request().postDataJSON();assert.equal(submitted.analytics_consent===true,grant);assert.equal(submitted.analytics_mode,'qa');assert.equal(submitted.analytics_policy,'2026-12-29-first-party-v3');
    assert.equal((submitted.photos||[]).length,photo?1:0);
-   if(grant){assert.equal(submitted.analytics_source,source);assert.ok(metrics.length>0);assert.ok(metrics.every(e=>e.analytics_source===source&&e.analytics_consent===true&&e.analytics_mode==='qa'&&e.analytics_policy==='2026-12-29-first-party-v3'));assert.ok(metrics.some(e=>e.event==='page_view'));assert.ok(metrics.some(e=>e.event==='estimate_completed'));assert.ok(metrics.some(e=>e.event==='inquiry_start'));assert.ok(metricReplies.length>0&&metricReplies.every(s=>s===200),'Measurement HTTP failure');}
+   if(grant){assert.equal(submitted.analytics_source,source);assert.ok(metrics.length>0);assert.ok(metrics.every(e=>e.analytics_source===source&&e.analytics_consent===true&&e.analytics_mode==='qa'&&e.analytics_policy==='2026-12-29-first-party-v3'));assert.ok(metrics.some(e=>e.event==='page_view'));assert.ok(metrics.some(e=>e.event==='estimate_completed'));assert.ok(metrics.some(e=>e.event==='inquiry_start'));assert.ok(metrics.some(e=>e.event==='scroll_50'));assert.ok(metrics.some(e=>e.event==='scroll_90'));assert.ok(metricReplies.length>0&&metricReplies.every(s=>s===200),'Measurement HTTP failure');}
    else assert.equal(metrics.length,0);
    console.log('TEST '+n+' '+(moving?'moving':'clearance')+' '+(mobile?'mobile':'desktop')+' '+(en?'EN':'CS')+' accepted; review='+body.review_pending+'; consent='+grant+'; photo='+photo);
   }catch(e){failures.push(n+': '+String(e.message).split('\n')[0].slice(0,200));console.error('TEST '+n+' acceptance not confirmed.');}
@@ -86,7 +87,9 @@ try{
  await p.locator('#privacy-preferences input[name=analytics]').check();
  await p.locator('#privacy-preferences').getByRole('button',{name:'Uložit výběr',exact:true}).click();
  await p.waitForTimeout(1000);assert.ok(sent.some(x=>x.event==='page_view'&&x.service==='hub'&&x.analytics_mode==='qa'));
- console.log('TEST hub: separate consented QA page_view.');
+ await p.locator('[data-service-link]').first().click();await p.waitForTimeout(1000);
+ assert.ok(sent.some(x=>x.event==='service_click'&&x.analytics_mode==='qa'));
+ console.log('TEST hub: separate consented QA page_view and service click.');
  }catch{failures.push('Hub analytics not confirmed.');}finally{await ctx.close();}
 }finally{await browser.close();}
 console.log('Live QA UI: '+accepted+'/2 newly accepted; '+clear+'/2 clear; issues '+failures.length);

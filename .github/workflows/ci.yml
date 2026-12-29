@@ -200,3 +200,9 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Live consent and separate TEST submissions through actual customer UI
         run: node tools/live-analytics-browser.mjs
+
+      - name: Confirm only aggregate D1 QA metrics and stored real weekly report
+        env:
+          CLOUDFLARE_MIGRATION_API_TOKEN: ${{ secrets.CLOUDFLARE_MIGRATION_API_TOKEN }}
+          LIVE_ANALYTICS_AUTH: live-analytics-291226
+        run: node tools/live-analytics-verify.mjs
