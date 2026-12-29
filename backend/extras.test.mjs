@@ -17,7 +17,8 @@ test('JPEG photos are structurally checked, metadata is discarded, unrelated for
  assert.throws(()=>cleanJpeg(btoa('<svg onload=alert(1)>')));
  assert.throws(()=>cleanJpeg(btoa(binary.slice(0,-2))));
  assert.throws(()=>normalizePhotos([TEST_JPEG],false));
- assert.throws(()=>normalizePhotos([TEST_JPEG,TEST_JPEG,TEST_JPEG],true));
+ assert.equal(normalizePhotos(Array(10).fill(TEST_JPEG),true).length,10);
+ assert.throws(()=>normalizePhotos(Array(11).fill(TEST_JPEG),true));
  assert.deepEqual(normalizePhotos([TEST_JPEG],true),[cleaned]);
  assert.deepEqual(normalizePhotos(undefined,false),[]);
 });

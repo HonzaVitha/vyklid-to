@@ -1,4 +1,4 @@
-// TEST only: real browser -> actual Worker -> isolated SQLite -> mocked mail/model.
+// TEST only: real browser -> actual Worker -> isolated SQLite -> mocked mail; AI disabled.
 // Never uses a real provider, domain, customer, supplier, production D1 or secret.
 import {createRequire} from 'node:module';
 const {chromium}=createRequire(import.meta.url)('playwright');
@@ -17,7 +17,7 @@ for(const f of readdirSync(new URL('../backend/migrations/',import.meta.url)).so
 const DB={prepare(q){let args=[];const s={bind(...a){args=a;return s;},async first(){return sql.prepare(q).get(...args)||null},async all(){return {results:sql.prepare(q).all(...args)}},async run(){return {meta:{changes:Number(sql.prepare(q).run(...args).changes)}}},runSync(){return sql.prepare(q).run(...args)}};return s},async batch(stmts){sql.exec('BEGIN');try{const results=stmts.map(s=>({meta:{changes:Number(s.runSync().changes)}}));sql.exec('COMMIT');return results}catch(e){sql.exec('ROLLBACK');throw e}}};
 const MIME={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.png':'image/png','.jpg':'image/jpeg'};
 let aiCalls=0;
-const env={DB,INTAKE_PROTECTION:'guard',INTAKE_GUARD_SECRET:'isolated-test-key-only-never-use-in-production',PHOTO_ESTIMATE_ENABLED:'true',METRICS_ENABLED:'true',PHOTOS_ENABLED:'true',INQUIRIES_ENABLED:'true',MAIL_API_KEY:'never-sent',MAIL_FROM:'TEST <test@example.invalid>',OPERATOR_EMAIL:'operator@example.invalid',PRIVACY_URL:'/privacy.html',AI:{run:async(_model,input)=>{assert.match(input.image,/^data:image\/jpeg;base64,/);aiCalls++;return {answer:JSON.stringify({usable:true,review:false,low_m3:3,high_m3:5})}}},ASSETS:{fetch:async req=>{
+const env={DB,INTAKE_PROTECTION:'guard',INTAKE_GUARD_SECRET:'isolated-test-key-only-never-use-in-production',PHOTO_ESTIMATE_ENABLED:'false',METRICS_ENABLED:'true',PHOTOS_ENABLED:'true',INQUIRIES_ENABLED:'true',MAIL_API_KEY:'never-sent',MAIL_FROM:'TEST <test@example.invalid>',OPERATOR_EMAIL:'operator@example.invalid',PRIVACY_URL:'/privacy.html',AI:{run:async(_model,input)=>{aiCalls++;throw Error('TEST: no AI calls allowed')}},ASSETS:{fetch:async req=>{
  const path=new URL(req.url).pathname;const name=resolve(root,'.'+path+(path.endsWith('/')?'index.html':extname(path)?'':'.html'));
  if(!name.startsWith(root))return new Response('Not found',{status:404});
  try{return new Response(readFileSync(name),{headers:{'Content-Type':MIME[extname(name)]||'application/octet-stream'}})}catch{return new Response('Not found',{status:404})}
@@ -38,29 +38,44 @@ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH
 const results=[];
 async function scenario(i){
  const moving=i<5,en=i===4||i===9,mobile=i%2===0,service=moving?'moving':['item','flat','house','cellar','flat'][i-5];
+ const count=i===0||i===6?10:1;
  const n=String(i+1).padStart(2,'0'),ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,locale:en?'en-GB':'cs-CZ',timezoneId:'Europe/Prague',extraHTTPHeaders:{'X-Local-Test-Client':String(i+1)}});
  const p=await ctx.newPage();p.setDefaultTimeout(15000);
  try{
   await p.goto(site+(en?'/en':'')+(moving?'/stehovani.html':'/'));
   const prompt=p.locator('.privacy-prompt');await prompt.getByRole('button',{name:en?'Essential only':'Pouze nezbytné',exact:true}).click();
   if(!moving)await p.locator('.option[data-type="'+service+'"]').click();
-  await p.locator('#photo-estimate').waitFor();
+  await p.locator('#manual-photo-mode').waitFor();
+  assert.equal(await p.locator('#photo-estimate').count(),0);
+  await p.locator('#manual-photo-mode').check();
   const field=name=>p.locator(moving?'#moving [name="'+name+'"]':'#'+name);
-  await p.locator('input[type=file]').setInputFiles({name:'TEST-foto.jpg',mimeType:'image/jpeg',buffer:Buffer.from(TEST_JPEG,'base64')});
-  await p.locator('.photo-previews img').waitFor();
-  assert.ok(await p.locator('#photo-analyze').isDisabled());
-  await p.locator('#photo-ai-consent').check();
-  const [analysis]=await Promise.all([p.waitForResponse(r=>r.url()===site+'/api/photo-estimate'),p.locator('#photo-analyze').click()]);
-  assert.equal(analysis.status(),200);
-  const quote=await analysis.json();assert.equal(quote.low_m3,3);
-  await p.locator('#photo-use').click();
+  const picker=p.locator('input[type=file]'),previews=p.locator('.photo-previews img');
+  if(count===10){
+   // Invalid original MIME, oversized original and valid PNG/WebP exercise actual file picker.
+   for(const file of [{name:'TEST.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-TEST')},{name:'TEST-too-big.jpg',mimeType:'image/jpeg',buffer:Buffer.alloc(12*1024*1024+1)}]){
+    await picker.setInputFiles(file);
+    await p.waitForFunction(()=>/12 MB/.test(document.querySelector('.intake-extras [role=status]')?.textContent||''));
+    assert.equal(await previews.count(),0);
+   }
+   const b64=await p.evaluate(()=>Array.from({length:11},(_,i)=>{const c=document.createElement('canvas');c.width=32;c.height=32;const g=c.getContext('2d');g.fillStyle='rgb('+i*23+',100,150)';g.fillRect(0,0,32,32);return c.toDataURL(i===0?'image/png':i===1?'image/webp':'image/jpeg').split(',')[1]}));
+   const files=b64.map((data,j)=>({name:'TEST-foto-'+j+(j===0?'.png':j===1?'.webp':'.jpg'),mimeType:j===0?'image/png':j===1?'image/webp':'image/jpeg',buffer:Buffer.from(data,'base64')}));
+   await picker.setInputFiles(files.slice(0,5));await p.waitForFunction(()=>document.querySelectorAll('.photo-previews img').length===5);
+   await picker.setInputFiles(files.slice(5,10));await p.waitForFunction(()=>document.querySelectorAll('.photo-previews img').length===10);
+   await picker.setInputFiles(files.slice(10));await p.waitForFunction(()=>/Limit je 10|The limit is 10/.test(document.querySelector('.intake-extras [role=status]')?.textContent||''));assert.equal(await previews.count(),10);
+  }else{
+   await picker.setInputFiles({name:'TEST-foto.jpg',mimeType:'image/jpeg',buffer:Buffer.from(TEST_JPEG,'base64')});
+   await previews.waitFor();
+  }
+  assert.ok(await field('email').evaluate(e=>e.required));
   if(moving){
-   assert.equal(await field('size').evaluate(e=>e.selectedIndex),quote.suggestion.size);
+   assert.ok(await field('size').isHidden());
    await field('locality').selectOption('trebon');await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka Budějovice');await field('km').fill(String(20+i*10));
    await p.locator('#moving button.cta').first().click();await p.locator('#moving-live').waitFor();
+   assert.match(await p.locator('#result').textContent(),/individuální nabídku pošleme e-mailem|individual quote by email/);
    await field('customer').fill('TEST PHOTO '+n);await field('postcode').fill('37901');
   }else{
-   assert.equal(Number(await field('volume').inputValue()),quote.suggestion.size);
+   assert.ok(await field('volume').isHidden());
+   assert.match(await p.locator('#price').textContent(),/E-mailem po posouzení|By email after review/);
    await field('locality').selectOption('trebon');await field('postcode').fill('37901');await p.locator('#next').click();
    await field('name').fill('TEST PHOTO '+n);await field('address').fill('TEST Třeboň');
   }
@@ -73,20 +88,21 @@ async function scenario(i){
   const body=await response.json();assert.equal(response.status(),201,JSON.stringify(body));assert.equal(body.review_pending,false);
   await p.locator((moving?'#moving-receipt':'#receipt')+'[data-state=success]').waitFor();
   const row=sql.prepare('SELECT * FROM inquiries WHERE id=?').get(body.inquiry_id);
-  const scope=JSON.parse(row.scope_json);assert.equal(scope.photo_count,1);assert.equal(scope.photo_estimate.method,'ai_photo_v1');assert.equal(scope.photo_estimate.low_m3,3);assert.ok(row.estimate_min_czk>0);
-  results.push(n+' '+service+' '+(en?'EN':'CZ')+' '+(mobile?'mobile':'desktop')+' '+row.estimate_min_czk+'–'+row.estimate_max_czk+' Kč');console.log('PASS TEST',results.at(-1));
+  const scope=JSON.parse(row.scope_json);assert.equal(scope.photo_count,count);assert.equal(scope.quote_mode,'manual_photos');assert.equal(scope.photo_estimate,undefined);assert.equal(scope.size,undefined);assert.equal(row.pricing_version,'manual-photo-v1');assert.equal(row.estimate_min_czk,0);assert.equal(row.estimate_max_czk,0);
+  results.push(n+' '+service+' '+(en?'EN':'CZ')+' '+(mobile?'mobile':'desktop')+' '+'pending manual quote');console.log('PASS TEST',results.at(-1));
  }finally{await ctx.close();}
 }
 try{
  // Small groups keep the local browser and guard test representative.
  for(let i=0;i<10;i+=2)await Promise.all([scenario(i),scenario(i+1)]);
- assert.equal(aiCalls,10);assert.equal(sql.prepare('SELECT count(*) n FROM inquiries').get().n,10);
- assert.equal(sql.prepare('SELECT count(*) n FROM inquiry_photos').get().n,10);
+ assert.equal(aiCalls,0);assert.equal(sql.prepare('SELECT count(*) n FROM inquiries').get().n,10);
+ assert.equal(sql.prepare('SELECT count(*) n FROM inquiry_photos').get().n,28);
  assert.equal(sql.prepare('SELECT count(*) n FROM notification_outbox').get().n,20);
  const mails=[];for(let i=0;i<2;i++)await deliverNotifications(env,async(_url,options)=>{mails.push(JSON.parse(options.body));return Response.json({id:'TEST-'+mails.length})});
  assert.equal(mails.length,20);
- assert.equal(mails.filter(m=>m.attachments?.length===1).length,10);
- assert.ok(mails.every(m=>/TEST PHOTO/.test(m.text)));
+ assert.equal(mails.filter(m=>m.attachments?.length===1).length,8);
+ assert.equal(mails.filter(m=>m.attachments?.length===10).length,2);
+ assert.ok(mails.every(m=>/TEST PHOTO/.test(m.text)&&!m.text.includes('0–0')&&!m.text.includes('Orientační cena:')&&!m.text.includes('Estimated price:')));
  assert.equal(sql.prepare('SELECT count(*) n FROM notification_outbox WHERE sent_at IS NOT NULL').get().n,20);
- console.log('PASS: 10/10 UI enquiries (5+5), 10 private photos, 20/20 mock mail deliveries. AI and mail providers mocked; no production requests.');
+ console.log('PASS: 10/10 UI enquiries (5+5), 28 private photos (two enquiries with ten each), 20/20 mock mail deliveries. No AI calls; mail provider mocked; no production requests.');
 }finally{await browser.close();await new Promise(r=>server.close(r));sql.close()}

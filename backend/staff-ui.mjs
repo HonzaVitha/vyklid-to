@@ -130,7 +130,7 @@ function browserApp(){
    for(const row of rows){
     const c=el('article',undefined,root);el('h2',(labels[row.service]||row.service)+' · '+row.postcode,c);el('small',row.id,c);
     if(row.status)el('p',labels[row.status]||row.status,c);
-    el('p','Odhad '+money(row.estimate_min_czk)+' – '+money(row.estimate_max_czk),c);detail(c,row);
+    el('p',row.pricing_version==='manual-photo-v1'?'Čeká na individuální nacenění z fotografií':'Odhad '+money(row.estimate_min_czk)+' – '+money(row.estimate_max_czk),c);detail(c,row);
     if(tab==='review'){
      el('p','Důvody kontroly: '+row.spam_reasons,c);const evidence=field(c,'Důvod rozhodnutí','textarea');evidence.maxLength=500;
      for(const [decision,label] of [['clear','Ověřeno – uvolnit e-maily'],['rejected','Odmítnout jako spam']])button(c,label,async()=>{if(evidence.value.trim().length<5)throw Error('Zadejte důvod kontroly.');if(!confirm(label+'?'))return;await api('review/decide',{id:row.id,decision,evidence:evidence.value});await show(active);});

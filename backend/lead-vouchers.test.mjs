@@ -77,3 +77,23 @@ test('TEST expired voucher rejected and abandoned unverified records removable',
  sql.prepare("UPDATE lead_email_contacts SET voucher_issued_at=datetime('now','-15 days')").run();
  assert.equal((await send(env,'/api/voucher/confirm',{code,service:'clearance'})).status,409);
 });
+
+test('TEST manual photo quotes preserve voucher reservation, no automatic price, admin agreed discount for both services',async t=>{
+ const {TEST_JPEG}=await import('./test-photo-fixture.mjs');
+ const {deliverNotifications}=await import('./notifications.mjs');
+ for(const service of ['moving','clearance']){
+  const {sql,env:base}=environment();t.after(()=>sql.close());
+  const env={...base,PHOTOS_ENABLED:'true',PHOTO_ESTIMATE_ENABLED:'false'};
+  await send(env,'/api/voucher/request',contact(await session(sql,env),{service}));
+  const row=sql.prepare('SELECT * FROM lead_email_contacts').get(),code=await makeVoucherCode(env,row.id);
+  const moving=service==='moving';
+  const x={service:moving?'moving':'flat',manual_photo_quote:true,photos:Array(10).fill(TEST_JPEG),...(moving?{from:{floor:0,lift:0},to:{floor:1,lift:1},km:30,from_address:'TEST Třeboň',to_address:'TEST ČB'}:{floor:3,elevator:'small',carry:1,address:'TEST Třeboň'}),locality:'trebon',postcode:'37901',name:'TEST photo voucher',phone:'+420000000001',email:row.email,timing:'flexible',note:'TEST',privacy_ack:true,privacy_version:PRIVACY_VERSION,request_key:crypto.randomUUID(),guard_token:await session(sql,env),voucher_code:code};
+  const saved=await send(env,'/api/inquiries',x);assert.equal(saved.status,201,await saved.clone().text());const id=(await saved.json()).inquiry_id;
+  assert.equal(sql.prepare('SELECT voucher_inquiry_id FROM lead_email_contacts').get().voucher_inquiry_id,id);
+  assert.equal(count(sql,'partner_jobs'),0);assert.equal(count(sql,'inquiry_photos'),10);
+  const mails=[];await deliverNotifications(env,async(_url,opts)=>{mails.push(JSON.parse(opts.body));return Response.json({id:'mocked'})});
+  assert.equal(mails.length,2);assert.ok(mails.every(m=>m.text.includes('Cena zatím nebyla stanovena')&&m.text.includes('Uplatněný poukaz 10 %')&&!m.text.includes('Orientační cena:')));assert.equal(mails.find(m=>m.to[0]===env.OPERATOR_EMAIL).attachments.length,10);
+  const job=await portal(req('/api/portal/jobs/create',{id,price_czk:10000,fee_czk:1500}),env,{role:'admin',subject:'TEST-admin'});
+  assert.equal(job.status,201,await job.clone().text());assert.equal(sql.prepare('SELECT price_czk FROM partner_jobs').get().price_czk,9000);
+ }
+});
