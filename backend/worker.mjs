@@ -1,6 +1,7 @@
 import {marketingReady,deliverMarketing,marketingUnsubscribe} from './lead-marketing.mjs';
 import {vouchersReady,voucherApi,deliverVouchers,matchVoucher,eligibleVoucher,VOUCHER_ELIGIBLE_SQL} from './lead-vouchers.mjs';
-import {portal,identity,isPortalAuthProbe} from './portal.mjs';
+import {portal,identity,isPortalAuthProbe,verifiedAccessClaims} from './portal.mjs';
+import {inviteReady,invitationCandidate,INVITE_HTML,INVITE_JS} from './partner-invites.mjs';
 import {STAFF_HTML,STAFF_JS} from './staff-ui.mjs';
 import {normalizePhotos} from './photos.mjs';
 import {photoEstimateReady,photoRequest,analyzePhotos,verifyPhotoEstimate} from './photo-estimate.mjs';
@@ -68,8 +69,15 @@ export default {
   if(u.pathname.startsWith('/api/portal/'))return portal(req,env);
   if(['/staff','/staff/','/staff.js'].includes(u.pathname)){
    const probe=await isPortalAuthProbe(req);let failure;
-   if(req.method!=='GET'||!await identity(req,env,probe?stage=>{failure=stage}:undefined))return json({error:'Přihlášení vyžadováno.',...(probe&&failure?{diagnostic:failure}:{})},401);
-   return new Response(u.pathname.endsWith('.js')?STAFF_JS:STAFF_HTML,{headers:{'Content-Type':u.pathname.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
+   if(req.method!=='GET')return json({error:'Přihlášení vyžadováno.'},401);
+   const invite=u.hostname==='zvladnem.to'&&u.searchParams.get('invite')==='1'&&inviteReady(env);
+   let onboarding=false,actor=null;
+   if(invite){
+    try{const claims=await verifiedAccessClaims(req,env);if(claims)onboarding=Boolean(await invitationCandidate(env,claims));}catch{/* fail closed */}
+   }
+   if(!onboarding)actor=await identity(req,env,probe?stage=>{failure=stage}:undefined);
+   if(!onboarding&&!actor)return json({error:'Přihlášení vyžadováno.',...(probe&&failure?{diagnostic:failure}:{})},401);
+   return new Response(u.pathname.endsWith('.js')?(onboarding?INVITE_JS:STAFF_JS):(onboarding?INVITE_HTML:STAFF_HTML),{headers:{'Content-Type':u.pathname.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
   if(u.pathname.startsWith('/api/marketing/unsubscribe/'))return marketingUnsubscribe(req,env);
   if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,vouchers_enabled:vouchersReady(env),lead_campaigns_enabled:marketingReady(env),services:[...liveServices],photos_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:behaviorReady(env)?BEHAVIOR_POLICY:METRICS_POLICY});

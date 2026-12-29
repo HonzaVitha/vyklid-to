@@ -1,5 +1,6 @@
 import {behaviorReady,makeReport,storeWeeklyReport,reportStatus} from './behavior.mjs';
 
+import {inviteReady,listPartners,partnerInviteAdmin,invitationCandidate,enrollInvitation} from './partner-invites.mjs';
 import {marketingAdmin} from './marketing-admin.mjs';
 // Server-side portal authorization. Never trust a browser-supplied role.
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'}});
@@ -25,7 +26,7 @@ export async function isPortalAuthProbe(req,hash='0f92f4a90383820eca1c99aeb37caf
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(marker));
  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')===hash;
 }
-export async function identity(req,env,onDeny){
+export async function verifiedAccessClaims(req,env,onDeny){
  const deny=stage=>{console.warn('portal-auth-denied',stage);onDeny?.(stage);return null;};
  if(env.PORTALS_ENABLED!=='true')return deny('config-disabled');
  if(!env.DB)return deny('config-db');
@@ -50,17 +51,29 @@ export async function identity(req,env,onDeny){
  if(!jwk)return deny('keys-kid');
  stage='key-import';const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
  stage='signature';if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(s),new TextEncoder().encode(h+'.'+p)))return deny(stage);
- stage='role-query';
- const actor=await env.DB.prepare("SELECT u.subject,u.role,u.partner_id FROM portal_users u LEFT JOIN partners p ON p.id=u.partner_id WHERE u.subject=? AND u.enabled=1 AND (u.role='admin' OR (u.role='partner' AND p.status='approved' AND p.contract_accepted_at IS NOT NULL))").bind(claims.sub).first();
- return actor||deny('role-missing');
+ return claims;
  }catch{return deny(stage)}
+}
+export async function identity(req,env,onDeny){
+ const claims=await verifiedAccessClaims(req,env,onDeny);if(!claims)return null;
+ const deny=stage=>{console.warn('portal-auth-denied',stage);onDeny?.(stage);return null;};
+ try{const actor=await env.DB.prepare("SELECT u.subject,u.role,u.partner_id FROM portal_users u LEFT JOIN partners p ON p.id=u.partner_id WHERE u.subject=? AND u.enabled=1 AND (u.role='admin' OR (u.role='partner' AND p.status='approved' AND p.contract_accepted_at IS NOT NULL))").bind(claims.sub).first();
+ return actor||deny('role-missing');
+ }catch{return deny('role-query')}
 }
 // Commercial inquiry state uses the existing unconstrained inquiries.status column.
 const INQUIRY_STATES=['new','contacted','quoted','awaiting','no_response','lost','cancelled'];
 const CONVERTIBLE_STATES=['new','contacted','quoted','awaiting','no_response'];
 const convertibleSql="status IN ('new','contacted','quoted','awaiting','no_response')";
 export async function portal(req,env,actorOverride){
- const url=new URL(req.url);const actor=actorOverride||await identity(req,env);if(!actor)return reply({error:'Authentication required'},401);const admin=actor.role==='admin';if(!admin&&actor.role!=='partner')return reply({error:'Forbidden'},403);
+ const url=new URL(req.url);
+ // Narrow onboarding endpoint: a valid signed identity and invitation, not a portal role.
+ if(url.pathname==='/api/portal/partners/enroll'){
+  if(url.hostname!=='zvladnem.to'||req.method!=='POST'||req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.startsWith('application/json'))return reply({error:'Invalid request'},403);
+  if(!inviteReady(env))return reply({error:'Invitations disabled'},404);
+  try{const claims=await verifiedAccessClaims(req,env);if(!claims)return reply({error:'Authentication required'},401);const result=await enrollInvitation(env,claims);return reply(result.data,result.status);}catch{return reply({error:'Invitation temporarily unavailable'},503);}
+ }
+ const actor=actorOverride||await identity(req,env);if(!actor)return reply({error:'Authentication required'},401);const admin=actor.role==='admin';if(!admin&&actor.role!=='partner')return reply({error:'Forbidden'},403);
  const path=url.pathname;
  if(path.startsWith('/api/portal/marketing/'))return marketingAdmin(req,env,actor);
  try{
@@ -81,7 +94,7 @@ export async function portal(req,env,actorOverride){
   if(behaviorReady(env))try{behavior=await makeReport(env.DB);behavior_status=await reportStatus(env.DB)}catch{behavior_error=true}
   return reply({summary,metrics:metrics.results||[],sources:sources.results||[],behavior,behavior_status,behavior_error,behavior_enabled:behaviorReady(env)})
  }
- if(path==='/api/portal/partners'&&admin){const r=await env.DB.prepare("SELECT id,company_name,company_id,email,status,contract_accepted_at FROM partners ORDER BY company_name LIMIT 200").all();return reply({partners:r.results||[]})}
+ if(path==='/api/portal/partners'&&admin)return reply(await listPartners(env));
  if(path==='/api/portal/invoices'){const r=admin?await env.DB.prepare("SELECT id,job_id,partner_id,fee_czk,status,invoice_number,due_at FROM commission_invoices ORDER BY id LIMIT 200").all():await env.DB.prepare("SELECT id,job_id,fee_czk,status,invoice_number,due_at FROM commission_invoices WHERE partner_id=? ORDER BY id LIMIT 200").bind(actor.partner_id).all();return reply({invoices:r.results||[]})}
  return reply({error:'Not found'},404)
  }
@@ -89,6 +102,11 @@ export async function portal(req,env,actorOverride){
  if(req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.startsWith('application/json'))return reply({error:'Invalid origin or content type'},403);
  const raw=await req.text();if(raw.length>10000)return reply({error:'Too large'},413);let x;try{x=JSON.parse(raw)}catch{return reply({error:'Invalid JSON'},400)}if(!x||typeof x!=='object')return reply({error:'Invalid data'},400);
  if(path==='/api/portal/behavior/report'&&admin){if(!behaviorReady(env))return reply({error:'Measurement disabled'},409);const created=await storeWeeklyReport(env.DB);return reply({created,...await reportStatus(env.DB)});}
+ if(path.startsWith('/api/portal/partners/')){
+  if(url.hostname!=='zvladnem.to')return reply({error:'Invalid host'},403);
+  const result=await partnerInviteAdmin(env,actor,path.slice('/api/portal/partners/'.length),x);
+  return reply(result.data,result.status);
+ }
  const id=typeof x.id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(x.id)?x.id:null;if(!id)return reply({error:'Invalid ID'},400);
  if(path==='/api/portal/review/decide'&&admin){
   if(!['clear','rejected'].includes(x.decision)||typeof x.evidence!=='string'||x.evidence.trim().length<5||x.evidence.length>500)return reply({error:'Review evidence required'},400);

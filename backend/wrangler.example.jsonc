@@ -16,6 +16,7 @@
     "METRICS_ENABLED": "false",
     "METRICS_DETAIL_ENABLED": "false",
     "LEAD_VOUCHERS_ENABLED": "false",
+    "PARTNER_INVITES_ENABLED": "false",
     "TURNSTILE_SITE_KEY": "",
     "PRIVACY_URL": "",
     "MAIL_FROM": "",

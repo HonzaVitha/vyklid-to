@@ -175,6 +175,25 @@ export const STAFF_JS=String.raw`(function browserApp(){
    button(item,'Upravit / náhled',async()=>{edit.replaceChildren();campaignEditor(edit,c);edit.scrollIntoView({block:'start'});});
   }
  }
+ function showPartners(data){
+  partners=data.partners||[];
+  el('h2','Dodavatelé',root);
+  if(data.invites_enabled){
+   const add=fold(root,'Přidat dodavatele a poslat pozvánku');
+   const name=field(add,'Název / jméno dodavatele'),email=field(add,'Google e-mail','email'),ico=field(add,'IČO (nepovinné)');ico.required=false;ico.maxLength=8;
+   el('p','Před odesláním povolte přesně tento Google e-mail v zabezpečeném přístupu. Dodavatel uvidí pouze své zakázky až po ověření účtu a smlouvy.',add);
+   button(add,'Přidat a odeslat pozvánku',async()=>{if(!name.value.trim()||!email.checkValidity()||!email.value)throw Error('Vyplňte jméno a platný Google e-mail.');if(!confirm('Je přesně tento e-mail povolený v Cloudflare Access? Odeslat pozvánku na '+email.value+'?'))return;const r=await api('partners/create',{company_name:name.value,email:email.value,company_id:ico.value,access_confirmed:true});await show(active);if(!r.provider_accepted)throw Error('Dodavatel uložen; přijetí pozvánky poskytovatelem není potvrzené.');});
+  }else el('aside','Pozvánky jsou zatím vypnuté. Nejprve je nutné ověřit bezpečné přihlášení externího Google účtu.',root);
+  if(!partners.length)el('p','Zatím žádní dodavatelé.',root);
+  for(const p of partners){
+   const c=el('article',undefined,root);el('h3',p.company_name,c);el('p',p.email||'—',c);
+   const stage=p.status==='approved'?'Aktivní dodavatel':p.status==='suspended'?'Pozastavený':p.verified_at?'Účet ověřen – čeká na smlouvu':p.sent_at?'Pozvánka přijata poštovní službou – čeká na ověření':'Čeká na pozvánku';
+   el('p',stage,c);if(p.expires_at&&p.status==='pending')el('small','Platnost pozvánky: '+pragueDate(p.expires_at),c);if(p.company_id)el('small','IČO: '+p.company_id,c);
+   if(!data.invites_enabled||p.status!=='pending')continue;
+   if(p.expires_at&&!p.sent_at)button(c,'Znovu ověřit odeslání',async()=>{if(!confirm('E-mail má povolený Google přístup? Opakovat pozvánku?'))return;const r=await api('partners/retry',{id:p.id,access_confirmed:true});await show(active);if(!r.provider_accepted)throw Error('Přijetí pozvánky poskytovatelem není potvrzené.');});
+   if(p.verified_at&&!p.approved_at){const evidence=field(c,'Doklad přijetí smlouvy','textarea');evidence.maxLength=500;button(c,'Schválit dodavatele',async()=>{if(evidence.value.trim().length<5)throw Error('Doložte, jak byla smlouva přijata.');if(!confirm('Dodavatel skutečně přijal smluvní podmínky? Aktivovat jeho osobní účet?'))return;await api('partners/approve',{id:p.id,contract_confirmed:true,evidence:evidence.value});await show(active);});}
+  }
+ }
  async function show(tab){
   active=tab;root.replaceChildren();status.textContent='Načítám…';
   const data=tab==='marketing/contacts'?await api('marketing/contacts/search',contactFilters):await api(tab);
@@ -202,7 +221,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
     }
    }
    const history=fold(root,'Starší souhrny v2 (mohou obsahovat TEST)');table(data.sources,[['day','Den'],['source','Zdroj'],['event','Událost'],['service','Služba'],['total','Počet']],history);}
-  else if(tab==='partners'){table(data.partners.map(x=>({...x,status:({pending:'Čeká na schválení',approved:'Schválen',suspended:'Pozastaven'})[x.status]||x.status})),[['company_name','Dodavatel'],['email','E-mail'],['company_id','IČO'],['status','Stav'],['contract_accepted_at','Smlouva']]);}
+  else if(tab==='partners'){showPartners(data);}
   else if(tab==='invoices'){el('p','Pouze evidence podkladů. Žádné automatické vystavování faktur ani převody peněz.',root);table(data.invoices.map(x=>({...x,fee_czk:money(x.fee_czk),status:labels[x.status]||x.status})),[['job_id','Zakázka'],['fee_czk','Provize'],['status','Stav'],['invoice_number','Číslo faktury']]);}
   else{
    const rows=data.inquiries||data.jobs||[];
