@@ -87,3 +87,7 @@ Poptávky mají samostatný obchodní stav uložený ve stávajícím `inquiries
 
 ## 29. 12. 2026 – jednodušší přehled /staff
 Jan chce na kartě jméno, adresu, odhad/dohodnutou cenu a obchodní stav; kontakty, přístup, termín a technické údaje až v podrobnostech. Karanténu označit „Ke kontrole“ a vysvětlit, ochranu zachovat. Provize zatím neřešit: nové zakázky z UI mají nulovou provizi, historická evidence se nemaže, nulová provize nezakládá podklad. TEST zakázky nabízet výhradně TEST dodavatelům. Měření a marketing mají jednoduché souhrny se zachováním souhlasů, TEST oddělení a stavů odeslání. Pozvánky dodavatelům dále řešit jako samostatnou bezpečnostní přejímku přihlášení a rolí; neposílat hesla ani nepovolovat obecný přístup.
+
+Poptávky i zakázky v `/staff` jsou skutečná tabulka: jeden 44px vysoký řádek na záznam, sloupce Jméno, Služba, Odhad/dohodnutá cena, Odkud/adresa, Kam, Dodavatel u zakázek, Změnit stav/detail, Stav (Nová červeně), Štítky (TEST). Vyklízení bez cíle má prázdný cíl; úzké telefony tabulku posouvají vodorovně, sloupce se neskrývají. Kliknutí kamkoli na řádek otevře podrobnosti a změny stavu včetně plných údajů, bez změny oprávnění. CI přejímka ověřuje šířky 320–1280 px, tabulku, plný detail i změny stavů.
+
+Administrace /staff#leads: chráněný přehled pro admina, čas Praha, 7/30/90 dní a filtry služeb. Výsledky skutečných voucherů bez TEST a bez zobrazení provizí, pouze čtecí přístup; oddělené počty TEST, rozlišení potvrzeného souhlasu a převzetí e-mailu poskytovatelem. Nasazení bez změn rolí, migrací nebo rozesílek.

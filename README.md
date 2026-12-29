@@ -128,5 +128,7 @@ Poptávky mají samostatný obchodní stav uložený ve stávajícím `inquiries
 
 **Administrace – kompaktní přehled:** v /staff je adresa na kartě, podrobnosti a změny stavu uvnitř; ke kontrole znamená ochranu před spamem. Nová zakázka z UI má dočasně nulovou provizi; existující evidence zůstává beze změny. TEST nabídky nepatří skutečným dodavatelům. Provozní a marketingové sekce mají stručné ukazatele a rozbalitelné podrobnosti. Bez migrací a bez změn OAuth, příjmu a rozesílání.
 
+Poptávky i zakázky v `/staff` jsou skutečná tabulka: jeden 44px vysoký řádek na záznam, sloupce Jméno, Služba, Odhad/dohodnutá cena, Odkud/adresa, Kam, Dodavatel u zakázek, Změnit stav/detail, Stav (Nová červeně), Štítky (TEST). Vyklízení bez cíle má prázdný cíl; úzké telefony tabulku posouvají vodorovně, sloupce se neskrývají. Kliknutí kamkoli na řádek otevře podrobnosti a změny stavu včetně plných údajů, bez změny oprávnění. CI přejímka ověřuje šířky 320–1280 px, tabulku, plný detail i změny stavů.
+
 ### Přehled leadů
 `/staff#leads` — pouze admin, 7/30/90 dní, oba druhy služby, graf získání, stav poukazu a navázané zakázky, poslední kontakty a průchod do adresáře. Bez nové migrace, bez změny přihlášení či rozesílek. Metodika a TEST oddělení v [docs/lead-campaigns.md](docs/lead-campaigns.md).
