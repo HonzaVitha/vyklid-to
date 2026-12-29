@@ -58,3 +58,5 @@ Jan požádal o nacenění z fotografií pro obě služby. AI navrhuje pouze vid
 
 ## Podrobné měření (29. 12. 2026)
 V3 je samostatná volitelná verze first-party souhrnů s novým souhlasem; historická v2 se nemíchá s novými daty. Testy spouštět s `?qa=1` a TEST/REG v kontaktním formuláři. Report je neveřejný pouze pro admina, automatické doporučení pravidly, nikoli generativním modelem. Po přejímce migrace a zabezpečení administrace ověřit dvě reálné servisní UI cesty se souhlasem i odmítnutím, bez testovacích dat v živých souhrnech.
+
+29. 12. 2026: Jan výslovně schválil ostré nasazení a přejímku podrobného měření. Použít oddělený cílový postup [live-analytics-291226], zachovat původní příjem, fotky, portál, ochranu, konfiguraci pošty a noindex. Hodinový cron reportu nesmí spouštět historické automatické mazání fotek ani doručování. Ověřit ruční uložený uzavřený report (idempotentní) v /staff#operations a konfiguraci cronu; skutečný první automatický běh označit jako neověřený, dokud není důkaz.

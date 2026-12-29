@@ -55,11 +55,19 @@ export async function makeReport(db,today=pragueDay()){
  const business=await db.prepare("SELECT (SELECT count(*) FROM inquiries i WHERE i.created_at>=? AND i.created_at<? AND i.spam_state='clear' AND "+noTest+") inquiries,(SELECT count(*) FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id WHERE j.created_at>=? AND j.created_at<? AND "+noTest+") jobs_created,(SELECT count(*) FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id WHERE EXISTS (SELECT 1 FROM job_events e WHERE e.job_id=j.id AND e.event_type='customer_confirmation_verified' AND e.created_at>=? AND e.created_at<?) AND j.status IN ('done','archive') AND "+noTest+") jobs_completed,(SELECT coalesce(sum(c.fee_czk),0) FROM commission_invoices c JOIN partner_jobs j ON j.id=c.job_id JOIN inquiries i ON i.id=j.inquiry_id WHERE EXISTS (SELECT 1 FROM job_events e WHERE e.job_id=j.id AND e.event_type='customer_confirmation_verified' AND e.created_at>=? AND e.created_at<?) AND c.status!='void' AND "+noTest+") commission_recorded").bind(start,end,start,end,start,end,start,end).first();
  return {...summarize(r.results||[],window),business};
 }
-// Store the previous completed week privately on the first hourly run of Monday.
-// A late run on the same day is safe; no external messages, no AI calls, no PII in logs.
+// Store the previous completed week privately on the first hourly run after it ends.
+// A late run within the following week is safe; no external messages, no AI calls, no PII in logs.
 export async function storeWeeklyReport(db,today=pragueDay()){
- const {end}=period(today);if(today!==end)return false;
+ const {end}=period(today);
  const old=await db.prepare('SELECT 1 AS exists_report FROM weekly_behavior_reports WHERE week_end=?').bind(end).first();if(old)return false;
  const report=await makeReport(db,today);
  await db.prepare('INSERT INTO weekly_behavior_reports(week_end,report_json) VALUES (?,?) ON CONFLICT(week_end) DO NOTHING').bind(end,JSON.stringify(report)).run();return true;
+}
+
+// Read aggregate-only report state; current-week QA is separated from the closed-week snapshot.
+export async function reportStatus(db,today=pragueDay()){
+ const {end}=period(today);
+ const saved=await db.prepare('SELECT week_end,created_at FROM weekly_behavior_reports WHERE week_end=?').bind(end).first();
+ const qa=await db.prepare("SELECT event,SUM(total) AS total FROM daily_behavior_metrics WHERE mode='qa' AND day>=? AND day<=? GROUP BY event").bind(end,today).all();
+ return {saved:saved||null,qaCurrent:qa.results||[]};
 }

@@ -1,4 +1,4 @@
-import {behaviorReady,makeReport} from './behavior.mjs';
+import {behaviorReady,makeReport,storeWeeklyReport,reportStatus} from './behavior.mjs';
 // Server-side portal authorization. Never trust a browser-supplied role.
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'}});
 const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
@@ -32,9 +32,9 @@ export async function portal(req,env,actorOverride){
   const summary=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM inquiries WHERE spam_state='review') AS review_count,(SELECT COUNT(*) FROM notification_outbox WHERE sent_at IS NULL AND needs_review=1) AS mail_review,(SELECT COUNT(*) FROM notification_outbox WHERE sent_at IS NULL AND created_at<datetime('now','-10 minutes')) AS mail_delayed").first();
   const metrics=await env.DB.prepare("SELECT day,event,service,total FROM daily_metrics WHERE day>=date('now','-30 days') ORDER BY day DESC,event,service").all();
   const sources=await env.DB.prepare("SELECT day,event,service,source,total FROM daily_source_metrics WHERE day>=date('now','-30 days') ORDER BY day DESC,event,service,source").all();
-  let behavior=null,behavior_error=false;
-  if(behaviorReady(env))try{behavior=await makeReport(env.DB)}catch{behavior_error=true}
-  return reply({summary,metrics:metrics.results||[],sources:sources.results||[],behavior,behavior_error,behavior_enabled:behaviorReady(env)})
+  let behavior=null,behavior_status=null,behavior_error=false;
+  if(behaviorReady(env))try{behavior=await makeReport(env.DB);behavior_status=await reportStatus(env.DB)}catch{behavior_error=true}
+  return reply({summary,metrics:metrics.results||[],sources:sources.results||[],behavior,behavior_status,behavior_error,behavior_enabled:behaviorReady(env)})
  }
  if(path==='/api/portal/partners'&&admin){const r=await env.DB.prepare("SELECT id,company_name,company_id,status,contract_accepted_at FROM partners ORDER BY company_name LIMIT 200").all();return reply({partners:r.results||[]})}
  if(path==='/api/portal/invoices'){const r=admin?await env.DB.prepare("SELECT id,job_id,partner_id,fee_czk,status,invoice_number,due_at FROM commission_invoices ORDER BY id LIMIT 200").all():await env.DB.prepare("SELECT id,job_id,fee_czk,status,invoice_number,due_at FROM commission_invoices WHERE partner_id=? ORDER BY id LIMIT 200").bind(actor.partner_id).all();return reply({invoices:r.results||[]})}
@@ -43,6 +43,7 @@ export async function portal(req,env,actorOverride){
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.startsWith('application/json'))return reply({error:'Invalid origin or content type'},403);
  const raw=await req.text();if(raw.length>10000)return reply({error:'Too large'},413);let x;try{x=JSON.parse(raw)}catch{return reply({error:'Invalid JSON'},400)}if(!x||typeof x!=='object')return reply({error:'Invalid data'},400);
+ if(path==='/api/portal/behavior/report'&&admin){if(!behaviorReady(env))return reply({error:'Measurement disabled'},409);const created=await storeWeeklyReport(env.DB);return reply({created,...await reportStatus(env.DB)});}
  const id=typeof x.id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(x.id)?x.id:null;if(!id)return reply({error:'Invalid ID'},400);
  if(path==='/api/portal/review/decide'&&admin){
   if(!['clear','rejected'].includes(x.decision)||typeof x.evidence!=='string'||x.evidence.trim().length<5||x.evidence.length>500)return reply({error:'Review evidence required'},400);

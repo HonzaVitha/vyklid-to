@@ -218,6 +218,8 @@ export default {
   }catch{return json({error:'Přijetí poptávky se nepodařilo potvrdit. Zkuste odeslání znovu se stejnými údaji.'},503)}
  },
  async scheduled(_event,env,ctx){
+  // Dedicated analytics trigger must not activate unrelated legacy cleanup or mail retries.
+  if(_event?.cron==='0 * * * *'){if(behaviorReady(env))ctx.waitUntil(storeWeeklyReport(env.DB));return;}
   ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run();await deliverNotifications(env);if(behaviorReady(env)&&new Date(_event?.scheduledTime??Date.now()).getUTCMinutes()===0)try{await storeWeeklyReport(env.DB)}catch{console.error('weekly_behavior_report_failed')}if(env.PHOTOS_ENABLED==='true')await env.DB.prepare("DELETE FROM inquiry_photos WHERE inquiry_id IN (SELECT id FROM inquiries WHERE created_at<datetime('now','-30 days'))").run()})());
  }
 };

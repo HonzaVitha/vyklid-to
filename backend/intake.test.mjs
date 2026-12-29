@@ -499,4 +499,12 @@ test('v3 Worker accepts consented aggregate QA events, rejects spoofed conversio
  assert.equal((await portal(req,env)).status,401);
  const partner=await portal(req,env,{role:'partner',partner_id:'test'});assert.equal(partner.status,404);
  const admin=await portal(req,env,{role:'admin'});assert.equal(admin.status,200);assert.equal((await admin.json()).behavior_enabled,true);
+ const reportReq=()=>new Request('https://preprod.example/api/portal/behavior/report',{method:'POST',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},body:'{}'});
+ assert.equal((await portal(reportReq(),env)).status,401);
+ assert.notEqual((await portal(reportReq(),env,{role:'partner',partner_id:'test'})).status,200);
+ const generated=await (await portal(reportReq(),env,{role:'admin'})).json();assert.ok(generated.saved);assert.equal(generated.created,true);
+ assert.equal((await (await portal(reportReq(),env,{role:'admin'})).json()).created,false);
+ let scheduled;await worker.scheduled({cron:'0 * * * *'},env,{waitUntil(p){scheduled=p;}});await scheduled;
+ assert.equal(db.sql.prepare('SELECT count(*) n FROM weekly_behavior_reports').get().n,1);
+ 
 });

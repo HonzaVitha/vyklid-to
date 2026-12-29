@@ -40,7 +40,7 @@ test('only allowlisted dimensions persist and QA markers are distinct, no custom
  const report=await makeReport(db,'2026-12-28');
  assert.equal(report.total.estimate_completed,2);assert.equal(report.qa.estimate_completed,1);assert.equal(report.qa.generate_lead,1);assert.equal(report.total.generate_lead,0);
  assert.equal(report.business.inquiries,0);
- assert.equal(await storeWeeklyReport(db,'2026-12-28'),true);
+ assert.equal(await storeWeeklyReport(db,'2026-12-29'),true);
  assert.equal(await storeWeeklyReport(db,'2026-12-28'),false);
  assert.equal(await storeWeeklyReport(db,'2026-12-29'),false);
  assert.equal(db.sql.prepare('SELECT count(*) n FROM weekly_behavior_reports').get().n,1);

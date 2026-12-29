@@ -12,7 +12,7 @@ export const SITE='https://vyresime-to-preprod.honzavitha.workers.dev';
 const REPO='HonzaVitha/vyklid-to';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
-const approvedMigrations=new Set(['0099_private_photos_metrics.sql','0100_intake_guard.sql','0101_operations_source.sql']);
+const approvedMigrations=new Set(['0099_private_photos_metrics.sql','0100_intake_guard.sql','0101_operations_source.sql','0102_behavior_metrics.sql']);
 const ensure=(condition,message)=>{if(!condition)throw Error(message);};
 
 export function validateContext(env){
