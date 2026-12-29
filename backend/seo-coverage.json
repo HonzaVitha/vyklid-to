@@ -1,0 +1,218 @@
+{
+  "checked_on": "2026-12-29",
+  "sources": {
+    "south_bohemia": "https://csu.gov.cz/jhc/mesta-a-obce",
+    "prague": "https://csu.gov.cz/pha/administrativni-a-uzemni-cleneni-prahy"
+  },
+  "districts": {
+    "České Budějovice": [
+      "Borovany",
+      "České Budějovice",
+      "Hluboká nad Vltavou",
+      "Lišov",
+      "Nové Hrady",
+      "Rudolfov",
+      "Trhové Sviny",
+      "Týn nad Vltavou",
+      "Zliv"
+    ],
+    "Český Krumlov": [
+      "Český Krumlov",
+      "Horní Planá",
+      "Kaplice",
+      "Rožmberk nad Vltavou",
+      "Velešín",
+      "Větřní",
+      "Vyšší Brod"
+    ],
+    "Jindřichův Hradec": [
+      "České Velenice",
+      "Dačice",
+      "Deštná",
+      "Jindřichův Hradec",
+      "Kardašova Řečice",
+      "Lomnice nad Lužnicí",
+      "Nová Bystřice",
+      "Nová Včelnice",
+      "Slavonice",
+      "Stráž nad Nežárkou",
+      "Strmilov",
+      "Suchdol nad Lužnicí",
+      "Třeboň"
+    ],
+    "Písek": [
+      "Milevsko",
+      "Mirotice",
+      "Mirovice",
+      "Písek",
+      "Protivín"
+    ],
+    "Prachatice": [
+      "Husinec",
+      "Netolice",
+      "Prachatice",
+      "Vimperk",
+      "Vlachovo Březí",
+      "Volary"
+    ],
+    "Strakonice": [
+      "Bavorov",
+      "Bělčice",
+      "Blatná",
+      "Sedlice",
+      "Strakonice",
+      "Vodňany",
+      "Volyně"
+    ],
+    "Tábor": [
+      "Bechyně",
+      "Chýnov",
+      "Jistebnice",
+      "Mladá Vožice",
+      "Planá nad Lužnicí",
+      "Sezimovo Ústí",
+      "Soběslav",
+      "Tábor",
+      "Veselí nad Lužnicí"
+    ]
+  },
+  "prague_administrative_districts": {
+    "1": [
+      "Praha 1"
+    ],
+    "2": [
+      "Praha 2"
+    ],
+    "3": [
+      "Praha 3"
+    ],
+    "4": [
+      "Praha 4",
+      "Kunratice"
+    ],
+    "5": [
+      "Praha 5",
+      "Slivenec"
+    ],
+    "6": [
+      "Praha 6",
+      "Lysolaje",
+      "Nebušice",
+      "Přední Kopanina",
+      "Suchdol"
+    ],
+    "7": [
+      "Praha 7",
+      "Troja"
+    ],
+    "8": [
+      "Praha 8",
+      "Březiněves",
+      "Ďáblice",
+      "Dolní Chabry"
+    ],
+    "9": [
+      "Praha 9"
+    ],
+    "10": [
+      "Praha 10"
+    ],
+    "11": [
+      "Praha 11",
+      "Křeslice",
+      "Šeberov",
+      "Újezd"
+    ],
+    "12": [
+      "Praha 12",
+      "Libuš"
+    ],
+    "13": [
+      "Praha 13",
+      "Řeporyje"
+    ],
+    "14": [
+      "Praha 14",
+      "Dolní Počernice"
+    ],
+    "15": [
+      "Praha 15",
+      "Dolní Měcholupy",
+      "Dubeč",
+      "Petrovice",
+      "Štěrboholy"
+    ],
+    "16": [
+      "Praha 16",
+      "Lipence",
+      "Lochkov",
+      "Velká Chuchle",
+      "Zbraslav"
+    ],
+    "17": [
+      "Praha 17",
+      "Zličín"
+    ],
+    "18": [
+      "Praha 18",
+      "Čakovice"
+    ],
+    "19": [
+      "Praha 19",
+      "Satalice",
+      "Vinoř"
+    ],
+    "20": [
+      "Praha 20"
+    ],
+    "21": [
+      "Praha 21",
+      "Běchovice",
+      "Klánovice",
+      "Koloděje"
+    ],
+    "22": [
+      "Praha 22",
+      "Benice",
+      "Kolovraty",
+      "Královice",
+      "Nedvězí"
+    ]
+  },
+  "guide_ids": [
+    "oblast-ceske-budejovice",
+    "oblast-cesky-krumlov",
+    "oblast-jindrichuv-hradec",
+    "oblast-pisek",
+    "oblast-prachatice",
+    "oblast-strakonice",
+    "oblast-tabor",
+    "praha"
+  ],
+  "candidate_keys": [
+    "stehovani/oblast-ceske-budejovice",
+    "stehovani/oblast-cesky-krumlov",
+    "stehovani/oblast-jindrichuv-hradec",
+    "stehovani/oblast-pisek",
+    "stehovani/oblast-prachatice",
+    "stehovani/oblast-strakonice",
+    "stehovani/oblast-tabor",
+    "stehovani/praha",
+    "stehovani/ceske-budejovice",
+    "stehovani/cesky-krumlov",
+    "stehovani/trebon",
+    "stehovani/praha-1",
+    "vyklizeni/oblast-ceske-budejovice",
+    "vyklizeni/oblast-cesky-krumlov",
+    "vyklizeni/oblast-jindrichuv-hradec",
+    "vyklizeni/oblast-pisek",
+    "vyklizeni/oblast-prachatice",
+    "vyklizeni/oblast-strakonice",
+    "vyklizeni/oblast-tabor",
+    "vyklizeni/praha",
+    "vyklizeni/ceske-budejovice",
+    "vyklizeni/cesky-krumlov",
+    "vyklizeni/trebon",
+    "vyklizeni/praha-1"
+  ]
+}
