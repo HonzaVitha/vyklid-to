@@ -2,7 +2,8 @@
 export const STAFF_HTML=`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Zakázky | Zvládnem.to</title><style>
 :root{font:16px system-ui;color:#192f27;background:#f6f5ed}*{box-sizing:border-box}body{margin:0}header{background:#173e32;color:white;padding:1rem max(1rem,calc((100vw - 1060px)/2));font-size:1.2rem;font-weight:700}main{max-width:1060px;margin:auto;padding:1rem}h1{font-size:1.6rem}h2{font-size:1.2rem}nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}article{background:white;border:1px solid #d5ddd1;border-radius:12px;padding:1rem;margin:.75rem 0;overflow-wrap:anywhere}button,input,select,textarea{font:inherit;border:1px solid #79988b;border-radius:7px;padding:.65rem;max-width:100%}button{background:#215d47;color:white;cursor:pointer}button:disabled{opacity:.5}button.secondary{color:#215d47;background:white}label{display:block;margin:.5rem 0}input,select,textarea{display:block;width:100%;margin-top:.25rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}p{line-height:1.5}#status{min-height:1.5rem}small{color:#526a5f}aside{background:#fff4d7;padding:.75rem;border-radius:8px}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;padding:.45rem;border-bottom:1px solid #ddd}section{overflow:auto}button:focus-visible{outline:3px solid #bb8b21}article button{margin:.25rem .25rem .25rem 0}article p{margin:.5rem 0}td p{margin:0 0 .25rem}textarea{resize:vertical}td button{white-space:normal}</style></head>
 <body><header>Zvládnem.to · Zakázky</header><main><h1 id="title">Přehled</h1><p id="status" role="status">Ověřuji přihlášení…</p><nav id="nav" aria-label="Sekce"></nav><section id="content"></section></main><script src="/staff.js" defer></script></body></html>`;
-function browserApp(){
+// Keep browser source as raw text: bundler helpers (e.g. __name) must not leak into a serialized function.
+export const STAFF_JS=String.raw`(function browserApp(){
  'use strict';
  const $=id=>document.getElementById(id);
  const nav=$('nav'),root=$('content'),status=$('status');
@@ -165,5 +166,4 @@ function browserApp(){
   for(const [id,title] of tabs)button(nav,title,()=>show(id));await show(role==='admin'&&location.hash==='#operations'?'operations':tabs[0][0]);
  }catch(e){status.textContent=e.message;root.replaceChildren();}}
  start();
-}
-export const STAFF_JS='('+browserApp.toString()+')();';
+})();`;
