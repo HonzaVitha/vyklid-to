@@ -83,7 +83,7 @@ if(language==='en'){
 function scope(){
  if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',size:pick('size'),fill:pick('fill'),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:value('locality'),extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
  const service=document.querySelector('.option.active').dataset.type;
- return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:false,locality:value('locality'),address:value('address')};
+ return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:0,combined:false,locality:value('locality'),address:value('address')};
 }
 function allowedService(){const id=moving?'moving':document.querySelector('.option.active').dataset.type;return config?.services.includes(id);}
 function updateSend(){send.disabled=busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid;if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
@@ -277,7 +277,7 @@ async function submit(e){
  const token=firstParty?guardToken:widget!==null?window.turnstile.getResponse(widget):'';
  if(!token){event('submit_error',currentService());status(t('Počkejte prosím na dokončení ověření proti spamu.'),'error');return;}
  if(!consent.checked){event('validation_error',currentService());status(t('Potvrďte seznámení s informacemi o zpracování údajů.'),'error');consent.focus();return;}
- const payload={...scope(),language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:value('note'),timing:moving?['asap','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked').value,privacy_ack:true,privacy_version:config.privacy_version,website:form.elements.website.value};
+ const payload={...scope(),language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:value('note'),timing:moving?['asap','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked')?.value||'flexible',privacy_ack:true,privacy_version:config.privacy_version,website:form.querySelector('[name="website"]')?.value||''};
  const code=document.getElementById('voucher-code')?.value.trim();if(code)payload.voucher_code=code;
  if(config.photos_enabled===true&&photoControl?.photos.length){payload.photos=photoControl.photos;if(photoAnalysis?.applied)payload.photo_estimate=photoAnalysis.applied;}
  Object.assign(payload,analyticsConsent());
