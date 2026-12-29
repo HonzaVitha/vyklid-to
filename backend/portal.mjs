@@ -13,26 +13,52 @@ function accessToken(req){
  const matches=(req.headers.get('Cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith('CF_Authorization='));
  return matches.length===1?matches[0].slice('CF_Authorization='.length):null;
 }
-const denyIdentity=stage=>{console.warn('portal-auth-denied',stage);return null;};
-export async function identity(req,env){
- if(env.PORTALS_ENABLED!=='true'||!env.DB||!env.ACCESS_TEAM||!env.ACCESS_AUD)return denyIdentity('configuration');
- if(!/^[a-z0-9-]+$/.test(env.ACCESS_TEAM))return denyIdentity('configuration');
- const token=accessToken(req);if(!token||token.length>12000)return denyIdentity('missing-or-invalid-token');
+// Temporary, non-privileged diagnostic: only the high-level failed check is returned
+// on an expiring TEST challenge. Never disclose tokens, claims, keys, or personal data.
+// This does not bypass Access or the database role check.
+export async function isPortalAuthProbe(req,hash='0f92f4a90383820eca1c99aeb37caf94cf79c2a4f02096fb9496fd2acf26145f',expires=Date.parse('2026-12-29T18:23:21.147Z')){
+ if(req.method!=='GET'||Date.now()>=expires)return false;
+ const u=new URL(req.url);
+ if(u.hostname!=='zvladnem.to'||u.pathname!=='/staff')return false;
+ const marker=u.searchParams.get('auth_probe');
+ if(!marker||!/^[a-f0-9]{48}$/.test(marker)||u.searchParams.getAll('auth_probe').length!==1)return false;
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(marker));
+ return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')===hash;
+}
+export async function identity(req,env,onDeny){
+ const deny=stage=>{console.warn('portal-auth-denied',stage);onDeny?.(stage);return null;};
+ if(env.PORTALS_ENABLED!=='true')return deny('config-disabled');
+ if(!env.DB)return deny('config-db');
+ if(!env.ACCESS_TEAM||!/^[a-z0-9-]+$/.test(env.ACCESS_TEAM))return deny('config-team');
+ if(!env.ACCESS_AUD)return deny('config-audience');
+ const token=accessToken(req);if(!token)return deny('token-missing');
+ if(token.length>12000)return deny('token-length');
  let stage='token-decode';
- try{const [h,p,s,...extra]=token.split('.');if(extra.length||!s)return denyIdentity(stage);
+ try{const [h,p,s,...extra]=token.split('.');if(extra.length||!s)return deny(stage);
  const head=JSON.parse(new TextDecoder().decode(decode(h))),claims=JSON.parse(new TextDecoder().decode(decode(p)));
  const issuer='https://'+env.ACCESS_TEAM+'.cloudflareaccess.com',now=Math.floor(Date.now()/1000);
- stage='token-claims';
- if(head.alg!=='RS256'||typeof head.kid!=='string'||claims.iss!==issuer||!Array.isArray(claims.aud)||!claims.aud.includes(env.ACCESS_AUD)||!Number.isFinite(claims.exp)||claims.exp<=now||!Number.isFinite(claims.iat)||claims.iat>now+60||(claims.nbf!==undefined&&(!Number.isFinite(claims.nbf)||claims.nbf>now))||typeof claims.sub!=='string')return denyIdentity(stage);
- stage='signing-keys';
- const res=await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'error'});if(!res.ok)return denyIdentity(stage);const keys=await res.json();const jwk=keys.keys?.find(k=>k.kid===head.kid&&k.kty==='RSA');if(!jwk)return denyIdentity(stage);
- stage='signature';
- const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(s),new TextEncoder().encode(h+'.'+p)))return denyIdentity(stage);
- stage='database-role';
+ if(head.alg!=='RS256'||typeof head.kid!=='string')return deny('claim-algorithm');
+ if(claims.iss!==issuer)return deny('claim-issuer');
+ if(!Array.isArray(claims.aud)||!claims.aud.includes(env.ACCESS_AUD))return deny('claim-audience');
+ if(!Number.isFinite(claims.exp)||claims.exp<=now||!Number.isFinite(claims.iat)||claims.iat>now+60||(claims.nbf!==undefined&&(!Number.isFinite(claims.nbf)||claims.nbf>now)))return deny('claim-time');
+ if(typeof claims.sub!=='string')return deny('claim-subject');
+ stage='keys-fetch';
+ /* Workers with compatibility_date before 2026-12-22 do not support redirect:'error' without a flag.
+  * Use manual and reject every non-200 response, so redirects are still never followed. */
+ const res=await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'manual'});if(res.status!==200)return deny(stage);
+ stage='keys-decode';const keys=await res.json();const jwk=keys.keys?.find(k=>k.kid===head.kid&&k.kty==='RSA');
+ if(!jwk)return deny('keys-kid');
+ stage='key-import';const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+ stage='signature';if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(s),new TextEncoder().encode(h+'.'+p)))return deny(stage);
+ stage='role-query';
  const actor=await env.DB.prepare("SELECT u.subject,u.role,u.partner_id FROM portal_users u LEFT JOIN partners p ON p.id=u.partner_id WHERE u.subject=? AND u.enabled=1 AND (u.role='admin' OR (u.role='partner' AND p.status='approved' AND p.contract_accepted_at IS NOT NULL))").bind(claims.sub).first();
- return actor||denyIdentity(stage);
- }catch{return denyIdentity(stage)}
+ return actor||deny('role-missing');
+ }catch{return deny(stage)}
 }
+// Commercial inquiry state uses the existing unconstrained inquiries.status column.
+const INQUIRY_STATES=['new','contacted','quoted','awaiting','no_response','lost','cancelled'];
+const CONVERTIBLE_STATES=['new','contacted','quoted','awaiting','no_response'];
+const convertibleSql="status IN ('new','contacted','quoted','awaiting','no_response')";
 export async function portal(req,env,actorOverride){
  const url=new URL(req.url);const actor=actorOverride||await identity(req,env);if(!actor)return reply({error:'Authentication required'},401);const admin=actor.role==='admin';if(!admin&&actor.role!=='partner')return reply({error:'Forbidden'},403);
  const path=url.pathname;
@@ -42,11 +68,11 @@ export async function portal(req,env,actorOverride){
  if(path==='/api/portal/me')return reply({role:actor.role});
  if(path==='/api/portal/jobs'){
  const fields="j.id,j.status,j.price_czk,j.fee_czk,j.scheduled_at,j.revision,i.service,i.postcode,i.estimate_min_czk,i.estimate_max_czk";
- const rows=admin?await env.DB.prepare("SELECT "+fields+",j.partner_id,i.name,i.phone,i.email,i.scope_json,i.note FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id ORDER BY j.created_at DESC LIMIT 200").all():await env.DB.prepare("SELECT "+fields+",CASE WHEN j.partner_id=? THEN i.scope_json ELSE NULL END AS scope_json,CASE WHEN j.partner_id=? THEN i.name ELSE NULL END AS name,CASE WHEN j.partner_id=? THEN i.phone ELSE NULL END AS phone,CASE WHEN j.partner_id=? THEN i.email ELSE NULL END AS email,CASE WHEN j.partner_id=? THEN i.note ELSE NULL END AS note FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id WHERE j.partner_id=? OR (j.status='offered' AND EXISTS(SELECT 1 FROM job_offers o WHERE o.job_id=j.id AND o.partner_id=? AND o.status='open')) ORDER BY j.created_at DESC LIMIT 200").bind(actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id).all();
+ const rows=admin?await env.DB.prepare("SELECT "+fields+",j.partner_id,p.company_name AS partner_name,i.name,i.phone,i.email,i.scope_json,i.note,i.timing,i.preferred_date,(SELECT json_group_array(json_object('id',op.id,'company_name',op.company_name)) FROM job_offers o JOIN partners op ON op.id=o.partner_id WHERE o.job_id=j.id AND o.status='open') AS open_offers_json FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id LEFT JOIN partners p ON p.id=j.partner_id ORDER BY j.created_at DESC LIMIT 200").all():await env.DB.prepare("SELECT "+fields+",CASE WHEN j.partner_id=? THEN i.scope_json ELSE NULL END AS scope_json,CASE WHEN j.partner_id=? THEN i.name ELSE NULL END AS name,CASE WHEN j.partner_id=? THEN i.phone ELSE NULL END AS phone,CASE WHEN j.partner_id=? THEN i.email ELSE NULL END AS email,CASE WHEN j.partner_id=? THEN i.note ELSE NULL END AS note FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id WHERE j.partner_id=? OR (j.status='offered' AND EXISTS(SELECT 1 FROM job_offers o WHERE o.job_id=j.id AND o.partner_id=? AND o.status='open')) ORDER BY j.created_at DESC LIMIT 200").bind(actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id).all();
  return reply({jobs:rows.results||[]});
  }
- if(path==='/api/portal/inquiries'&&admin){const r=await env.DB.prepare("SELECT i.id,i.service,i.created_at,i.postcode,i.name,i.phone,i.email,i.scope_json,i.note,i.timing,i.preferred_date,i.estimate_min_czk,i.estimate_max_czk FROM inquiries i WHERE i.spam_state='clear' AND NOT EXISTS(SELECT 1 FROM partner_jobs j WHERE j.inquiry_id=i.id) ORDER BY i.created_at DESC LIMIT 200").all();return reply({inquiries:r.results||[]})}
- if(path==='/api/portal/review'&&admin){const r=await env.DB.prepare("SELECT id,service,created_at,postcode,name,phone,email,scope_json,note,spam_reasons FROM inquiries WHERE spam_state='review' ORDER BY created_at LIMIT 200").all();return reply({inquiries:r.results||[]})}
+ if(path==='/api/portal/inquiries'&&admin){const r=await env.DB.prepare("SELECT i.id,i.service,i.created_at,i.postcode,i.name,i.phone,i.email,i.scope_json,i.note,i.timing,i.preferred_date,i.estimate_min_czk,i.estimate_max_czk,i.status FROM inquiries i WHERE i.spam_state='clear' AND NOT EXISTS(SELECT 1 FROM partner_jobs j WHERE j.inquiry_id=i.id) ORDER BY i.created_at DESC LIMIT 200").all();return reply({inquiries:r.results||[]})}
+ if(path==='/api/portal/review'&&admin){const r=await env.DB.prepare("SELECT id,service,created_at,postcode,name,phone,email,scope_json,note,spam_reasons,estimate_min_czk,estimate_max_czk,timing,preferred_date FROM inquiries WHERE spam_state='review' ORDER BY created_at LIMIT 200").all();return reply({inquiries:r.results||[]})}
  if(path==='/api/portal/operations'&&admin){
   const summary=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM inquiries WHERE spam_state='review') AS review_count,(SELECT COUNT(*) FROM notification_outbox WHERE sent_at IS NULL AND needs_review=1) AS mail_review,(SELECT COUNT(*) FROM notification_outbox WHERE sent_at IS NULL AND created_at<datetime('now','-10 minutes')) AS mail_delayed").first();
   const metrics=await env.DB.prepare("SELECT day,event,service,total FROM daily_metrics WHERE day>=date('now','-30 days') ORDER BY day DESC,event,service").all();
@@ -55,7 +81,7 @@ export async function portal(req,env,actorOverride){
   if(behaviorReady(env))try{behavior=await makeReport(env.DB);behavior_status=await reportStatus(env.DB)}catch{behavior_error=true}
   return reply({summary,metrics:metrics.results||[],sources:sources.results||[],behavior,behavior_status,behavior_error,behavior_enabled:behaviorReady(env)})
  }
- if(path==='/api/portal/partners'&&admin){const r=await env.DB.prepare("SELECT id,company_name,company_id,status,contract_accepted_at FROM partners ORDER BY company_name LIMIT 200").all();return reply({partners:r.results||[]})}
+ if(path==='/api/portal/partners'&&admin){const r=await env.DB.prepare("SELECT id,company_name,company_id,email,status,contract_accepted_at FROM partners ORDER BY company_name LIMIT 200").all();return reply({partners:r.results||[]})}
  if(path==='/api/portal/invoices'){const r=admin?await env.DB.prepare("SELECT id,job_id,partner_id,fee_czk,status,invoice_number,due_at FROM commission_invoices ORDER BY id LIMIT 200").all():await env.DB.prepare("SELECT id,job_id,fee_czk,status,invoice_number,due_at FROM commission_invoices WHERE partner_id=? ORDER BY id LIMIT 200").bind(actor.partner_id).all();return reply({invoices:r.results||[]})}
  return reply({error:'Not found'},404)
  }
@@ -72,19 +98,54 @@ export async function portal(req,env,actorOverride){
    ...(env.LEAD_VOUCHERS_ENABLED==='true'&&x.decision==='rejected'?[env.DB.prepare("UPDATE lead_email_contacts SET voucher_inquiry_id=NULL,voucher_redeemed_at=NULL WHERE voucher_inquiry_id=? AND EXISTS(SELECT 1 FROM inquiries WHERE id=? AND spam_state='rejected')").bind(id,id)]:[])
   ]);return r[0].meta?.changes===1?reply({ok:true}):reply({error:'Review conflict'},409)
  }
+ if(path==='/api/portal/inquiries/status'&&admin){
+  if(!INQUIRY_STATES.includes(x.status)||!INQUIRY_STATES.includes(x.previous_status)||x.status===x.previous_status)return reply({error:'Invalid inquiry status'},400);
+  const r=await env.DB.prepare("UPDATE inquiries SET status=? WHERE id=? AND status=? AND spam_state='clear' AND NOT EXISTS(SELECT 1 FROM partner_jobs j WHERE j.inquiry_id=inquiries.id)").bind(x.status,id,x.previous_status).run();
+  return r.meta?.changes===1?reply({ok:true,status:x.status}):reply({error:'Inquiry changed or already converted'},409);
+ }
  if(path==='/api/portal/jobs/create'&&admin){
  if(!Number.isSafeInteger(x.price_czk)||x.price_czk<1||x.price_czk>10000000||!Number.isSafeInteger(x.fee_czk)||x.fee_czk<0||x.fee_czk>x.price_czk)return reply({error:'Invalid price'},400);
- const inquiry=await env.DB.prepare("SELECT scope_json FROM inquiries WHERE id=? AND spam_state='clear'").bind(id).first();
- if(!inquiry)return reply({error:'Inquiry missing'},409);
+ const inquiry=await env.DB.prepare("SELECT scope_json,status FROM inquiries WHERE id=? AND spam_state='clear' AND "+convertibleSql).bind(id).first();
+ if(!inquiry||!CONVERTIBLE_STATES.includes(inquiry.status)||(x.previous_status!==undefined&&x.previous_status!==inquiry.status))return reply({error:'Inquiry missing or closed'},409);
  const scope=JSON.parse(inquiry.scope_json);
  const finalPrice=scope.voucher?.percent===10?Math.round(x.price_czk*0.9):x.price_czk;
  if(finalPrice<1||x.fee_czk>finalPrice)return reply({error:'Invalid price after voucher'},400);
- const job=crypto.randomUUID();const r=await env.DB.prepare("INSERT INTO partner_jobs(id,inquiry_id,price_czk,fee_czk) SELECT ?,id,?,? FROM inquiries WHERE id=? AND spam_state='clear' ON CONFLICT(inquiry_id) DO NOTHING").bind(job,finalPrice,x.fee_czk,id).run();return r.meta?.changes===1?reply({id:job},201):reply({error:'Inquiry missing or already converted'},409)
+ const job=crypto.randomUUID();const r=await env.DB.prepare("INSERT INTO partner_jobs(id,inquiry_id,price_czk,fee_czk) SELECT ?,id,?,? FROM inquiries WHERE id=? AND spam_state='clear' AND status=? AND "+convertibleSql+" ON CONFLICT(inquiry_id) DO NOTHING").bind(job,finalPrice,x.fee_czk,id,inquiry.status).run();return r.meta?.changes===1?reply({id:job},201):reply({error:'Inquiry missing or already converted'},409)
  }
  if(path==='/api/portal/jobs/offer'&&admin){
  if(typeof x.partner_id!=='string'||x.partner_id.length>80||!Number.isSafeInteger(x.revision)||x.revision<0)return reply({error:'Invalid offer'},400);
+ const testLabel=value=>/(?:^|\s)(?:TEST|REG)(?:[\s–—:#-]|$)/i.test(String(value||''));
+ const pair=await env.DB.prepare("SELECT i.name,i.note,p.company_name FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id JOIN partners p ON p.id=? WHERE j.id=?").bind(x.partner_id,id).first();
+ if(!pair||testLabel(pair.name+' '+(pair.note||''))!==testLabel(pair.company_name))return reply({error:'TEST and live jobs must stay separate'},409);
  const results=await env.DB.batch([env.DB.prepare("UPDATE partner_jobs SET status='offered',revision=revision+1 WHERE id=? AND revision=? AND status IN ('new','offered') AND EXISTS(SELECT 1 FROM partners WHERE id=? AND status='approved' AND contract_accepted_at IS NOT NULL)").bind(id,x.revision,x.partner_id),env.DB.prepare("INSERT INTO job_offers(job_id,partner_id) SELECT id,? FROM partner_jobs WHERE id=? AND status='offered' AND revision=? AND changes()=1 ON CONFLICT(job_id,partner_id) DO UPDATE SET status='open'").bind(x.partner_id,id,x.revision+1)]);
  return results[0].meta?.changes===1?reply({ok:true}):reply({error:'Offer conflict'},409)
+ }
+ // Admin may record a verified human decision, never pretend a supplier accepted.
+ // Every manual step is revision-guarded and has evidence in the existing job audit log.
+ if(path==='/api/portal/jobs/progress'&&admin){
+  const revision=x.revision,evidence=typeof x.evidence==='string'?x.evidence.trim():'';
+  if(!Number.isSafeInteger(revision)||revision<0||evidence.length<5||evidence.length>500||!['accept','complete','archive'].includes(x.action))return reply({error:'Invalid progress or evidence'},400);
+  const event=(type,state)=>env.DB.prepare("INSERT INTO job_events(id,job_id,actor_subject,event_type,detail_json) SELECT ?,id,?,?,? FROM partner_jobs WHERE id=? AND revision=? AND status=? AND changes()=1").bind(crypto.randomUUID(),actor.subject,type,JSON.stringify({evidence}),id,revision+1,state);
+  let result;
+  if(x.action==='accept'){
+   if(typeof x.partner_id!=='string'||!x.partner_id||x.partner_id.length>80)return reply({error:'Invalid partner'},400);
+   result=await env.DB.batch([
+    env.DB.prepare("UPDATE partner_jobs SET status='assigned',partner_id=?,revision=revision+1 WHERE id=? AND revision=? AND status='offered' AND partner_id IS NULL AND EXISTS(SELECT 1 FROM job_offers o JOIN partners p ON p.id=o.partner_id WHERE o.job_id=? AND o.partner_id=? AND o.status='open' AND p.status='approved' AND p.contract_accepted_at IS NOT NULL)").bind(x.partner_id,id,revision,id,x.partner_id),
+    event('admin_verified_partner_acceptance','assigned'),
+    env.DB.prepare("UPDATE job_offers SET status=CASE WHEN partner_id=? THEN 'accepted' ELSE 'closed' END WHERE job_id=? AND status='open' AND EXISTS(SELECT 1 FROM partner_jobs WHERE id=? AND revision=? AND status='assigned' AND partner_id=?) AND changes()=1").bind(x.partner_id,id,id,revision+1,x.partner_id)
+   ]);
+  }else if(x.action==='complete'){
+   result=await env.DB.batch([
+    env.DB.prepare("UPDATE partner_jobs SET status='confirm',completed_at=CURRENT_TIMESTAMP,revision=revision+1 WHERE id=? AND revision=? AND status='assigned' AND partner_id IS NOT NULL").bind(id,revision),
+    event('admin_verified_partner_completion','confirm')
+   ]);
+  }else{
+   result=await env.DB.batch([
+    env.DB.prepare("UPDATE partner_jobs SET status='archive',revision=revision+1 WHERE id=? AND revision=? AND status='done'").bind(id,revision),
+    event('admin_archived_completed_job','archive')
+   ]);
+  }
+  return result[0].meta?.changes===1?reply({ok:true}):reply({error:'Job state changed or transition unavailable'},409);
  }
  if(path==='/api/portal/jobs/accept'&&!admin){
  const r=await env.DB.batch([
@@ -96,8 +157,8 @@ export async function portal(req,env,actorOverride){
  if(path==='/api/portal/jobs/complete'&&!admin){const r=await env.DB.prepare("UPDATE partner_jobs SET status='confirm',completed_at=CURRENT_TIMESTAMP,revision=revision+1 WHERE id=? AND partner_id=? AND status='assigned'").bind(id,actor.partner_id).run();return r.meta?.changes===1?reply({ok:true}):reply({error:'Unavailable'},409)}
  if(path==='/api/portal/jobs/confirm'&&admin){
  if(x.customer_confirmation_verified!==true||typeof x.evidence!=='string'||x.evidence.trim().length<5||x.evidence.length>500)return reply({error:'Customer confirmation evidence required'},400);
- const r=await env.DB.batch([env.DB.prepare("UPDATE partner_jobs SET status='done',revision=revision+1 WHERE id=? AND status='confirm'").bind(id),env.DB.prepare("INSERT INTO job_events(id,job_id,actor_subject,event_type,detail_json) SELECT ?,id,?,'customer_confirmation_verified',? FROM partner_jobs WHERE id=? AND status='done' AND changes()=1").bind(crypto.randomUUID(),actor.subject,JSON.stringify({evidence:x.evidence}),id),env.DB.prepare("INSERT INTO commission_invoices(id,job_id,partner_id,fee_czk) SELECT ?,id,partner_id,fee_czk FROM partner_jobs WHERE id=? AND status='done' ON CONFLICT(job_id) DO NOTHING").bind(crypto.randomUUID(),id)]);
- return r[0].meta?.changes===1?reply({ok:true,invoice_status:'draft'}):reply({error:'Unavailable'},409)
+ const r=await env.DB.batch([env.DB.prepare("UPDATE partner_jobs SET status='done',revision=revision+1 WHERE id=? AND status='confirm'").bind(id),env.DB.prepare("INSERT INTO job_events(id,job_id,actor_subject,event_type,detail_json) SELECT ?,id,?,'customer_confirmation_verified',? FROM partner_jobs WHERE id=? AND status='done' AND changes()=1").bind(crypto.randomUUID(),actor.subject,JSON.stringify({evidence:x.evidence}),id),env.DB.prepare("INSERT INTO commission_invoices(id,job_id,partner_id,fee_czk) SELECT ?,id,partner_id,fee_czk FROM partner_jobs WHERE id=? AND status='done' AND fee_czk>0 ON CONFLICT(job_id) DO NOTHING").bind(crypto.randomUUID(),id)]);
+ return r[0].meta?.changes===1?reply({ok:true,invoice_status:r[2].meta?.changes===1?'draft':null}):reply({error:'Unavailable'},409)
  }
  return reply({error:'Forbidden or unknown action'},403);
  }catch{return reply({error:'Portal temporarily unavailable'},503)}

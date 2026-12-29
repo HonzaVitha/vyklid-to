@@ -1,18 +1,20 @@
 import locations from '../locations.json' with {type:'json'};
+import coverage from './seo-coverage.json' with {type:'json'};
 
 // One explicit, separately authorized runtime switch. Unknown hosts, HTTP,
 // previews, static source/GitHub Pages and query-string URLs never get index.
 export const SEO_HOSTS=Object.freeze(['zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to']);
 const [apex,moving,clearance]=SEO_HOSTS;
 const owned=new Set([...SEO_HOSTS,'www.zvladnem.to']);
-const locationIds=new Set(locations.locations.map(x=>x.id));
+const locationIds=new Set([...locations.locations.map(x=>x.id),...coverage.guide_ids]);
+const candidateKeys=new Set(coverage.candidate_keys);
 const serviceHost={stehovani:moving,vyklizeni:clearance};
 const core={
  [apex]:['/','/en/','/jak-to-funguje','/en/jak-to-funguje','/lokality'],
  [moving]:['/stehovani','/en/stehovani'],
  [clearance]:['/','/en/']
 };
-const resources=['/assets/','/lokalni/local.css','/brand.svg','/home.css','/service-pages.css','/intake.css','/consent.css','/hosting.js','/calculator.js','/intake.js','/intake-extras.js','/turnstile-ui.js','/service-entry.js','/lead-discount.js','/i18n.js','/translations.js','/consent.js','/pricing.js','/validation.js','/postal-codes.js'];
+const resources=['/assets/','/agent-info.json','/lokalni/local.css','/brand.svg','/home.css','/service-pages.css','/intake.css','/consent.css','/hosting.js','/calculator.js','/intake.js','/intake-extras.js','/turnstile-ui.js','/service-entry.js','/lead-discount.js','/i18n.js','/translations.js','/consent.js','/pricing.js','/validation.js','/postal-codes.js'];
 const publicMethod=method=>method==='GET'||method==='HEAD';
 export const seoEnabled=(url,env)=>env.SEO_LAUNCH_APPROVED==='true'&&url.protocol==='https:'&&url.port===''&&owned.has(url.hostname);
 const cleanPath=path=>path.endsWith('.html')?path.slice(0,-5):path;
@@ -21,7 +23,7 @@ function approvedCities(env){
  // No bulk/wildcard approval; invalid or missing configuration fails closed.
  try{
   const keys=JSON.parse(env.SEO_APPROVED_LOCAL_PAGES||'[]');
-  if(!Array.isArray(keys)||keys.some(key=>typeof key!=='string'||! /^(stehovani|vyklizeni)\/[a-z0-9-]+$/.test(key)||!locationIds.has(key.split('/')[1])))return new Set();
+  if(!Array.isArray(keys)||keys.some(key=>typeof key!=='string'||! /^(stehovani|vyklizeni)\/[a-z0-9-]+$/.test(key)||!candidateKeys.has(key)))return new Set();
   return new Set(keys);
  }catch{return new Set()}
 }

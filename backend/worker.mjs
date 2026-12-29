@@ -1,6 +1,6 @@
 import {marketingReady,deliverMarketing,marketingUnsubscribe} from './lead-marketing.mjs';
 import {vouchersReady,voucherApi,deliverVouchers,matchVoucher,eligibleVoucher,VOUCHER_ELIGIBLE_SQL} from './lead-vouchers.mjs';
-import {portal,identity} from './portal.mjs';
+import {portal,identity,isPortalAuthProbe} from './portal.mjs';
 import {STAFF_HTML,STAFF_JS} from './staff-ui.mjs';
 import {normalizePhotos} from './photos.mjs';
 import {photoEstimateReady,photoRequest,analyzePhotos,verifyPhotoEstimate} from './photo-estimate.mjs';
@@ -11,7 +11,7 @@ import {estimate} from '../pricing.js';
 import {deliverNotifications} from './notifications.mjs';
 import {normalizePhone,postcodeError} from '../validation.js';
 import {GUARD_TTL_MS,protectionMode,guardReady,uuid,guardKey,riskReasons} from './intake-guard.mjs';
-import {seoControl,seoAssetRequest,seoAssetResponse} from './seo.mjs';
+import {seoControl,seoAssetRequest,seoAssetResponse,seoEnabled,sitemapUrls} from './seo.mjs';
 export {estimate,deliverNotifications};
 export const PRIVACY_VERSION='2026-12-26-v4';
 export function serviceSubdomainPath(host,path){
@@ -70,7 +70,8 @@ export default {
   if(servicePath!==u.pathname){u.pathname=servicePath;req=new Request(u,req)}
   if(u.pathname.startsWith('/api/portal/'))return portal(req,env);
   if(['/staff','/staff/','/staff.js'].includes(u.pathname)){
-   if(req.method!=='GET'||!await identity(req,env))return json({error:'Přihlášení vyžadováno.'},401);
+   const probe=await isPortalAuthProbe(req);let failure;
+   if(req.method!=='GET'||!await identity(req,env,probe?stage=>{failure=stage}:undefined))return json({error:'Přihlášení vyžadováno.',...(probe&&failure?{diagnostic:failure}:{})},401);
    return new Response(u.pathname.endsWith('.js')?STAFF_JS:STAFF_HTML,{headers:{'Content-Type':u.pathname.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
   if(u.pathname.startsWith('/api/marketing/unsubscribe/'))return marketingUnsubscribe(req,env);
@@ -78,14 +79,21 @@ export default {
   if(u.pathname==='/agent-info.json'){
    const catalog=await (await env.ASSETS.fetch(req)).json();
    const enabled=ready(env);
-   catalog.status=enabled?'preproduction':'preproduction_setup';
+   const indexOpen=seoEnabled(originalUrl,env)&&!originalUrl.search;
+   catalog.indexing_enabled=indexOpen;
+   catalog.status=indexOpen?(enabled?'public_inquiries_enabled':'public_intake_setup'):(enabled?'preproduction':'preproduction_setup');
    catalog.actions={...catalog.actions,live_api:true,live_booking:false,inquiry_submission:enabled,attachments:photosReady(env),photo_estimate:photoEstimateReady(env),automatic_route:mapyReady(env),first_party_metrics:metricsReady(env)};
    catalog.health_url='/api/health';
    catalog.services=catalog.services.map(service=>({...service,status:['clearance','moving'].includes(service.id)?(enabled?'inquiries_enabled':'intake_setup'):'planned'}));
    if(['zvladnem.to','www.zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to'].includes(u.hostname)){
-    catalog.services=catalog.services.map(service=>{const origin='https://'+(service.id==='moving'?'stehovani':'vyklizeni')+'.zvladnem.to';return {...service,pages:{cs:origin+'/',en:origin+'/en/'}}});
+    catalog.services=catalog.services.map(service=>{const origin='https://'+(service.id==='moving'?'stehovani':'vyklizeni')+'.zvladnem.to';return {...service,pages:{cs:origin+(indexOpen&&service.id==='moving'?'/stehovani':'/'),en:origin+(indexOpen&&service.id==='moving'?'/en/stehovani':'/en/')}}});
    }
    catalog.notice=enabled?'Předprodukční web mimo index; přijímá nezávazné poptávky. Cena a termín se potvrzují individuálně.':'Předprodukční web mimo index; příjem poptávek zatím není aktivní. Cena a termín jsou nezávazné.';
+   if(indexOpen){
+    catalog.notice=enabled?'Veřejný web přijímá nezávazné poptávky. Cena, termín a dodavatel se potvrzují individuálně.':'Veřejné informace; příjem poptávek zatím není aktivní. Cena a termín nejsou závazné.';
+    catalog.coverage={...catalog.coverage,guide_directory:'https://zvladnem.to/lokality',availability_verified:false,public_local_guides:['stehovani.zvladnem.to','vyklizeni.zvladnem.to'].flatMap(host=>sitemapUrls(host,env).filter(url=>url.includes('/lokalni/')))};
+    catalog.process_pages={cs:'https://zvladnem.to/jak-to-funguje',en:'https://zvladnem.to/en/jak-to-funguje'};
+   }
    return json(catalog);
   }
   if(!u.pathname.startsWith('/api/')){
