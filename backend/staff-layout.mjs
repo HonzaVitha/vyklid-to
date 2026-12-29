@@ -96,4 +96,45 @@ aside{border:1px solid #eddcb3;line-height:1.45}
  .responsive-table td{grid-template-columns:minmax(0,1fr);gap:.2rem}
  .responsive-table td>*{grid-column:1}
 }
+/* Compact work queue: keep all private detail and operations behind a single disclosure. */
+.compact-records,.records-list{gap:.42rem}
+.compact-record{padding:.62rem .75rem;gap:.22rem;border-radius:9px;box-shadow:none}
+.compact-record .record-top{flex-wrap:nowrap;align-items:flex-start;gap:.5rem}
+.record-identity{flex:1;min-width:0}
+.compact-record h2{font-size:.98rem;line-height:1.28;margin:0;overflow-wrap:anywhere}
+.compact-record .record-badges{flex:0 1 auto;max-width:48%;justify-content:flex-end;gap:.2rem}
+.compact-record .record-badge{font-size:.7rem;line-height:1.25;padding:.22rem .42rem}
+.record-badge[data-state="new"]{background:#e2ecfb;color:#234f8a}
+.record-badge[data-state="contacted"],.record-badge[data-state="quoted"],.record-badge[data-state="offered"],.record-badge[data-state="awaiting"],.record-badge[data-state="confirm"]{background:#fff0d3;color:#80530a}
+.record-badge[data-state="assigned"],.record-badge[data-state="done"]{background:#deefe0;color:#24563f}
+.record-badge[data-state="lost"],.record-badge[data-state="cancelled"],.record-badge[data-state="archive"],.record-badge[data-state="no_response"]{background:#e6e8e5;color:#46524b}
+.record-badge[data-state="review"]{background:#f9e3df;color:#8f3425}
+.record-subtitle,.record-price,.record-supplier{margin:0!important;font-size:.81rem;line-height:1.35;color:#465f53;overflow-wrap:anywhere}
+.record-price{font-weight:650;color:#234b37;font-variant-numeric:tabular-nums}
+.record-supplier{font-weight:650}
+.compact-record .record-controls{padding:0;margin-top:.18rem}
+.compact-record .record-controls>summary{min-height:44px;padding:.65rem .15rem;line-height:1.2;font-size:.86rem}
+.compact-record .record-controls[open]>summary{margin-bottom:.2rem}
+.compact-record .record-controls .record-details{margin-top:.65rem}
+.compact-record .record-controls .record-action{margin-top:.65rem}
+.record-toolbar{gap:.4rem;padding:.55rem .7rem;margin-bottom:.5rem;grid-template-columns:repeat(3,minmax(0,1fr))}
+.record-toolbar label{font-size:.78rem}
+.record-toolbar input,.record-toolbar select{padding:.4rem;font-size:.9rem;min-height:44px}
+.record-toolbar .record-count{font-size:.75rem}
+@media(max-width:700px){
+ header{padding:.48rem .7rem;font-size:1rem}
+ main{padding:.6rem .55rem 1.5rem}
+ h1{font-size:1.28rem;margin-bottom:.1rem}
+ #status{font-size:.76rem;min-height:1.1rem;margin-bottom:.3rem}
+ #section-picker{margin:0 -.55rem .45rem;padding:.4rem .55rem;font-size:.76rem}
+ #section-picker select{margin-top:.15rem;min-height:44px;padding:.4rem .55rem}
+ .record-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:.45rem;gap:.35rem}
+ .record-toolbar label:first-child{grid-column:1/-1}
+ .record-toolbar label input,.record-toolbar label select{margin-top:.12rem}
+ .records-list{gap:.38rem}
+ .compact-record{padding:.55rem .65rem;gap:.16rem}
+ .compact-record h2{font-size:.94rem}
+ .compact-record .record-controls>summary{padding:.64rem .12rem}
+}
+
 `;
