@@ -133,9 +133,10 @@ try{
   await page.getByText('Zadat dohodnutou cenu',{exact:true}).first().click();
   const first=page.locator('.record-card').first();
   await first.getByLabel('Dohodnutá cena (Kč)',{exact:true}).fill('5000');
+  assert.match((await first.innerText()).replace(/\s/g,''),/ProvizebezDPH1000Kč·DPH21%210Kč·včetněDPH1210Kč/);
   await first.getByRole('button',{name:'Vytvořit zakázku',exact:true}).click();
   await page.getByText('Operace potvrzena.').waitFor();
-  assert.deepEqual(requests.find(x=>x.path==='jobs/create')?.data,{id:inquiry.id,previous_status:'contacted',price_czk:5000,fee_czk:0});
+  assert.deepEqual(requests.find(x=>x.path==='jobs/create')?.data,{id:inquiry.id,previous_status:'contacted',price_czk:5000,commission:'standard20',confirmed_total:5000});
   assert.deepEqual(errors,[]);
   console.log('TEST viewport '+width+'px: nav, records, detail, quote, contacts, operations, campaigns, review, jobs OK');
   await page.close();
