@@ -450,7 +450,15 @@ test('actual Access JWT verification gates private staff pages and server roles;
  assert.equal((await (await worker.fetch(req('/api/portal/me',good),env)).json()).role,'admin');
  const bad=[await token({aud:['another-audience']}),await token({sub:'unmapped'}),await token({exp:1}),good.split('.').slice(0,2).join('.')+'.'+Buffer.from('forged').toString('base64url')];
  for(const x of bad){assert.equal((await worker.fetch(req('/staff',x),env)).status,401);assert.equal((await worker.fetch(req('/api/portal/inquiries',x),env)).status,401);}
+ const cookie=(path,value,extra={})=>new Request('https://preprod.example'+path,{headers:{Cookie:'unrelated=ok; CF_Authorization='+value,...extra}});
+ assert.equal((await worker.fetch(cookie('/staff',good),env)).status,200);
+ assert.equal((await (await worker.fetch(cookie('/api/portal/me',good),env)).json()).role,'admin');
+ for(const x of bad)assert.equal((await worker.fetch(cookie('/staff',x),env)).status,401);
+ assert.equal((await worker.fetch(cookie('/staff',good+'; CF_Authorization='+good),env)).status,401);
+ assert.equal((await worker.fetch(cookie('/staff',good,{'Cf-Access-Jwt-Assertion':'invalid'}),env)).status,401);
+ assert.equal((await worker.fetch(new Request('https://preprod.example/staff',{headers:{'X-Role':'admin',Cookie:'not_CF_Authorization='+good}}),env)).status,401);
  db.sql.exec("UPDATE portal_users SET enabled=0 WHERE subject='TEST-subject'");assert.equal((await worker.fetch(req('/staff',good),env)).status,401);
+ assert.equal((await worker.fetch(cookie('/staff',good),env)).status,401);
 });
 
 
