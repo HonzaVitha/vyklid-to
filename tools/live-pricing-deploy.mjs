@@ -8,6 +8,7 @@ import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
 import {activeVersion,checkDatabase,TARGET} from './preprod-deploy.mjs';
 import {DESTINATION} from './preprod-migrate.mjs';
 import {DEFAULT_PRICE_LIST,estimate} from '../pricing.js';
@@ -17,7 +18,7 @@ const DB_ID='571ba8ec-da8a-41e7-af05-44c1a5750e11',migration='0106_price_lists.s
 const hosts=['https://zvladnem.to','https://vyklizeni.zvladnem.to','https://stehovani.zvladnem.to'];
 const e=process.env,token=e.CLOUDFLARE_MIGRATION_API_TOKEN;
 const check=(condition,message)=>{if(!condition)throw Error(message);};
-check(e.GITHUB_ACTIONS==='true'&&e.GITHUB_REPOSITORY==='HonzaVitha/vyklid-to'&&e.GITHUB_REF==='refs/heads/main'&&e.GITHUB_RUN_ATTEMPT==='1'&&e.LIVE_PRICING_AUTH==='live-pricing-291226'&&/^[a-f0-9]{40}$/.test(e.GITHUB_SHA||'')&&e.VYRESIME_PREPROD_DEPLOY==='true','Authorization or exact Git revision missing.');
+check(e.GITHUB_ACTIONS==='true'&&e.GITHUB_REPOSITORY==='HonzaVitha/vyklid-to'&&e.GITHUB_REF==='refs/heads/main'&&e.GITHUB_RUN_ATTEMPT==='1'&&['live-pricing-291226','live-pricing-retry-291226'].includes(e.LIVE_PRICING_AUTH)&&/^[a-f0-9]{40}$/.test(e.GITHUB_SHA||'')&&e.VYRESIME_PREPROD_DEPLOY==='true','Authorization or exact Git revision missing.');
 check(typeof token==='string'&&token.length>=20,'Scoped Cloudflare credential unavailable.');
 const checkMain=()=>{const git=spawnSync('git',['ls-remote','origin','refs/heads/main'],{cwd:root,encoding:'utf8',timeout:20000});check(git.status===0&&git.stdout.trim().split(/\s+/)[0]===e.GITHUB_SHA,'Main advanced or cannot be verified; stop.');};
 const api=async(path,method='GET',body)=>{
@@ -68,11 +69,16 @@ async function quotes(list){
   check(q.min_czk===expected.min_czk&&q.max_czk===expected.max_czk&&q.pricing_version===expected.pricing_version,'Public quote differs from approved model.');
  }
 }
-async function verifyPublic(){
+async function verifyLists(){
  for(const host of hosts){
-  const p=await get(host+'/api/pricing',{redirect:'error'}),list=await p.json();
-  check(p.ok&&p.headers.get('Cache-Control')==='no-store'&&JSON.stringify(list)===JSON.stringify(DEFAULT_PRICE_LIST),'Initial live price list differs.');
+  const p=await get(host+'/api/pricing',{redirect:'error'}),list=await p.json().catch(()=>null);
+  const cc=p.headers.get('Cache-Control')||'',cache=(p.headers.get('CF-Cache-Status')||'').toUpperCase(),age=p.headers.get('Age');
+  const matches=isDeepStrictEqual(list,DEFAULT_PRICE_LIST),noStore=cc.split(',').some(v=>v.trim().toLowerCase()==='no-store'),uncached=!['HIT','STALE','UPDATING','EXPIRED','REVALIDATED'].includes(cache)&&(!age||Number(age)===0);
+  check(p.ok&&matches&&noStore&&uncached,'Initial live price list differs at '+host+': status='+p.status+', exact rates='+matches+', no-store='+noStore+', uncached='+uncached+', cache-status='+cache+', age='+age+'.');
  }
+}
+async function verifyPublic(){
+ await verifyLists();
  const privateRes=await get(hosts[0]+'/api/portal/pricing',{redirect:'manual'});
  check([302,303,307,401,403].includes(privateRes.status),'Pricing admin must be protected.');await privateRes.body?.cancel();
  await quotes(DEFAULT_PRICE_LIST);
@@ -110,9 +116,16 @@ try{
  checkDatabase(await api('/d1/database/'+DB_ID),DB_ID);
  const cron=await api(schedules);check(Array.isArray(cron.schedules)&&cron.schedules.length===1&&cron.schedules[0].cron==='0 * * * *','Unexpected existing cron.');
  const files=readdirSync(resolve(root,'backend/migrations')).filter(n=>n.endsWith('.sql')).sort(),applied=(await sql('SELECT name FROM d1_migrations ORDER BY id')).map(r=>r.name);
- check(files.filter(n=>!applied.includes(n)).join(',')===migration&&applied.every(n=>files.includes(n)),'Only the approved 0106 pricing migration may be pending.');
+ const pending=files.filter(n=>!applied.includes(n));
+ const resume=e.LIVE_PRICING_AUTH==='live-pricing-retry-291226';
+ const existing=resume&&pending.length===0&&applied.at(-1)===migration;
+ check((existing||(!resume&&pending.join(',')===migration))&&applied.every(n=>files.includes(n)),'Only the approved 0106 pricing migration may be pending, or already applied by the recorded rollback.');
  check(applied.includes('0105_ten_private_photos.sql'),'Prior migration missing.');
- check((await sql("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name='price_lists'"))[0].n===0,'Price table already exists; stop for review.');
+ const schema=await sql("SELECT sql FROM sqlite_master WHERE type='table' AND name='price_lists'");
+ check(schema.length===(existing?1:0),'Unexpected existing price table; stop for review.');
+ const migrationSql=readFileSync(resolve(root,'backend/migrations/'+migration),'utf8');
+ const reference=new DatabaseSync(':memory:');let expectedSchema;try{reference.exec(migrationSql);expectedSchema=reference.prepare("SELECT sql FROM sqlite_master WHERE name='price_lists'").get().sql;}finally{reference.close();}
+ if(existing){check(schema[0].sql===expectedSchema,'Previously added price table schema differs.');check((await sql('SELECT count(*) n FROM price_lists'))[0].n===0,'A price revision was written after the first deployment; stop.');console.log('Verified exact existing, empty additive 0106 from the first deployment; will not reapply.');}
  writeFileSync(config,JSON.stringify({name:TARGET,main:'worker.mjs',compatibility_date:'2026-12-10',workers_dev:true,preview_urls:false,keep_vars:true,assets:{directory:'./public',binding:'ASSETS',run_worker_first:true},d1_databases:[{binding:'DB',database_name:TARGET,database_id:DB_ID,migrations_dir:'migrations'}],triggers:{crons:['0 * * * *']}}),{flag:'wx',mode:0o600});created=true;
  const env={...e,CLOUDFLARE_ACCOUNT_ID:DESTINATION,CLOUDFLARE_API_TOKEN:token,WRANGLER_SEND_METRICS:'false'};
  delete env.CLOUDFLARE_MIGRATION_API_TOKEN;
@@ -128,7 +141,8 @@ try{
   check(db.prepare('PRAGMA integrity_check').get().integrity_check==='ok','Private restore integrity failed.');
   check(db.prepare('PRAGMA foreign_key_check').all().length===0,'Private restore foreign key check failed.');
   const counts=()=>Object.fromEntries(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name<>'price_lists'").all().map(({name})=>{check(/^[A-Za-z_][A-Za-z0-9_]*$/.test(name),'Unexpected table name');return [name,db.prepare('SELECT count(*) n FROM "'+name+'"').get().n]}));
-  const records=counts();db.exec(readFileSync(resolve(root,'backend/migrations/'+migration),'utf8'));
+  const records=counts();if(!existing)db.exec(migrationSql);
+  check(db.prepare("SELECT sql FROM sqlite_master WHERE name='price_lists'").get()?.sql===expectedSchema,'Restored additive table schema differs.');
   check(JSON.stringify(records)===JSON.stringify(counts()),'Existing tables changed by migration.');
   check(db.prepare('SELECT count(*) n FROM price_lists').get().n===0,'Restored test migration was not empty.');
   db.exec('BEGIN');db.prepare('INSERT INTO price_lists(revision,config_json,actor_subject) VALUES(?,?,?)').run(1,JSON.stringify(DEFAULT_PRICE_LIST.config),'TEST-recovery-only');db.exec('ROLLBACK');
@@ -138,7 +152,7 @@ try{
  checkMain();check(await active()===before,'Concurrent Worker change before migration.');
  const nowApplied=(await sql('SELECT name FROM d1_migrations ORDER BY id')).map(r=>r.name);
  check(JSON.stringify(nowApplied)===JSON.stringify(applied),'Concurrent database migration; stop.');
- cli('Additive migration 0106',['d1','migrations','apply','DB','--remote']);
+ if(!existing)cli('Additive migration 0106',['d1','migrations','apply','DB','--remote']);
  check((await sql('SELECT count(*) n FROM d1_migrations WHERE name=?',[migration]))[0].n===1,'Migration not registered.');
  check((await sql('SELECT count(*) n FROM price_lists'))[0].n===0,'Price list unexpectedly populated; stop.');
  checkMain();check(await active()===before,'Concurrent Worker change before deployment.');
@@ -149,7 +163,7 @@ try{
  check(fingerprint(original)===fingerprint(bindingMap(next.bindings)),'Unexpected Worker binding change.');
  // Account for propagation while comparing all other public settings exactly.
  let verified=false;
- for(let i=0;i<8;i++){try{const current=await snapshot();check(JSON.stringify(current)===JSON.stringify(prior),'Existing health or index configuration changed.');await quotes(DEFAULT_PRICE_LIST);const p=await get(hosts[0]+'/api/pricing',{redirect:'error'});check(p.ok,'New price-list endpoint not yet active.');verified=true;break;}catch(err){if(i===7)throw err;await new Promise(r=>setTimeout(r,5000));}}
+ for(let i=0;i<8;i++){try{const current=await snapshot();check(JSON.stringify(current)===JSON.stringify(prior),'Existing health or index configuration changed.');await quotes(DEFAULT_PRICE_LIST);await verifyLists();verified=true;break;}catch(err){if(i===7)throw err;await new Promise(r=>setTimeout(r,5000));}}
  check(verified,'Deployment verification failed.');
  await verifyPublic();
  check(await active()===after,'Concurrent Worker change prior to report.');

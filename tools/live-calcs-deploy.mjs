@@ -94,7 +94,7 @@ try{
  const nextMap=bindingMap(next.bindings);check(fingerprint(original)===fingerprint(nextMap)&&nextMap.get('LEAD_CAMPAIGNS_ENABLED')?.text==='true','Unexpected binding change after deploy.');
  await retrySmoke(true,true);
  for(const host of hosts){
-  const res=await fetch(host+'/api/pricing',{cache:'no-store',redirect:'error'});check(res.ok&&/no-store/i.test(res.headers.get('cache-control')||''),'Missing live pricing or cache protection '+res.status);
+  const res=await fetch(host+'/api/pricing',{cache:'no-store',redirect:'error'});check(res.ok&&/no-store/i.test(res.headers.get('cache-control')||'')&&!['HIT','STALE','UPDATING','EXPIRED','REVALIDATED'].includes((res.headers.get('cf-cache-status')||'').toUpperCase())&&Number(res.headers.get('age')||0)===0,'Missing live pricing or cache protection '+res.status);
   const list=await res.json();validatePricing(list.config);
   check(Number.isSafeInteger(list.revision)&&list.revision>=0&&(list.revision>0||isDeepStrictEqual(list,DEFAULT_PRICE_LIST)),'Price list differs from expected revision');
  }

@@ -42,6 +42,14 @@ try{
   try{await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:10000});}
   catch(e){console.error('TEST before save',selector,wanted,await page.locator(selector).textContent(),errors);throw e;}
  }
+ assert.equal(await small.locator('#moving [name="locality"]').count(),0);
+ await small.locator('#company-job').check();
+ assert.equal(await small.locator('#business-info').isVisible(),true);
+ await clear.locator('#company-job').check();
+ assert.equal(await clear.locator('#business-info').isVisible(),true);
+ await clear.locator('#carry').selectOption('3');
+ assert.notEqual((await clear.locator('#price').textContent()).replace(/\s/g,''),'9000–12600Kč');
+ await clear.locator('#carry').selectOption('0');
  await admin.getByLabel('Dodávka (Kč/km)',{exact:true}).fill('25');
  await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).fill('40');
  await admin.getByLabel('Cena za objem (Kč/m³)',{exact:true}).fill('1000');
