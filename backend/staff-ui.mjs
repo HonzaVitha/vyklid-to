@@ -8,7 +8,11 @@ export const STAFF_JS=String.raw`(function browserApp(){
  'use strict';
  const $=id=>document.getElementById(id);
  const nav=$('nav'),root=$('content'),status=$('status');
- const labels={moving:'Stěhování',item:'Odvoz nábytku',flat:'Vyklízení bytu',house:'Vyklízení domu',cellar:'Vyklízení sklepa',new:'Nová',offered:'Nabídnuta',assigned:'Přidělena',confirm:'Čeká na potvrzení',done:'Dokončena',archive:'Archiv',draft:'Podklad k vyúčtování',issued:'Vystavena',paid:'Zaplacena',overdue:'Po splatnosti',void:'Zrušena'};
+ const labels={moving:'Stěhování',item:'Odvoz nábytku',flat:'Vyklízení bytu',house:'Vyklízení domu',cellar:'Vyklízení sklepa',new:'Nová',contacted:'Kontaktován zákazník',quoted:'Nabídka odeslána',awaiting:'Čeká na odpověď',no_response:'Bez odpovědi',lost:'Nezískaná',cancelled:'Zrušená',offered:'Nabídnuta dodavateli',assigned:'Převzata dodavatelem',confirm:'Čeká na potvrzení zákazníka',done:'Dokončena',archive:'Archivována',draft:'Podklad k vyúčtování',issued:'Vystavena',paid:'Zaplacena',overdue:'Po splatnosti',void:'Zrušena'};
+ const inquiryStates=['new','contacted','quoted','awaiting','no_response','lost','cancelled'];
+ const jobStates=['new','offered','assigned','confirm','done','archive'];
+ const closedInquiry=state=>['lost','cancelled'].includes(state);
+ const recordFilters={};
  let role,partners=[],active='jobs',busy=false,navTabs=[];
  const el=(tag,txt,parent)=>{const a=document.createElement(tag);if(txt!==undefined)a.textContent=String(txt);if(parent)parent.append(a);return a;};
  const money=n=>Number.isFinite(n)?n.toLocaleString('cs-CZ')+' Kč':'—';
@@ -36,24 +40,28 @@ export const STAFF_JS=String.raw`(function browserApp(){
   }
  }
  const isTestRecord=row=>/(?:^|\s)(?:TEST|REG)(?:[\s–—:#-]|$)/i.test(String(row.name||'')+' '+String(row.note||''));
- function recordFilter(rows){
+ function recordFilter(rows,tab){
   const toolbar=el('div',undefined,root);toolbar.className='record-toolbar';
   const search=field(toolbar,'Hledat v seznamu','search');search.required=false;search.placeholder='Jméno, e-mail, PSČ…';search.setAttribute('autocomplete','off');
   const label=el('label','Záznamy',toolbar),select=el('select',undefined,label);select.setAttribute('aria-label','Záznamy');
   for(const [id,title] of [['all','Všechny'],['test','Označené TEST'],['other','Bez TEST označení']]){const opt=el('option',title,select);opt.value=id;}
-  select.value='all';const count=el('p',undefined,toolbar);count.className='record-count';count.setAttribute('role','status');
+  const remembered=recordFilters[tab]||{search:'',type:'all',state:'all'};
+  search.value=remembered.search;select.value=remembered.type;
+  const states=tab==='inquiries'?inquiryStates:tab==='jobs'?jobStates:null;
+  const stage=states?selectField(toolbar,'Stav',[['all','Všechny stavy'],...states.map(s=>[s,labels[s]])],remembered.state):null;
+  if(stage)stage.setAttribute('aria-label','Filtrovat podle stavu');
+  const count=el('p',undefined,toolbar);count.className='record-count';count.setAttribute('role','status');
   const list=el('div',undefined,root);list.className='records-list';const cards=[];
-  const apply=()=>{const q=search.value.trim().toLocaleLowerCase('cs-CZ');let visible=0;for(let i=0;i<cards.length;i++){const card=cards[i],row=rows[i],matchesType=select.value==='all'||(select.value==='test')===isTestRecord(row);const haystack=[row.id,row.name,row.email,row.phone,row.postcode,labels[row.service],row.note,row.scope_json].filter(Boolean).join(' ').toLocaleLowerCase('cs-CZ');card.hidden=!(matchesType&&(!q||haystack.includes(q)));if(!card.hidden)visible++;}count.textContent=visible+' z '+rows.length+' načtených záznamů'+(visible?'':' – žádná shoda');};
-  search.addEventListener('input',apply);select.addEventListener('change',apply);
+  const apply=()=>{recordFilters[tab]={search:search.value,type:select.value,state:stage?.value||'all'};const q=search.value.trim().toLocaleLowerCase('cs-CZ');let visible=0;for(let i=0;i<cards.length;i++){const card=cards[i],row=rows[i],matchesType=select.value==='all'||(select.value==='test')===isTestRecord(row);const haystack=[row.id,row.name,row.email,row.phone,row.postcode,labels[row.service],row.note,row.scope_json,row.partner_name,row.open_offers_json,labels[row.status]].filter(Boolean).join(' ').toLocaleLowerCase('cs-CZ');card.hidden=!(matchesType&&(!stage||stage.value==='all'||stage.value===(row.status||'new'))&&(!q||haystack.includes(q)));if(!card.hidden)visible++;}count.textContent=visible+' z '+rows.length+' načtených záznamů'+(visible?'':' – žádná shoda');};
+  search.addEventListener('input',apply);select.addEventListener('change',apply);stage?.addEventListener('change',apply);
   return {list,cards,apply};
  }
  function field(parent,label,kind='text'){const l=el('label',label,parent),i=el(kind==='textarea'?'textarea':'input',undefined,l);if(kind!=='textarea')i.type=kind;i.required=true;return i;}
  function detail(parent,row){
-  if(row.name){const name=el('p',row.name,parent);name.className='record-name';}
   let scope=null;try{if(row.scope_json)scope=JSON.parse(row.scope_json);}catch{}
   const route=scope&&[scope.address,scope.from_address,scope.to_address].filter(Boolean).join(' → ');
-  if(route){const p=el('p',route,parent);p.className='record-route';}
   const panel=el('details',undefined,parent);panel.className='record-details';el('summary','Kontakt a podrobnosti',panel);
+  if(route){const p=el('p',route,panel);p.className='record-route';}
   if(row.phone)el('p','Telefon: '+row.phone,panel);
   if(row.email)el('p','E-mail: '+row.email,panel);
   if(row.note)el('p',row.note,panel);
@@ -68,7 +76,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
  const serviceName={moving:'Stěhování',clearance:'Vyklízení'},sourceName={popup:'Pop-up',calculator:'Kalkulačka',inquiry:'Poptávka'};
  const stateName={draft:'Koncept',ready:'Připraveno',paused:'Pozastaveno'};let campaignSending=false;
  const pragueDate=s=>{if(!s)return '—';const d=new Date(s.includes('T')?s:s.replace(' ','T')+'Z');return Number.isNaN(+d)?s:new Intl.DateTimeFormat('cs-CZ',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Prague'}).format(d);};
- function selectField(parent,label,options,selected){const l=el('label',label,parent),i=el('select',undefined,l);for(const [v,t] of options){const o=el('option',t,i);o.value=v;}i.value=selected;return i;}
+ function selectField(parent,label,options,selected){const l=el('label',label,parent),i=el('select',undefined,l);i.setAttribute('aria-label',label);for(const [v,t] of options){const o=el('option',t,i);o.value=v;}i.value=selected;return i;}
  let contactFilters={search:'',service:'all',status:'all',offset:0};
  async function showContacts(data){
   const toolbar=el('article',undefined,root);el('h2','Adresář kontaktů',toolbar);
@@ -176,39 +184,71 @@ export const STAFF_JS=String.raw`(function browserApp(){
   else{
    const rows=data.inquiries||data.jobs||[];
    if(!rows.length)el('p','V této sekci nejsou žádné záznamy.',root);
-   const filter=rows.length?recordFilter(rows):null;
+   const filter=rows.length?recordFilter(rows,tab):null;
    for(const row of rows){
-    const c=el('article',undefined,filter.list);c.className='record-card';filter.cards.push(c);
-    const top=el('div',undefined,c);top.className='record-top';el('h2',(labels[row.service]||row.service)+' · '+row.postcode,top);
+    const c=el('article',undefined,filter.list);c.className='record-card compact-record';filter.cards.push(c);
+    const top=el('div',undefined,c);top.className='record-top';
+    const titleBlock=el('div',undefined,top);titleBlock.className='record-identity';
+    el('h2',row.name||labels[row.service]||row.service,titleBlock);
+    const sub=el('p',(row.name?(labels[row.service]||row.service)+' · ':'')+(row.postcode||'—'),titleBlock);sub.className='record-subtitle';
     const badges=el('div',undefined,top);badges.className='record-badges';
-    if(row.status){const badge=el('span',labels[row.status]||row.status,badges);badge.className='record-badge';}
-    if(isTestRecord(row)){const badge=el('span','TEST',badges);badge.className='record-badge test';}
-    const estimate=el('p','Nezávazný odhad',c);estimate.className='record-estimate';el('strong',money(row.estimate_min_czk)+' – '+money(row.estimate_max_czk),estimate);detail(c,row);
+    const state=tab==='review'?'review':row.status||'new';
+    const badge=el('span',tab==='review'?'Ke kontrole':labels[state]||state,badges);badge.className='record-badge';badge.dataset.state=state;
+    if(isTestRecord(row)){const test=el('span','TEST',badges);test.className='record-badge test';}
+    if(tab==='jobs'){
+     const line=el('p',money(row.price_czk)+' · Provize '+money(row.fee_czk),c);line.className='record-price';
+    }else if(Number.isFinite(row.estimate_min_czk)){
+     const line=el('p','Odhad '+money(row.estimate_min_czk)+' – '+money(row.estimate_max_czk),c);line.className='record-price';
+    }
+    let offers=[];try{offers=JSON.parse(row.open_offers_json||'[]');if(!Array.isArray(offers))offers=[];}catch{}
+    if(tab==='jobs'){
+     const supplier=role==='admin'?(row.partner_name||(row.partner_id?'Přidělený dodavatel (název nedostupný)':'Nepřiděleno')):(state==='offered'?'Čeká na vaše přijetí':'Přiděleno vám');
+     const line=el('p','Dodavatel: '+supplier,c);line.className='record-supplier';
+     if(role==='admin'&&state==='offered'&&offers.length){const line=el('p','Nabídnuto: '+offers.map(p=>p.company_name).join(', '),c);line.className='record-subtitle';}
+    }
+    if(row.scheduled_at||row.preferred_date){const line=el('p','Termín: '+(row.scheduled_at?pragueDate(row.scheduled_at):row.preferred_date),c);line.className='record-subtitle';}
+    const controls=el('details',undefined,c);controls.className='record-controls';el('summary',tab==='review'?'Zkontrolovat / detail':'Změnit stav / detail',controls);
     if(tab==='review'){
-     el('p','Důvody kontroly: '+row.spam_reasons,c);const evidence=field(c,'Důvod rozhodnutí','textarea');evidence.maxLength=500;
-     for(const [decision,label] of [['clear','Ověřeno – uvolnit e-maily'],['rejected','Odmítnout jako spam']])button(c,label,async()=>{if(evidence.value.trim().length<5)throw Error('Zadejte důvod kontroly.');if(!confirm(label+'?'))return;await api('review/decide',{id:row.id,decision,evidence:evidence.value});await show(active);});
+     el('p','Důvody kontroly: '+row.spam_reasons,controls);const evidence=field(controls,'Důvod rozhodnutí','textarea');evidence.maxLength=500;
+     for(const [decision,label] of [['clear','Ověřeno – uvolnit e-maily'],['rejected','Odmítnout jako spam']])button(controls,label,async()=>{if(evidence.value.trim().length<5)throw Error('Zadejte důvod kontroly.');if(!confirm(label+'?'))return;await api('review/decide',{id:row.id,decision,evidence:evidence.value});await show(active);});
     }
     if(tab==='inquiries'){
-     const action=el('details',undefined,c);action.className='record-action';el('summary','Zadat cenu a provizi',action);
-     const discount=JSON.parse(row.scope_json||'{}').voucher?.percent===10;if(discount)el('aside','Platný poukaz: 10 %. Zadejte běžnou cenu před slevou; systém uloží 90 % jako konečnou cenu.',action);
-     const fields=el('div',undefined,action);fields.className='quote-fields';
-     const price=field(fields,discount?'Běžná dohodnutá cena před slevou (Kč)':'Dohodnutá cena (Kč)','number'),fee=field(fields,'Dohodnutá provize (Kč)','number');price.min=1;fee.min=0;price.step=fee.step=1;
-     button(action,'Vytvořit zakázku',async()=>{if(!price.value||!fee.value||!price.checkValidity()||!fee.checkValidity())throw Error('Vyplňte cenu i provizi.');await api('jobs/create',{id:row.id,price_czk:Number(price.value),fee_czk:Number(fee.value)});await show('jobs');});
+     const stateSelect=selectField(controls,'Stav poptávky',inquiryStates.map(s=>[s,labels[s]]),state);
+     const save=button(controls,'Uložit stav',async()=>{if(stateSelect.value===state)return;await api('inquiries/status',{id:row.id,previous_status:state,status:stateSelect.value});await show(active);});
+     save.disabled=true;stateSelect.addEventListener('change',()=>{save.disabled=stateSelect.value===state||!stateSelect.value});
+     if(!closedInquiry(state)&&inquiryStates.includes(state)){
+      const action=el('details',undefined,controls);action.className='record-action';el('summary','Zadat cenu a provizi',action);
+      let scope={};try{scope=JSON.parse(row.scope_json||'{}');}catch{}
+      const discount=scope?.voucher?.percent===10;if(discount)el('aside','Platný poukaz: 10 %. Zadejte běžnou cenu před slevou; systém uloží 90 % jako konečnou cenu.',action);
+      const fields=el('div',undefined,action);fields.className='quote-fields';
+      const price=field(fields,discount?'Běžná dohodnutá cena před slevou (Kč)':'Dohodnutá cena (Kč)','number'),fee=field(fields,'Dohodnutá provize (Kč)','number');price.min=1;fee.min=0;price.step=fee.step=1;
+      button(action,'Vytvořit zakázku',async()=>{if(!price.value||!fee.value||!price.checkValidity()||!fee.checkValidity())throw Error('Vyplňte cenu i provizi.');if(!confirm('Převést potvrzenou poptávku na zakázku za uvedených podmínek?'))return;await api('jobs/create',{id:row.id,previous_status:state,price_czk:Number(price.value),fee_czk:Number(fee.value)});await show('jobs');});
+     }else el('small','Uzavřenou poptávku nejdřív znovu otevřete změnou stavu.',controls);
     }
     if(tab==='jobs'){
-     el('p','Dohodnutá cena '+money(row.price_czk)+' · Provize '+money(row.fee_czk),c);
-     if(role==='admin'&&['new','offered'].includes(row.status)){
-      const l=el('label','Schválený dodavatel',c),select=el('select',undefined,l);const choose=el('option','Vyberte',select);choose.value='';
-      for(const p of partners.filter(p=>p.status==='approved'&&p.contract_accepted_at)){const o=el('option',p.company_name,select);o.value=p.id;}
-      button(c,'Nabídnout dodavateli',async()=>{if(!select.value)throw Error('Vyberte schváleného dodavatele.');if(!confirm('Nabídnout zakázku vybranému dodavateli?'))return;await api('jobs/offer',{id:row.id,revision:row.revision,partner_id:select.value});await show(active);});
+     if(role==='admin'&&['new','offered'].includes(state)){
+      const select=selectField(controls,'Schválený dodavatel',[['','Vyberte'],...partners.filter(p=>p.status==='approved'&&p.contract_accepted_at).map(p=>[p.id,p.company_name])],'');
+      button(controls,'Nabídnout dodavateli',async()=>{if(!select.value)throw Error('Vyberte schváleného dodavatele.');if(!confirm('Nabídnout zakázku vybranému dodavateli?'))return;await api('jobs/offer',{id:row.id,revision:row.revision,partner_id:select.value});await show(active);});
      }
-     if(role==='partner'&&row.status==='offered')button(c,'Přijmout nabídku',async()=>{if(!confirm('Přijmout zakázku za uvedených podmínek?'))return;await api('jobs/accept',{id:row.id});await show(active);});
-     if(role==='partner'&&row.status==='assigned')button(c,'Nahlásit dokončení',async()=>{if(!confirm('Zakázka skutečně dokončena?'))return;await api('jobs/complete',{id:row.id});await show(active);});
-     if(role==='admin'&&row.status==='confirm'){
-      const evidence=field(c,'Doklad o potvrzení zákazníkem','textarea');evidence.maxLength=500;
-      button(c,'Potvrdit a založit podklad k provizi',async()=>{if(evidence.value.trim().length<5)throw Error('Zadejte, jak zákazník potvrdil dokončení.');if(!confirm('Potvrzení zákazníkem bylo ověřeno?'))return;await api('jobs/confirm',{id:row.id,customer_confirmation_verified:true,evidence:evidence.value});await show(active);});
+     if(role==='admin'&&state==='offered'&&offers.length){
+      const choice=selectField(controls,'Dodavatel, který potvrdil přijetí',[['','Vyberte'],...offers.map(p=>[p.id,p.company_name])],'');
+      const evidence=field(controls,'Doklad přijetí dodavatelem','textarea');evidence.maxLength=500;
+      button(controls,'Zapsat potvrzené převzetí',async()=>{if(!choice.value||evidence.value.trim().length<5)throw Error('Vyberte dodavatele a doložte potvrzení.');if(!confirm('Dodavatel skutečně potvrdil převzetí?'))return;await api('jobs/progress',{id:row.id,revision:row.revision,action:'accept',partner_id:choice.value,evidence:evidence.value});await show(active);});
      }
+     if(role==='partner'&&state==='offered')button(controls,'Přijmout nabídku',async()=>{if(!confirm('Přijmout zakázku za uvedených podmínek?'))return;await api('jobs/accept',{id:row.id});await show(active);});
+     if(role==='partner'&&state==='assigned')button(controls,'Nahlásit dokončení',async()=>{if(!confirm('Zakázka skutečně dokončena?'))return;await api('jobs/complete',{id:row.id});await show(active);});
+     if(role==='admin'&&state==='assigned'){
+      const evidence=field(controls,'Doklad dokončení od dodavatele','textarea');evidence.maxLength=500;
+      button(controls,'Zapsat dokončení dodavatelem',async()=>{if(evidence.value.trim().length<5)throw Error('Doložte potvrzené dokončení.');if(!confirm('Dodavatel skutečně oznámil dokončení?'))return;await api('jobs/progress',{id:row.id,revision:row.revision,action:'complete',evidence:evidence.value});await show(active);});
+     }
+     if(role==='admin'&&state==='confirm'){
+      const evidence=field(controls,'Doklad o potvrzení zákazníkem','textarea');evidence.maxLength=500;
+      button(controls,'Potvrdit a založit podklad k provizi',async()=>{if(evidence.value.trim().length<5)throw Error('Zadejte, jak zákazník potvrdil dokončení.');if(!confirm('Potvrzení zákazníkem bylo ověřeno?'))return;await api('jobs/confirm',{id:row.id,customer_confirmation_verified:true,evidence:evidence.value});await show(active);});
+     }
+     if(role==='admin'&&state==='done')button(controls,'Archivovat dokončenou zakázku',async()=>{if(!confirm('Archivovat již dokončenou zakázku? Podklad provize zůstane uložený.'))return;await api('jobs/progress',{id:row.id,revision:row.revision,action:'archive',evidence:'Ruční archivace dokončené zakázky'});await show(active);});
+     if(state==='archive')el('small','Zakázka je archivovaná.',controls);
     }
+    detail(controls,row);
    }
    filter?.apply();
   }
