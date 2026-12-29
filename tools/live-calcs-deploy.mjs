@@ -38,7 +38,7 @@ const bindingMap=bindings=>{
  return map;
 };
 const fingerprint=map=>JSON.stringify([...map].map(([k,b])=>[k,b.type,b.type==='plain_text'?b.text:null]).sort((a,b)=>a[0].localeCompare(b[0])));
-async function smoke(after,seo=false){
+async function smoke(after,seo=false,compact=false){
  for(const host of hosts){
   const res=await fetch(host+'/api/health',{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});const h=await res.json().catch(()=>null);
   check(res.ok&&h?.status==='ok'&&h.inquiries_enabled===true&&h.photos_enabled===true&&h.max_photos===10&&h.manual_photo_quote_enabled===true&&h.route_enabled===false&&h.analytics_enabled===true&&h.intake_protection==='guard'&&h.analytics_policy==='2026-12-29-first-party-v3'&&h.photo_estimate_enabled===false&&h.vouchers_enabled===true&&Boolean(h.lead_campaigns_enabled)===after,'Health did not match expected existing feature state.');
@@ -53,6 +53,10 @@ async function smoke(after,seo=false){
    for(let i=0;i<urls.length;i+=5)await Promise.all(urls.slice(i,i+5).map(async url=>{
     check(url.startsWith(host+'/'),'Unexpected origin');
     const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(15000)}),body=await r.text();
+    if(compact){
+     check(body.includes('/assets/compact.css')&&(body.match(/<h1[ >]/g)||[]).length===1,'Missing compact design '+url);
+     if(url.includes('/lokalni/'))check(body.includes('class="local-photo"')&&body.includes('data-model=')&&body.includes('models.js')&&body.includes('application/ld+json'),'Local content missing '+url);
+    }
     check(r.status===200&&r.headers.get('x-robots-tag')==='index, follow'&&body.includes('rel="canonical" href="'+url+'"')&&body.includes('content="index,follow"'),'SEO check failed '+url);
    }));
    console.log(host+' verified '+urls.length+' canonical pages');
@@ -64,7 +68,7 @@ async function smoke(after,seo=false){
  const dash=await fetch(hosts[0]+'/api/portal/marketing/dashboard?days=30&service=all',{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
  check([302,303,307,401,403].includes(dash.status),'Unauthenticated dashboard endpoint is unexpectedly accessible.');await dash.body?.cancel();
 }
-const retrySmoke=async (after,seo=false)=>{for(let i=0;i<8;i++){try{await smoke(after,seo);return;}catch(err){if(i===7)throw err;await new Promise(r=>setTimeout(r,5000));}}};
+const retrySmoke=async (after,seo=false,compact=false)=>{for(let i=0;i<8;i++){try{await smoke(after,seo,compact);return;}catch(err){if(i===7)throw err;await new Promise(r=>setTimeout(r,5000));}}};
 const quoteCases=[
  {host:hosts[1],x:{service:'flat',size:15,fill:1,floor:3,elevator:'none',carry:2},path:'/?qa=1&service=flat&size=15&fill=1&floor=3&lift=none&carry=2',selector:'#price'},
  {host:hosts[2],x:{service:'moving',rooms:2,vehicle:'van',km:20,from:{floor:3,lift:0},to:{floor:0,lift:0}},path:'/stehovani?qa=1&rooms=2&vehicle=van&km=20&f0=5&l0=0&f1=2&l1=0#rozsah',selector:'#result'},
@@ -82,6 +86,13 @@ async function verifyPublic(list){
  const path=resolve(root,'backend/public/assets');
  const versions=readdirSync(path).filter(n=>/^modules-[a-f0-9]{20}$/.test(n));check(versions.length===1,'Missing generated module graph.');
  const dir='/assets/'+versions[0]+'/';
+ for(const host of hosts){
+  for(const name of ['compact.css','hero.webp','clear.webp','van.webp',versions[0]+'/models.js']){
+   const response=await get(host+'/assets/'+name);
+   check(response.ok&&Buffer.from(await response.arrayBuffer()).equals(readFileSync(resolve(path,name))),'Design asset differs '+host+' '+name);
+  }
+ }
+ console.log('Verified compact design assets on all three hosts');
  for(const [host,page,marker] of [[hosts[1],'/','id="carry"'],[hosts[2],'/stehovani','name="rooms"']]){
   const r=await get(host+page),html=await r.text();
   check(r.ok&&html.includes(marker)&&html.includes(dir.slice(1)+'intake.js')&&!html.includes('Lokalita nakládky (nepovinné)'),'Public calculator HTML not current '+host+' status='+r.status+' scope='+html.includes(marker)+' module='+html.includes(dir.slice(1)+'intake.js')+' obsolete='+html.includes('Lokalita nakládky (nepovinné)'));
@@ -94,6 +105,17 @@ async function verifyPublic(list){
  const privateRes=await get(hosts[0]+'/api/portal/pricing',{redirect:'manual'});check([302,303,307,401,403].includes(privateRes.status),'Pricing admin must be protected.');await privateRes.body?.cancel();
  const {chromium}=createRequire(import.meta.url)('playwright'),browser=await chromium.launch({headless:true});
  try {
+  for(const url of [hosts[0]+'/',hosts[1]+'/lokalni/vyklizeni/praha-4',hosts[2]+'/lokalni/stehovani/ceske-budejovice',hosts[1]+'/?firma=1',hosts[2]+'/stehovani?firma=1']){
+   const p=await browser.newPage({locale:'cs-CZ',viewport:{width:375,height:812}});
+   try{
+    await p.goto(url,{waitUntil:'domcontentloaded'});
+    await p.waitForFunction(()=>document.querySelector('[data-model]')&&[...document.querySelectorAll('[data-model]')].every(e=>e.textContent.includes('Kč')),{},{timeout:12000});
+    if(url.includes('firma=1'))check(await p.locator('#company-job').isChecked(),'Missing company mode '+url);
+    if(url===hosts[0]+'/')check(await p.locator('.service-card').count()===3,'Missing homepage service');
+    check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&getComputedStyle(document.body).fontSize==='15px'),'Mobile layout '+url);
+    console.log('Mobile layout and pricing OK '+url);
+   }finally{await p.close()}
+  }
   for(const {host,x,path,selector} of quoteCases){
    const apiResponse=await get(host+'/api/estimate',{method:'POST',redirect:'error',headers:{Origin:host,'Content-Type':'application/json'},body:JSON.stringify(x)});
    const expected=estimate(x,list),quote=await apiResponse.json();check(apiResponse.ok&&isDeepStrictEqual(quote,expected),'Live server quote differs from current pricing.');
@@ -140,7 +162,7 @@ try{
  after=await active();check(after!==before,'New version not active.');
  const next=await api('/workers/workers/'+worker.id+'/versions/'+after);check(next.id===after,'Wrong new version.');
  const nextMap=bindingMap(next.bindings);check(fingerprint(original)===fingerprint(nextMap)&&nextMap.get('LEAD_CAMPAIGNS_ENABLED')?.text==='true','Unexpected binding change after deploy.');
- await retrySmoke(true,true);
+ await retrySmoke(true,true,true);
  for(let i=0;i<5;i++){
   try{await verifyPublic(priorList);break;}catch(err){console.error('Live verification attempt '+(i+1)+': '+err.message);if(i===4)throw err;await new Promise(r=>setTimeout(r,5000));}
  }
