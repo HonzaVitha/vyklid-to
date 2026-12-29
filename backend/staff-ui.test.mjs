@@ -7,12 +7,15 @@ test('TEST protected staff browser script runs standalone without Worker bundler
  const script=new Script(STAFF_JS,{filename:'staff.js'});
  for(const role of ['admin','partner']){
   class Element {
-   constructor(){this.textContent='';this.children=[];}
+   constructor(){this.textContent='';this.children=[];this.attributes={};}
    append(child){this.children.push(child);}
    replaceChildren(){this.children=[];}
    addEventListener(){}
+   setAttribute(key,value){this.attributes[key]=value;}
+   removeAttribute(key){delete this.attributes[key];}
+   querySelectorAll(){return [];}
   }
-  const elements=Object.fromEntries(['title','nav','status','content'].map(id=>[id,new Element()]));
+  const elements=Object.fromEntries(['title','nav','status','content','section-select'].map(id=>[id,new Element()]));
   const calls=[];
   const data={me:{role},partners:{partners:[]},inquiries:{inquiries:[]},jobs:{jobs:[]}};
   const fetch=async path=>{const key=path.replace('/api/portal/','');calls.push(key);assert.ok(key in data);return Response.json(data[key]);};
@@ -21,6 +24,9 @@ test('TEST protected staff browser script runs standalone without Worker bundler
   assert.equal(elements.title.textContent,role==='admin'?'Administrace':'Moje zakázky');
   assert.equal(elements.status.textContent,'Aktuální údaje ze systému.');
   assert.deepEqual(calls,role==='admin'?['me','partners','inquiries']:['me','jobs']);
+  assert.equal(elements['section-select'].value,role==='admin'?'inquiries':'jobs');
+  assert.equal(elements.nav.children[0].attributes['aria-current'],'page');
+  assert.equal(elements['section-select'].children.length,role==='admin'?8:2);
   assert.deepEqual(elements.nav.children.map(x=>x.textContent),role==='admin'?['Poptávky','Karanténa','Zakázky','Dodavatelé','Provize','Provoz a měření','E-mailové kontakty','E-mailové kampaně']:['Zakázky','Provize']);
  }
 });
