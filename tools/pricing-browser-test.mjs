@@ -47,9 +47,15 @@ try{
  assert.equal(await small.locator('#business-info').isVisible(),true);
  await clear.locator('#company-job').check();
  assert.equal(await clear.locator('#business-info').isVisible(),true);
- await clear.locator('#carry').selectOption('3');
+ await clear.locator('#carry').evaluate(e=>{e.value='3';e.dispatchEvent(new Event('change'))});
  assert.notEqual((await clear.locator('#price').textContent()).replace(/\s/g,''),'9000–12600Kč');
- await clear.locator('#carry').selectOption('0');
+ await clear.locator('#carry').evaluate(e=>{e.value='0';e.dispatchEvent(new Event('change'))});
+ assert.equal(await clear.locator('#carry').isVisible(),false);
+ assert.equal(await clear.locator('#address').isVisible(),true);
+ await clear.locator("#address").fill("Masarykovo náměstí Třeboň");
+ await clear.locator(".adr-choice").first().click();
+ assert.match(await clear.locator("#address").inputValue(),/Třeboň.*37901/);
+ assert.equal(await clear.locator("#postcode").inputValue(),"37901");
  await admin.getByLabel('Dodávka (Kč/km)',{exact:true}).fill('25');
  await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).fill('40');
  await admin.getByLabel('Cena za objem (Kč/m³)',{exact:true}).fill('1000');
@@ -95,4 +101,5 @@ try{
  assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'desktop admin overflow');assert.deepEqual(errors,[]);
  console.log('PASS TEST pricing: admin mobile/desktop save, both calculators updated on open tabs, room time, crew, volume and all floor/lift rates tested, both revisions persisted.');
 }finally{await browser.close();await new Promise(r=>server.close(r));sql.close()}
+
 

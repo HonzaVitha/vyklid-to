@@ -1,3 +1,4 @@
+import {addresses,stopNote} from "./address-book.js";
 import {initDiscount} from './lead-discount.js';
 import {translate as t,language,numberLocale} from './i18n.js';
 import {estimate,getPriceList,watchPricing,refreshPricing} from './pricing.js';
@@ -8,6 +9,7 @@ import {PHONE_PATTERN,normalizePhone,postcodeError} from './validation.js';
 
 const moving=!!document.getElementById('moving');
 const form=document.getElementById(moving?'moving':'result');
+addresses(form,moving);
 const company=document.getElementById('company-job');
 const companyPrefix=()=>company.checked?(language==='en'?'Business enquiry – ':'Firemní zakázka – '):'';
 const syncBusiness=()=>{
@@ -181,7 +183,7 @@ if(moving){
  form.addEventListener('input',refreshQuote);form.addEventListener('change',refreshQuote);
  const calculate=async e=>{
   e.preventDefault();if(!manualPhotoActive())event('estimate_start','moving');
-  if(!['from','to'].every(name=>field(name).reportValidity())||!['km','date'].every(name=>field(name).reportValidity())){event('validation_error','moving');return;}
+  if(![...form.querySelectorAll('.route-stop input')].every(i=>i.reportValidity())||!['from','to'].every(name=>field(name).reportValidity())||!['km','date'].every(name=>field(name).reportValidity())){event('validation_error','moving');return;}
   await refreshPricing();result.hidden=false;if(!renderQuote()){event('validation_error','moving');return;}
   if(!manualPhotoActive())event('estimate_completed','moving');if(config)openInquiry();
   result.focus({preventScroll:true});result.scrollIntoView({block:'nearest'});
@@ -334,7 +336,8 @@ async function submit(e){
  const token=firstParty?guardToken:widget!==null?window.turnstile.getResponse(widget):'';
  if(!token){event('submit_error',currentService());status(t('Počkejte prosím na dokončení ověření proti spamu.'),'error');return;}
  if(!consent.checked){event('validation_error',currentService());status(t('Potvrďte seznámení s informacemi o zpracování údajů.'),'error');consent.focus();return;}
- const payload={...scope(),language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:companyPrefix()+value('note'),timing:moving?['asap','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked')?.value||'flexible',privacy_ack:true,privacy_version:config.privacy_version,website:form.querySelector('[name="website"]')?.value||''};
+ const payload={...scope(),language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:companyPrefix()+stopNote()+value('note'),timing:moving?['asap','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked')?.value||'flexible',privacy_ack:true,privacy_version:config.privacy_version,website:form.querySelector('[name="website"]')?.value||''};
+ if(payload.note.length>1000){status(language==='en'?'Shorten notes or stop details to 1,000 characters.':'Zkraťte poznámku včetně zastávek na nejvýše 1 000 znaků.','error');return;}
  const code=document.getElementById('voucher-code')?.value.trim();if(code)payload.voucher_code=code;
  if(config.photos_enabled===true&&photoControl?.photos.length){payload.photos=photoControl.photos;if(photoAnalysis?.applied)payload.photo_estimate=photoAnalysis.applied;}
  if(manualPhotoActive()){if(!payload.photos?.length){status(language==='en'?'Attach at least one photo.':'Přiložte alespoň jednu fotografii.','error');return;}payload.manual_photo_quote=true;delete payload.size;delete payload.fill;delete payload.rooms;delete payload.vehicle;}
@@ -361,4 +364,5 @@ if(moving)send.addEventListener('click',submit);else form.addEventListener('subm
 initialize();
 watchPricing(()=>{onPricingReady();updateSend();});
 onPricingReady();
+
 

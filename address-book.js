@@ -1,0 +1,121 @@
+import {language} from './i18n.js';
+const tr=(a,b)=>language==='en'?b:a;
+const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bnamesti\b/g,'nam').replace(/\btrida\b/g,'tr').replace(/[^a-z0-9/]+/g,' ').trim();
+const cache=new Map();
+function read(name){
+ if(!cache.has(name))cache.set(name,fetch('/assets/ruian-20261130/'+name+'.json',{referrerPolicy:'no-referrer'}).then(r=>{if(!r.ok)throw Error();return r.json()}).catch(e=>{cache.delete(name);throw e}));
+ return cache.get(name);
+}
+let groups;
+async function lookup(text){
+ if(!groups)groups=(await read('index')).map(([street,city,zip],id)=>({street,city,zip,id,key:clean(street+' '+city+' '+zip)}));
+ const words=clean(text).split(' ').filter(Boolean);
+ const number=words.findLast((w,i)=>words[i-1]!=='praha'&&/^\d{1,4}(?:\/\d*[a-z]?)?$/.test(w))||'';
+ const terms=words.slice();if(number)terms.splice(terms.lastIndexOf(number),1);
+ if(!terms.length)return [];
+ const matches=[];
+ for(const g of groups){
+  if(terms.every(w=>g.key.includes(w)))matches.push(g);
+ }
+ const score=g=>(g.key.startsWith(terms[0])?0:4)+(g.key.includes(' '+terms[0]+' ')?0:1);
+ matches.sort((a,b)=>score(a)-score(b));
+ const output=[];
+ for(const g of matches.slice(0,16)){
+  const nums=(await read(Math.floor(g.id/256)))[g.id%256];
+  const options=number?nums.filter(n=>n.startsWith(number)||n.includes('/'+number)).sort((a,b)=>Number(b===number)-Number(a===number)):nums;
+  for(const n of options.slice(0,matches.length===1?6:2)){
+   const address=g.street+' '+n+', '+(g.city?g.city+', ':'')+g.zip;
+   output.push({address,zip:g.zip,exact:n===number});
+  }
+  if(output.length>=6&&(!number||output.some(x=>x.exact)))break;
+ }
+ return output.sort((a,b)=>Number(b.exact)-Number(a.exact)).slice(0,6);
+}
+function el(tag,cls,text){const e=document.createElement(tag);e.className=cls;if(text)e.textContent=text;return e}
+function suggest(input,postal){
+ const label=input.closest('label'),wrap=el('div','adr-wrap'),list=el('div','adr-list');
+ label.before(wrap);wrap.append(label,list);
+ input.maxLength=160;input.autocomplete='off';input.placeholder=tr('Ulice, číslo domu, obec','Street, house number, town');
+ let generation=0,timer,active=-1,auto='';
+ function close(){generation++;clearTimeout(timer);list.replaceChildren();active=-1;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant')}
+ input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');list.id='addr-'+crypto.randomUUID();input.setAttribute('aria-controls',list.id);list.setAttribute('role','listbox');close();
+ input.addEventListener('focus',()=>{read('index').catch(()=>{})},{once:true});
+ input.addEventListener('input',()=>{
+  close();
+  if(postal)postal.closest('label').hidden=false;
+  if(postal&&auto&&postal.value===auto){postal.value='';postal.dispatchEvent(new Event('input',{bubbles:true}))}
+  auto='';
+  const q=input.value.trim(),gen=generation;if(q.length<3)return;
+  timer=setTimeout(async()=>{
+   try{
+    const rows=await lookup(q);
+    if(gen!==generation||!input.isConnected)return;
+    for(const row of rows){
+     const b=el('button','adr-choice',row.address);b.type='button';b.tabIndex=-1;b.id=list.id+'-'+list.children.length;b.setAttribute('role','option');
+     b.onmousedown=e=>e.preventDefault();
+     b.onclick=()=>{close();input.value=row.address;input.dispatchEvent(new Event('change',{bubbles:true}));if(postal){postal.value=auto=row.zip;postal.closest('label').hidden=true;postal.dispatchEvent(new Event('input',{bubbles:true}))}input.focus()};
+     list.append(b);
+    }
+    if(!rows.length)list.textContent=tr('Doplňte ulici i obec, případně adresu vepište ručně.','Include street and town or enter manually.');
+    input.setAttribute('aria-expanded','true');
+   }catch{if(gen===generation)list.textContent=tr('Adresu prosím vyplňte ručně.','Please enter the address manually.')}
+  },240);
+ });
+ input.onkeydown=e=>{
+  if(e.key==='Escape'){close();return}
+  const items=list.children;if(!items.length)return;
+  if(e.key==='Enter'){e.preventDefault();items[Math.max(active,0)].click();return}
+  if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+  e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;
+  for(const b of items)b.setAttribute('aria-selected',String(b===items[active]));
+  input.setAttribute('aria-activedescendant',items[active].id);items[active].scrollIntoView({block:'nearest'});
+ };
+ wrap.addEventListener('focusout',()=>setTimeout(()=>{if(!wrap.contains(document.activeElement))close()},160));
+}
+const stops=()=>[...document.querySelectorAll('.route-stop')];
+export function stopNote(){
+ return stops().map((s,i)=>tr('Zastávka ','Stop ')+(i+1)+': '+s.querySelector('input').value.trim()+' · '+[...s.querySelectorAll('select')].map(e=>e.selectedOptions[0].textContent).join(', ')+'\n').join('');
+}
+export function addresses(form,moving){
+ const source=el('small','adr-source',tr('Adresy ČÚZK · RÚIAN 11/2026. Lze zadat i ručně.','Addresses ČÚZK · RÚIAN 11/2026. Manual entry available.'));
+ if(!moving){
+  const addr=document.querySelector('#address'),local=document.querySelector('#locality');
+  local.value='';local.closest('label').hidden=true;
+  const carry=document.querySelector('#carry');carry.closest('label').hidden=true;
+  addr.setAttribute('form','result');
+  const label=addr.closest('label');label.firstChild.textContent=tr('Adresa vyklízení','Clearance address');
+  const access=document.querySelector('#access-label');
+  access.before(label,source);suggest(addr,document.querySelector('#postcode'));
+  return;
+ }
+ const route=form.querySelector('.access-fields'),[start,end]=route.querySelectorAll('fieldset');
+ const add=el('button','route-add',tr('＋ Přidat zastávku','＋ Add stop'));add.type='button';
+ const info=el('p','small route-message',tr('Kilometry zadejte za celou trasu. Práci na zastávkách firma nacení zvlášť.','Enter total route distance. Work at stops is quoted separately.'));
+ info.hidden=true;
+ const manual=form.querySelector('.manual-km'),old=manual.parentElement;
+ route.before(source);route.after(info,manual,old.nextElementSibling);
+ function point(section,input,title,postal){
+  const label=input.closest('label');label.firstChild.textContent=title;
+  section.querySelector('legend').after(label);suggest(input,postal);
+ }
+ point(start,form.elements.from,tr('Adresa nakládky','Pickup address'),form.elements.postcode);
+ point(end,form.elements.to,tr('Adresa vykládky','Delivery address'));
+ old.remove();
+ end.before(add);
+ function sync(){
+  stops().forEach((s,i)=>s.querySelector('legend').textContent=tr('Zastávka ','Stop ')+(i+1));
+  info.hidden=!stops().length;
+  form.elements.km.value='';form.elements.km.dispatchEvent(new Event('input',{bubbles:true}));
+  manual.open=!info.hidden;
+ }
+ add.onclick=()=>{
+  const section=el('fieldset','route-stop'),label=el('label','',tr('Adresa zastávky','Stop address')),input=el('input','');
+  input.required=true;label.append(input);section.append(el('legend',''),label);
+  for(const n of ['floor0','lift0']){
+   const l=form.elements[n].closest('label').cloneNode(true),sel=l.querySelector('select');
+   sel.removeAttribute('name');sel.value=n==='floor0'?'0':sel.options[0].value;section.append(l);
+  }
+  const remove=el('button','route-remove',tr('Odebrat zastávku','Remove stop'));remove.type='button';remove.onclick=()=>{section.remove();sync();add.focus()};
+  section.append(remove);add.before(section);suggest(input);sync();input.focus();
+ };
+}
