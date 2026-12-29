@@ -47,6 +47,22 @@ const roomRates=m=>({
  roundTrip:m.roundTrip,lowerFactor:m.low/100,upperFactor:m.high/100
 });
 export const MOVING_ROOM_RATES=freeze(roomRates(DEFAULT_PRICING.moving));
+// All other charges are independent of vehicle. Compare unrounded transport
+// before the shared minimum and rounding, using one km until the route is known.
+function transportPlan(rooms,km,r,vehicle){
+ const volume=rooms*r.roomVolume;
+ const large=vehicle==='large',capacity=large?r.largeCapacity:r.vanCapacity;
+ const trips=Math.ceil(Number((volume/capacity).toPrecision(14)));
+ const rate=large?r.largeKm:r.vanKm;
+ return {volume,vehicle,trips,transport:(km??1)*(r.roundTrip??2)*trips*rate};
+}
+export function vehiclePlan(rooms,km,list,mode='auto'){
+ const r=roomRates(list.config.moving);
+ if(mode==='van'||mode==='large')return transportPlan(rooms,km,r,mode);
+ const van=transportPlan(rooms,km,r,'van'),large=transportPlan(rooms,km,r,'large');
+ const difference=large.transport-van.transport;
+ return Math.abs(difference)<1e-8?(large.trips<van.trips?large:van):difference<0?large:van;
+}
 export function roomMovingEstimate(x,r=MOVING_ROOM_RATES){
  if(!Number.isInteger(x.rooms)||x.rooms<1||x.rooms>20||!['van','large'].includes(x.vehicle)||
     (x.km!==null&&(!Number.isFinite(x.km)||x.km<0||x.km>1500)))fail('Neplatný rozsah nebo vzdálenost');
@@ -60,8 +76,7 @@ export function roomMovingEstimate(x,r=MOVING_ROOM_RATES){
  // changes only its half of the crew time, not the travel or fixed fee.
  const laborHours=x.rooms*r.hoursPerRoom*(1+(fromSurcharge+toSurcharge)/2);
  const labor=laborHours*r.crewHourly;
- const large=x.vehicle==='large',trips=Math.ceil(x.rooms*r.roomVolume/(large?r.largeCapacity:r.vanCapacity));
- const transport=x.km===null?0:x.km*(r.roundTrip??2)*trips*(large?r.largeKm:r.vanKm);
+ const transport=x.km===null?0:transportPlan(x.rooms,x.km,r,x.vehicle).transport;
  const base=r.baseFee+labor+transport;
  const round=n=>Math.ceil(n/100)*100;
  return {min_czk:round(Math.max(r.minimum,base*r.lowerFactor)),max_czk:round(Math.max(r.minimum,base*r.upperFactor)),currency:'CZK',pricing_version:'moving-rooms-v3',binding:false,vat_status:'unconfirmed',availability:'unverified',...(x.km===null?{transport_excluded:true}:{})};
@@ -136,4 +151,3 @@ export function refreshPricing(){
  })().finally(()=>{pending=null;});
  return pending;
 }
-

@@ -120,6 +120,7 @@ async function verifyPublic(list){
      await p.locator('.adr-choice').first().click({timeout:20000});
      check((await field.inputValue()).includes('37901'),'Address selection failed');
      if(moving){
+      check(await p.locator('[name=vehicle]').inputValue()==='auto','Automatic vehicle not selected by default');
       await p.locator('.route-add').click();
       await p.locator('.route-stop input').fill('Panska Ceske Budejovice');
       await p.locator('.route-stop .adr-choice').first().click({timeout:15000});

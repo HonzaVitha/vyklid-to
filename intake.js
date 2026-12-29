@@ -1,7 +1,7 @@
 import {addresses,stopNote} from "./address-book.js";
 import {initDiscount} from './lead-discount.js';
 import {translate as t,language,numberLocale} from './i18n.js';
-import {estimate,getPriceList,watchPricing,refreshPricing} from './pricing.js';
+import {vehiclePlan,estimate,getPriceList,watchPricing,refreshPricing} from './pricing.js';
 import {emitEvent as event,emitDetailedEvent,analyticsConsent} from './consent.js';
 import {photoPicker,photoEstimateTools,routeTools} from './intake-extras.js';
 import {verificationFailure,verificationOptions} from './turnstile-ui.js';
@@ -91,8 +91,11 @@ if(language==='en'){
 
 // Optional measurement is gated by consent.js; no vendor is active in preproduction.
 
+function selectedPlan(list){
+ return vehiclePlan(Number(value('rooms')),value('km')===''?null:Number(value('km')),list,value('vehicle'));
+}
 function scope(){
- if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',rooms:Number(value('rooms')),vehicle:value('vehicle'),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:'',extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
+ if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',rooms:Number(value('rooms')),vehicle:selectedPlan(getPriceList()).vehicle,km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:'',extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
  const service=document.querySelector('.option.active').dataset.type;
  return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:false,locality:value('locality'),address:value('address')};
 }
@@ -101,6 +104,21 @@ const manualPhotoActive=()=>manualPhotoCheck?.checked===true;
 function updateSend(){send.disabled=form.dataset.routing==='pending'||manualPhotoActive()&&!photoControl?.photos.length||busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid||!getPriceList();if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
 
 if(moving){
+ const vehicle=field('vehicle'),vanOption=vehicle.options[0],largeOption=vehicle.options[1];
+ vehicle.prepend(new Option(language==='en'?'Automatic · lowest cost':'Automaticky · levnější varianta','auto',true,true));
+ vehicle.value='auto';
+ const summary=document.createElement('p');summary.className='small vehicle-plan';summary.setAttribute('role','status');
+ vehicle.closest('label').parentElement.after(summary);
+ function showPlan(){
+  const list=getPriceList();
+  summary.hidden=manualPhotoActive()||!list;
+  if(summary.hidden)return;
+  const {vehicle:chosen,trips,volume}=selectedPlan(list);
+  const en=language==='en',name=chosen==='large'?(en?'Large truck':'Velké auto'):(en?'Van':'Dodávka');
+  const unit=en?(trips===1?'trip':'trips'):(trips===1?'jízda':trips<5?'jízdy':'jízd');
+  summary.dataset.vehicle=chosen;summary.dataset.trips=String(trips);
+  summary.textContent=name+' · '+volume.toLocaleString(numberLocale)+' m³ · '+trips+' '+unit;
+ }
  const movingShareFields=['rooms','vehicle','km','floor0','lift0','floor1','lift1'];
  const movingShareParams={rooms:'rooms',vehicle:'vehicle',km:'km',floor0:'f0',lift0:'l0',floor1:'f1',lift1:'l1'};
  function applyMovingShare(){
@@ -180,6 +198,7 @@ if(moving){
  onConfigReady=()=>{if(!result.hidden&&quoteValid&&!sharedMovingUrl&&live.hidden)openInquiry();};
  const scopeNames=new Set(['rooms','vehicle','km','floor0','lift0','floor1','lift1','extras']);
  const refreshQuote=e=>{
+  if(['rooms','vehicle','km'].includes(e.target.name))showPlan();
   if(e.target.name==='km'){
    calculateButton.disabled=form.dataset.routing==='pending';updateSend();
    if(calculateButton.disabled){if(!result.hidden)result.textContent=language==='en'?'Calculating route…':'Počítám trasu…';return;}
@@ -194,13 +213,14 @@ if(moving){
   result.focus({preventScroll:true});result.scrollIntoView({block:'nearest'});
  };
  onManualPhotoMode=()=>{
+  showPlan();
   calculateButton.textContent=manualPhotoActive()?(language==='en'?'Continue to enquiry':'Pokračovat k poptávce'):t('Zjistit orientační cenu →');
   if(!result.hidden&&!complete)renderQuote();
  };
  calculateButton.addEventListener('click',calculate);
- onPricingReady=()=>{if(!result.hidden&&!complete){renderQuote();onConfigReady();}const rows=document.querySelectorAll('.price-example .price-range strong'),list=getPriceList();
+ onPricingReady=()=>{showPlan();if(!result.hidden&&!complete){renderQuote();onConfigReady();}const rows=document.querySelectorAll('.price-example .price-range strong'),list=getPriceList();
  const help=document.getElementById('room-time');if(help)help.textContent=list?(language==='en'?list.config.moving.roomHours.toLocaleString(numberLocale)+' h of work per room by two workers on the ground floor.':'Počítáme '+list.config.moving.roomHours.toLocaleString(numberLocale)+' h práce dvou pracovníků na místnost v přízemí.') : '';
- if(list){const m=list.config.moving;field('vehicle').options[0].textContent=(language==='en'?'Van':'Dodávka')+' ('+m.smallCapacity+' m³)';field('vehicle').options[1].textContent=(language==='en'?'Large truck':'Velké auto')+' ('+m.largeCapacity+' m³)';}rows.forEach((row,i)=>{if(!list){row.textContent='—';return;}const q=estimate({service:'moving',rooms:i+1,vehicle:'van',km:20,from:{floor:0,lift:0},to:{floor:0,lift:0}},list);row.textContent=q.min_czk.toLocaleString(numberLocale)+'–'+q.max_czk.toLocaleString(numberLocale)+t(' Kč');});};
+ if(list){const m=list.config.moving;vanOption.textContent=(language==='en'?'Van':'Dodávka')+' ('+m.smallCapacity+' m³)';largeOption.textContent=(language==='en'?'Large truck':'Velké auto')+' ('+m.largeCapacity+' m³)';}rows.forEach((row,i)=>{if(!list){row.textContent='—';return;}const q=estimate({service:'moving',rooms:i+1,vehicle:'van',km:20,from:{floor:0,lift:0},to:{floor:0,lift:0}},list);row.textContent=q.min_czk.toLocaleString(numberLocale)+'–'+q.max_czk.toLocaleString(numberLocale)+t(' Kč');});};
  openingShared();
  form.onsubmit=e=>{e.preventDefault();if(config&&!live.hidden)submit(e);else calculate(e);};
 }else{
@@ -275,7 +295,7 @@ async function initialize(){
     photoButton.setAttribute('aria-controls','photo-picker');
     const emailLabel=field('email').closest('label'),emailText=emailLabel.firstChild,originalEmail=emailText.textContent;
     manualPhotoCheck.addEventListener('change',()=>{
-     const manual=manualPhotoActive();photoButton.setAttribute('aria-pressed',String(manual));photoButton.textContent=manual?(language==='en'?'Back to standard calculator':'Zpět na běžnou kalkulaci'):(language==='en'?'Quote from photos':'Kalkulace z fotografií');help.hidden=!manual;legend.textContent=manual?(language==='en'?'Photos (required)':'Fotografie (povinné)'):ordinaryLegend;anchor.hidden=manual;field(moving?'vehicle':'fill').closest('label').hidden=manual;const roomHint=anchor.parentElement.nextElementSibling;if(moving&&roomHint?.matches('p.small'))roomHint.hidden=manual;
+     const manual=manualPhotoActive();photoButton.setAttribute('aria-pressed',String(manual));photoButton.textContent=manual?(language==='en'?'Back to standard calculator':'Zpět na běžnou kalkulaci'):(language==='en'?'Quote from photos':'Kalkulace z fotografií');help.hidden=!manual;legend.textContent=manual?(language==='en'?'Photos (required)':'Fotografie (povinné)'):ordinaryLegend;anchor.hidden=manual;field(moving?'vehicle':'fill').closest('label').hidden=manual;const roomHint=anchor.parentElement.parentElement.querySelector('#room-time')?.closest('p');if(moving&&roomHint?.matches('p.small'))roomHint.hidden=manual;
      field('email').required=manual;emailText.textContent=manual?(language==='en'?'Email for your quote':'E-mail pro zaslání nabídky'):originalEmail;
      if(!moving){
       const price=document.getElementById('price');price.previousElementSibling.textContent=manual?(language==='en'?'Individual quote':'Individuální nabídka'):(language==='en'?'Estimated price':'Orientační cena');
@@ -346,7 +366,7 @@ async function submit(e){
  if(!postcode.reportValidity()||!form.reportValidity()){event('validation_error',currentService());return;}
  const firstParty=config.intake_protection==='guard';
  if(firstParty)await ensureGuard();else ensureWidget();
- if(busy||complete)return;
+ if(busy||complete||form.dataset.routing==='pending'||!getPriceList())return;
  const token=firstParty?guardToken:widget!==null?window.turnstile.getResponse(widget):'';
  if(!token){event('submit_error',currentService());status(t('Počkejte prosím na dokončení ověření proti spamu.'),'error');return;}
  if(!consent.checked){event('validation_error',currentService());status(t('Potvrďte seznámení s informacemi o zpracování údajů.'),'error');consent.focus();return;}
