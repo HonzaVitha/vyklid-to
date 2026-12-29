@@ -1,3 +1,4 @@
+import {activePricing} from './price-admin.mjs';
 import {normalizePhotos} from './photos.mjs';
 import {guardKey,guardReady} from './intake-guard.mjs';
 import {suggestPhotoScope} from '../pricing.js';
@@ -33,7 +34,7 @@ export async function analyzePhotos(x,env,photos=photoRequest(x)){
  const estimates=await Promise.all(photos.map(async image=>parsePhotoAnswer(await env.AI.run(PHOTO_MODEL,{task:'query',image:'data:image/jpeg;base64,'+image,question:question(x.service),reasoning:false,temperature:0,max_tokens:160}))));
  const low_m3=round(estimates.reduce((n,r)=>n+r.low_m3,0)),high_m3=round(estimates.reduce((n,r)=>n+r.high_m3,0));
  if(!valid(low_m3,high_m3))fail();
- const suggestion=suggestPhotoScope(x.service,(low_m3+high_m3)/2);
+ const suggestion=suggestPhotoScope(x.service,(low_m3+high_m3)/2,await activePricing(env.DB));
  if(!suggestion)fail();
  const record={low_m3,high_m3};
  return {...record,suggestion,signature:await signature(env.INTAKE_GUARD_SECRET,x.service,record,photos),binding:false};

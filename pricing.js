@@ -1,30 +1,97 @@
-const version='clearance-v5';
-const sizes={item:[1,2.5,4,8],flat:[7,10,15,20,26,34],house:[15,24,36,48],cellar:[3,6,12,20],clean:[30,60,90,150],garden:[50,150,300,600],green:[1,3,6,12],rubble:[.5,1,2,4]};
-const rates={item:[1200,590],flat:[1200,590],house:[1200,590],cellar:[1200,590],clean:[800,55],garden:[1200,22],green:[1200,650],rubble:[1800,2200]};
-function fail(message){throw new Error(message)}
-function movingEstimate(x){const volumes=[2,8,14,22,32,40,16],fill=[.55,1,1.5];if(!Number.isInteger(x.size)||!volumes[x.size]||!Number.isInteger(x.fill)||!fill[x.fill]||!Number.isFinite(x.km)||x.km<0||x.km>1500)throw Error('Neplatný rozsah nebo vzdálenost');const volume=volumes[x.size]*fill[x.fill];const vanCapacity=14,largeCapacity=32;const trips=Math.ceil(volume/(volume<=vanCapacity?vanCapacity:largeCapacity));const vehicle=volume<=vanCapacity?'dodávka':'větší stěhovací vůz';const access=a=>{if(!Number.isInteger(a.floor)||a.floor< -2||a.floor>10||![0,1,2].includes(a.lift))throw Error('Neplatný přístup');return a.floor===0?1:a.lift===2?1.05:a.lift===1?1.2:1+.2*Math.abs(a.floor)};const labor=Math.max(2,volume/5)*((access(x.from)+access(x.to))/2);const transport=15*2*x.km*trips;const base=1000+transport+labor*850;return {min:Math.ceil(Math.max(2500,base*.9)/100)*100,max:Math.ceil(Math.max(2500,base*1.3)/100)*100,vehicle,trips};}
-export function estimate(x){
- if(x?.service==='moving'){if(!x.from||!x.to)fail('Invalid moving scope');if(x.km===null){const q=movingEstimate({...x,km:0});return {min_czk:q.min,max_czk:q.max,currency:'CZK',pricing_version:'moving-v1',binding:false,transport_excluded:true,vat_status:'unconfirmed',availability:'unverified'};}const q=movingEstimate(x);return {min_czk:q.min,max_czk:q.max,currency:'CZK',pricing_version:'moving-v1',binding:false,vat_status:'unconfirmed',availability:'unverified'};}
- if(!x||!Object.hasOwn(sizes,x.service)||!sizes[x.service].includes(x.size))fail('Invalid service or size');
- const t=x.service,fillTypes=['flat','house','cellar'],moving=['item','flat','house','cellar','green','rubble'];
- const fill=fillTypes.includes(t)?x.fill:1;
- if(![.35,.65,1,1.5,2].includes(fill))fail('Invalid furnishing level');
- if(!Number.isInteger(x.floor)||x.floor< -2||x.floor>10||!['none','small','large'].includes(x.elevator)||!(t==='green'?[0,1,2,3].includes(x.carry):[0,1,2,3].includes(x.carry)))fail('Invalid access');
- const q=x.size*fill,[base,rate]=rates[t],carry=1+[0,.10,.25,.50][x.carry],stairs=x.floor===0?1:x.elevator==='large'?1.05:x.elevator==='small'?1.20:1+.25*Math.abs(x.floor);
- const total=base+q*rate+(moving.includes(t)?q*rate*.5*((t==='green'?carry:stairs*carry)-1):0);
- const min=['item','flat','house','cellar'].includes(t)?2000:0;
- const round=n=>Math.round(n/100)*100;
- return {min_czk:round(Math.max(min,total*.9)),max_czk:round(Math.max(min,total*1.25)),currency:'CZK',pricing_version:version,binding:false,vat_status:'unconfirmed',availability:'unverified',additional_services_excluded:true};
+/* The option IDs are stable for existing quotes, shared links and photo suggestions.
+ * All commercial values come from the versioned price list. Revision 0 preserves
+ * the previously published calculation exactly. */
+const sizeIds={item:[1,2.5,4,8],flat:[7,10,15,20,26,34],house:[15,24,36,48],cellar:[3,6,12,20],clean:[30,60,90,150],garden:[50,150,300,600],green:[1,3,6,12],rubble:[.5,1,2,4]};
+const fillIds=[.35,.65,1,1.5,2];
+const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x)}return x;};
+export const DEFAULT_PRICING=freeze({
+ moving:{base:1000,hourly:850,minimum:2500,smallCapacity:14,largeCapacity:32,smallKm:15,largeKm:15,roundTrip:2,productivity:5,minHours:2,volumes:[2,8,14,22,32,40,16],fill:[55,100,150],stairs:20,smallLift:20,largeLift:5,low:90,high:130},
+ clearance:{base:1200,rate:590,minimum:2000,volumes:{item:[1,2.5,4,8],flat:[7,10,15,20,26,34],house:[15,24,36,48],cellar:[3,6,12,20]},fill:[35,65,100,150,200],stairs:25,smallLift:20,largeLift:5,laborShare:50,carry:[0,10,25,50],low:90,high:125}
+});
+export const DEFAULT_PRICE_LIST=freeze({revision:0,config:DEFAULT_PRICING});
+const futureRates={clean:[800,55],garden:[1200,22],green:[1200,650],rubble:[1800,2200]};
+function fail(message){throw Error(message)}
+// Strictly validate the entire submitted document; no partial or unknown keys.
+export function validatePricing(config){
+ function shape(v,d){
+  if(typeof d==='number'){if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>1000000||Math.abs(v*100-Math.round(v*100))>1e-6)fail('Neplatná číselná sazba.');return;}
+  if(Array.isArray(d)){if(!Array.isArray(v)||v.length!==d.length)fail('Neplatná struktura ceníku.');d.forEach((item,i)=>shape(v[i],item));return;}
+  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length!==Object.keys(d).length||Object.keys(d).some(k=>!Object.hasOwn(v,k)))fail('Neplatná struktura ceníku.');
+  Object.keys(d).forEach(k=>shape(v[k],d[k]));
+ }
+ shape(config,DEFAULT_PRICING);
+ const {moving:m,clearance:c}=config;
+ const inRange=(v,a,b)=>v>=a&&v<=b;
+ if(![m.base,m.hourly,m.minimum,c.base,c.rate,c.minimum].every(v=>inRange(v,0,100000))||![m.smallKm,m.largeKm].every(v=>inRange(v,0,1000))||m.hourly===0||c.rate===0||!inRange(m.smallCapacity,1,100)||!inRange(m.largeCapacity,m.smallCapacity,200)||!inRange(m.roundTrip,1,4)||!inRange(m.productivity,.1,100)||!inRange(m.minHours,.1,24))fail('Zkontrolujte ceny, kapacity vozů a pracovní sazby.');
+ if(![...m.volumes,...Object.values(c.volumes).flat()].every(v=>inRange(v,.1,200))||![...m.fill,...c.fill].every(v=>inRange(v,1,500)))fail('Neplatný objem nebo zaplněnost.');
+ if(![m.stairs,m.smallLift,m.largeLift,c.stairs,c.smallLift,c.largeLift,...c.carry].every(v=>inRange(v,0,500))||!inRange(c.laborShare,0,100)||![m.low,c.low].every(v=>inRange(v,1,100))||![m.high,c.high].every(v=>inRange(v,100,300)))fail('Neplatné procento nebo cenové rozpětí.');
+ if(m.minimum%100||c.minimum%100)fail('Minimální cena musí být násobkem 100 Kč.');
+ return config;
 }
-
-// Convert an approximate photographed volume to the standard pricing inputs.
-// The customer must confirm (and may edit) the proposed scope; never let a model set money.
-export function suggestPhotoScope(service,volume){
+const version=(service,revision)=>service+(revision===0?'':'-r'+revision);
+function movingEstimate(x,m){
+ if(!Number.isInteger(x.size)||!m.volumes[x.size]||!Number.isInteger(x.fill)||!m.fill[x.fill]||!Number.isFinite(x.km)||x.km<0||x.km>1500)fail('Neplatný rozsah nebo vzdálenost');
+ const volume=m.volumes[x.size]*(m.fill[x.fill]/100),small=volume<=m.smallCapacity;
+ const trips=Math.ceil(volume/(small?m.smallCapacity:m.largeCapacity));
+ const access=a=>{if(!a||!Number.isInteger(a.floor)||a.floor< -2||a.floor>10||![0,1,2].includes(a.lift))fail('Neplatný přístup');return a.floor===0?1:a.lift===2?1+m.largeLift/100:a.lift===1?1+m.smallLift/100:1+m.stairs/100*Math.abs(a.floor)};
+ const labor=Math.max(m.minHours,volume/m.productivity)*((access(x.from)+access(x.to))/2);
+ const transport=(small?m.smallKm:m.largeKm)*m.roundTrip*x.km*trips;
+ const base=m.base+transport+labor*m.hourly;
+ const round=n=>Math.ceil(Math.max(m.minimum,n)/100)*100;
+ return {min:round(base*(m.low/100)),max:round(base*(m.high/100))};
+}
+export function estimate(x,list=DEFAULT_PRICE_LIST){
+ const {moving:m,clearance:c}=list.config;
+ if(x?.service==='moving'){
+  if(!x.from||!x.to)fail('Invalid moving scope');
+  const q=movingEstimate(x.km===null?{...x,km:0}:x,m);
+  return {min_czk:q.min,max_czk:q.max,currency:'CZK',pricing_version:version('moving-v1',list.revision),binding:false,...(x.km===null?{transport_excluded:true}:{}),vat_status:'unconfirmed',availability:'unverified'};
+ }
+ if(!x||!Object.hasOwn(sizeIds,x.service)||!sizeIds[x.service].includes(x.size))fail('Invalid service or size');
+ const t=x.service,fillTypes=['flat','house','cellar'],moving=['item','flat','house','cellar','green','rubble'];
+ const fillIndex=fillTypes.includes(t)?fillIds.indexOf(x.fill):2;
+ if(fillIndex<0)fail('Invalid furnishing level');
+ if(!Number.isInteger(x.floor)||x.floor< -2||x.floor>10||!['none','small','large'].includes(x.elevator)||![0,1,2,3].includes(x.carry))fail('Invalid access');
+ const active=Object.hasOwn(c.volumes,t),size=active?c.volumes[t][sizeIds[t].indexOf(x.size)]:x.size;
+ const q=size*(fillTypes.includes(t)?c.fill[fillIndex]/100:1),[base,rate]=active?[c.base,c.rate]:futureRates[t];
+ const carry=1+(active?c.carry:[0,10,25,50])[x.carry]/100;
+ const stairs=x.floor===0?1:x.elevator==='large'?1+(active?c.largeLift:5)/100:x.elevator==='small'?1+(active?c.smallLift:20)/100:1+(active?c.stairs:25)/100*Math.abs(x.floor);
+ const total=base+q*rate+(moving.includes(t)?q*rate*(active?c.laborShare/100:.5)*((t==='green'?carry:stairs*carry)-1):0);
+ const min=active?c.minimum:0,round=n=>Math.round(Math.max(min,n)/100)*100;
+ return {min_czk:round(total*(active?c.low/100:.9)),max_czk:round(total*(active?c.high/100:1.25)),currency:'CZK',pricing_version:version('clearance-v5',active?list.revision:0),binding:false,vat_status:'unconfirmed',availability:'unverified',additional_services_excluded:true};
+}
+export function suggestPhotoScope(service,volume,list=DEFAULT_PRICE_LIST){
  if(!Number.isFinite(volume)||volume<=0)return null;
- const volumes=service==='moving'?[2,8,14,22,32,40,16]:sizes[service];
- if(!['moving','item','flat','house','cellar'].includes(service)||!volumes)return null;
- const levels=service==='moving'?[.55,1,1.5]:service==='item'?[1]:[.35,.65,1,1.5,2];
- const options=volumes.flatMap((size,i)=>levels.map((fill,j)=>({size:service==='moving'?i:size,fill:service==='moving'?j:fill,volume_m3:Math.round(size*fill*100)/100})));
- const byVolume=options.sort((a,b)=>a.volume_m3-b.volume_m3);
- return byVolume.find(x=>x.volume_m3>=volume)||null;
+ const {moving:m,clearance:c}=list.config;
+ const volumes=service==='moving'?m.volumes:c.volumes[service];
+ if(!volumes)return null;
+ const levels=service==='moving'?m.fill:service==='item'?[100]:c.fill;
+ const options=volumes.flatMap((size,i)=>levels.map((fill,j)=>({size:service==='moving'?i:sizeIds[service][i],fill:service==='moving'?j:service==='item'?1:fillIds[j],volume_m3:Math.round(size*fill)/100})));
+ return options.sort((a,b)=>a.volume_m3-b.volume_m3).find(x=>x.volume_m3>=volume)||null;
+}
+// Browser-only price list session. Static GitHub Pages is a separate demo;
+// the live Worker never silently uses old rates on a failed price-list request.
+let current=null,pending=null,listeners=new Set(),started=false;
+export function getPriceList(){return current;}
+export function watchPricing(listener){
+ listeners.add(listener);
+ if(!started){started=true;
+  if(location.hostname.endsWith('.github.io')){current=DEFAULT_PRICE_LIST;return;}
+  refreshPricing();
+  window.addEventListener('focus',refreshPricing);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPricing();});
+  setInterval(()=>{if(!document.hidden)refreshPricing();},15000);
+ }
+}
+export function refreshPricing(){
+ if(location.hostname.endsWith('.github.io')){current=DEFAULT_PRICE_LIST;return Promise.resolve(current);}
+ if(pending)return pending;
+ pending=(async()=>{
+  let next=null;
+  try{const response=await fetch('/api/pricing',{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error();const v=await response.json();if(!Number.isSafeInteger(v.revision)||v.revision<0)throw Error();validatePricing(v.config);next=v;}catch{}
+  const changed=next?.revision!==current?.revision;current=next;
+  if(changed)for(const listener of listeners)listener();
+  return current;
+ })().finally(()=>{pending=null;});
+ return pending;
 }

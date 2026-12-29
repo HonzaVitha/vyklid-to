@@ -1,0 +1,62 @@
+// TEST: isolated browser, actual staff UI and public Worker, SQLite only, no production requests.
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {DatabaseSync} from 'node:sqlite';
+import {readdirSync,readFileSync} from 'node:fs';
+import {resolve,extname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module'; const {chromium}=createRequire(import.meta.url)('playwright');
+import {STAFF_HTML,STAFF_JS} from '../backend/staff-ui.mjs';
+import {portal} from '../backend/portal.mjs';
+import worker from '../backend/worker.mjs';
+const root=fileURLToPath(new URL('../backend/public/',import.meta.url));
+const sql=new DatabaseSync(':memory:');
+for(const file of readdirSync(new URL('../backend/migrations/',import.meta.url)).sort())sql.exec(readFileSync(new URL('../backend/migrations/'+file,import.meta.url),'utf8'));
+const DB={prepare(q){let a=[];const st={bind(...v){a=v;return st},async first(){return sql.prepare(q).get(...a)||null},async all(){return {results:sql.prepare(q).all(...a)}},async run(){return {meta:{changes:Number(sql.prepare(q).run(...a).changes)}}}};return st}};
+const MIME={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2'};
+const env={DB,ASSETS:{fetch:async req=>{const path=new URL(req.url).pathname;const name=resolve(root,'.'+path+(path.endsWith('/')?'index.html':extname(path)?'':'.html'));if(!name.startsWith(root))return new Response('',{status:404});try{return new Response(readFileSync(name),{headers:{'Content-Type':MIME[extname(name)]||'application/octet-stream'}})}catch{return new Response('',{status:404})}}}};
+const server=createServer(async(req,res)=>{try{
+ const url=new URL(req.url,'http://127.0.0.1:'+server.address().port);
+ let result;const chunks=[];for await(const c of req)chunks.push(c);
+ const headers=new Headers(req.headers),request=new Request(url,{method:req.method,headers,...(req.method==='POST'?{body:Buffer.concat(chunks)}:{})});
+ if(url.pathname==='/staff')result=new Response(STAFF_HTML,{headers:{'Content-Type':'text/html; charset=utf-8'}});
+ else if(url.pathname==='/staff.js')result=new Response(STAFF_JS,{headers:{'Content-Type':'text/javascript; charset=utf-8'}});
+ else if(url.pathname.startsWith('/api/portal/'))result=await portal(request,env,{role:'admin',subject:'TEST-admin'});
+ else result=await worker.fetch(request,env);
+ res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));
+ }catch(e){console.error(e.message);res.writeHead(500).end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})});
+const movingUrl=n=>origin+'/stehovani.html?size='+n+'&fill=1&km=20&f0=2&l0=0&f1=2&l1=0#rozsah';
+try{
+ const admin=await browser.newPage({viewport:{width:375,height:812}}),small=await browser.newPage(),large=await browser.newPage(),clear=await browser.newPage();
+ const errors=[];for(const p of [admin,small,large,clear])p.on('pageerror',e=>errors.push(e.message));
+ await admin.goto(origin+'/staff#pricing');await admin.getByRole('heading',{name:'Ceník kalkulaček'}).waitFor();
+ assert.equal(await admin.getByLabel('Dodávka (Kč/km)',{exact:true}).inputValue(),'15');
+ assert.equal(await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).inputValue(),'15');
+ assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile admin overflow');
+ await small.goto(movingUrl(1));await large.goto(movingUrl(3));await clear.goto(origin+'/');
+ await clear.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
+ await clear.locator('.option[data-type=flat]').click();
+ for(const [page,selector,wanted] of [[small,'#result','3000–4300'],[large,'#result','4900–7000'],[clear,'#price','9000–12600']]){
+  try{await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:10000});}
+  catch(e){console.error('TEST before save',selector,wanted,await page.locator(selector).textContent(),errors);throw e;}
+ }
+ await admin.getByLabel('Dodávka (Kč/km)',{exact:true}).fill('25');
+ await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).fill('40');
+ await admin.getByLabel('Cena za objem (Kč/m³)',{exact:true}).fill('1000');
+ admin.once('dialog',d=>d.accept());await admin.getByRole('button',{name:'Uložit a použít ceník'}).click();
+ await admin.getByText('Verze 1 · Změny',{exact:false}).waitFor();
+ // Open tabs refresh from the same server after focus, without reload or redeployment.
+ for(const p of [small,large,clear])await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ for(const [page,selector,wanted] of [[small,'#result','3400–4900'],[large,'#result','5800–8300'],[clear,'#price','14600–20300']]){
+  try{await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:20000});}
+  catch(e){console.error('TEST after save',selector,wanted,await page.locator(selector).textContent(),errors);throw e;}
+ }
+ assert.equal(sql.prepare('SELECT count(*) n FROM price_lists').get().n,1);
+ await admin.setViewportSize({width:1280,height:850});await admin.reload();
+ await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).waitFor();
+ assert.equal(await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).inputValue(),'40');
+ assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'desktop admin overflow');assert.deepEqual(errors,[]);
+ console.log('PASS TEST pricing: admin mobile/desktop save, public clearance and moving small/large rates updated on open tabs, revision persisted.');
+}finally{await browser.close();await new Promise(r=>server.close(r));sql.close()}
