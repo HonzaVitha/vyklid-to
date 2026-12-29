@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {publicSEO,seoAssetResponse,sitemapUrls,SEO_HOSTS} from '../backend/seo.mjs';
 import areas from '../backend/areas.json' with {type:'json'};
-assert.equal(areas.filter(x=>x.id.startsWith('praha-')).length,57);
-assert.equal(new Set(areas.map(x=>x.tip)).size,113);
+assert.equal(areas.filter(x=>x.id.startsWith('praha-')).length,138);
+assert.equal(new Set(areas.map(x=>x.tip)).size,194);
 globalThis.SEO_PRODUCTION=true;
 const env=publicSEO({INQUIRIES_ENABLED:'true',PORTALS_ENABLED:'true'});
 const seen=new Set(),hub=readFileSync('backend/public/lokality.html','utf8');
@@ -22,8 +22,8 @@ for(const host of SEO_HOSTS)for(const addr of sitemapUrls(host,env)){
  }
  seen.add(addr);
 }
-assert.equal(seen.size,235);
-console.log('Verified 235 public canonical URLs and 226 regional service links');
+assert.equal(seen.size,397);
+console.log('Verified 397 public canonical URLs and 388 regional service links');
 
 // The deployment must serve exact generated calculator pages without relying on
 // stale canonical-path HTML in the static asset manifest or CDN.
@@ -40,3 +40,20 @@ for(const [url,marker] of [
  assert.ok(html.includes(marker)&&/assets\/modules-[a-f0-9]{20}\/intake\.js/.test(html),url);
 }
 console.log('Verified exact bundled calculator HTML and versioned modules.');
+
+const descriptions=new Set(),titles=new Set();
+for(const addr of seen){
+ const u=new URL(addr);
+ if(!u.pathname.includes('/lokalni/'))continue;
+ const html=readFileSync('backend/public'+u.pathname+'.html','utf8');
+ const title=html.match(/<title>(.+?)<\/title>/)[1],desc=html.match(/name="description" content="([^"]+)"/)[1];
+ assert.ok(!titles.has(title)&&!descriptions.has(desc),addr);
+ titles.add(title);descriptions.add(desc);
+ const ld=[...html.matchAll(/ld\+json">(.+?)<\/script>/g)].map(m=>JSON.parse(m[1]));
+ assert.equal(ld[1].itemListElement.at(-1).item,addr);
+ assert.ok(html.includes('class="street"')&&html.includes('class="near"'));
+ for(const [,link] of html.matchAll(/href="(https:\/\/[^"]+\.zvladnem\.to\/lokalni\/[^"]+)"/g))assert.ok(seen.has(link),link);
+}
+assert.equal(titles.size,388);
+for(const id of ['praha-vinohrady','praha-liben','praha-bubenec',...Array.from({length:22},(_,i)=>'praha-'+(i+1))])assert.ok(areas.some(a=>a.id===id));
+console.log('Verified 388 distinct titles, meta descriptions, breadcrumb URLs and cross-links');
