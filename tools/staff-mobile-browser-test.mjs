@@ -44,15 +44,17 @@ try{
   await checkOverflow(page,'initial '+width);
   assert.equal(await page.locator('.record-card').count(),2);
   assert.equal(await page.locator('.record-badge.test').count(),1);
+  assert.ok(await page.locator('.record-card').first().locator('.record-route').isVisible());
+  assert.ok((await page.locator('.record-card').first().locator('.record-route').textContent()).includes('TEST dlouhá adresa'));
   assert.equal(await page.locator('details[open]').count(),0);
-  assert.ok(await page.locator('.record-card').first().evaluate(e=>e.getBoundingClientRect().height<220),'Compact card under 220 px');
+  assert.ok(await page.locator('.record-card').first().evaluate(e=>e.getBoundingClientRect().height<265),'Compact card under 265 px including address');
   assert.ok(!(await page.getByText('Telefon: '+inquiry.phone).first().isVisible()));
   assert.equal(await page.locator('#section-select').isVisible(),mobile);
   assert.equal(await page.locator('#nav').isVisible(),!mobile);
   if(mobile){
    const height=await page.locator('#section-select').evaluate(e=>e.getBoundingClientRect().height);
    assert.ok(height>=44,'Touch target');
-   assert.equal(await page.locator('#section-select option').count(),8);
+   assert.equal(await page.locator('#section-select option').count(),7);
   }
   await page.getByLabel('Hledat v seznamu').fill('11000');
   assert.equal(await page.locator('.record-card:visible').count(),1);
@@ -74,9 +76,9 @@ try{
   assert.ok(await page.getByText('Telefon: '+inquiry.phone).first().isVisible());
   await page.getByText('Technické údaje a ID',{exact:true}).first().click();
   await checkOverflow(page,'expanded details '+width);
-  await page.getByText('Zadat cenu a provizi',{exact:true}).first().click();
+  await page.getByText('Zadat dohodnutou cenu',{exact:true}).first().click();
   await page.getByText('Změnit stav / detail',{exact:true}).nth(1).click();
-  await page.getByText('Zadat cenu a provizi',{exact:true}).nth(1).click();
+  await page.getByText('Zadat dohodnutou cenu',{exact:true}).nth(1).click();
   assert.ok(await page.getByText('Platný poukaz:',{exact:false}).isVisible());
   assert.equal(await page.getByRole('button',{name:'Vytvořit zakázku',exact:true}).count(),2);
   await checkOverflow(page,'open forms '+width);
@@ -92,9 +94,8 @@ try{
   await section('operations','Provoz a měření');
   assert.ok(await page.getByText('Kontrola provozu',{exact:true}).isVisible());
   await section('partners','Dodavatelé');
-  await section('invoices','Provize');
   await section('marketing/campaigns','E-mailové kampaně');
-  await section('review','Karanténa');
+  await section('review','Ke kontrole');
   await section('jobs','Zakázky');
   assert.ok(await page.getByText('Dodavatel: Nepřiděleno',{exact:true}).isVisible());
   assert.ok(await page.getByText('Nabídnuto: TEST dodavatel',{exact:true}).isVisible());
@@ -115,28 +116,27 @@ try{
   assert.equal(await page.locator('.record-badge[data-state="confirm"]').count(),1);
   await page.getByText('Změnit stav / detail',{exact:true}).first().click();
   await page.getByLabel('Doklad o potvrzení zákazníkem').fill('TEST zákazník potvrdil');
-  await page.getByRole('button',{name:'Potvrdit a založit podklad k provizi'}).click();
+  await page.getByRole('button',{name:'Potvrdit dokončení'}).click();
   await page.locator('.record-badge[data-state="done"]').waitFor();
   await page.getByText('Operace potvrzena.').waitFor();
   assert.equal(await page.locator('.record-badge[data-state="done"]').count(),1);
   await section('inquiries','Poptávky');
   await page.getByText('Změnit stav / detail',{exact:true}).first().click();
-  await page.getByText('Zadat cenu a provizi',{exact:true}).first().click();
+  await page.getByText('Zadat dohodnutou cenu',{exact:true}).first().click();
   const first=page.locator('.record-card').first();
   await first.getByLabel('Dohodnutá cena (Kč)',{exact:true}).fill('5000');
-  await first.getByLabel('Dohodnutá provize (Kč)').fill('500');
   await first.getByRole('button',{name:'Vytvořit zakázku',exact:true}).click();
   await page.getByText('Operace potvrzena.').waitFor();
-  assert.deepEqual(requests.find(x=>x.path==='jobs/create')?.data,{id:inquiry.id,previous_status:'contacted',price_czk:5000,fee_czk:500});
+  assert.deepEqual(requests.find(x=>x.path==='jobs/create')?.data,{id:inquiry.id,previous_status:'contacted',price_czk:5000,fee_czk:0});
   assert.deepEqual(errors,[]);
-  console.log('TEST viewport '+width+'px: nav, records, detail, quote, contacts, invoices, operations, campaigns, review, jobs OK');
+  console.log('TEST viewport '+width+'px: nav, records, detail, quote, contacts, operations, campaigns, review, jobs OK');
   await page.close();
  }
  for(const width of [360,1280]){
   const page=await browser.newPage({viewport:{width,height:860}});
   const {requests,errors}=await fixture(page,'partner');
   await checkOverflow(page,'partner '+width);
-  assert.equal(await page.locator('#section-select option').count(),2);
+  assert.equal(await page.locator('#section-select option').count(),1);
   await page.getByText('Změnit stav / detail',{exact:true}).first().click();
   assert.ok(await page.getByRole('button',{name:'Přijmout nabídku',exact:true}).isVisible());
   assert.deepEqual(requests.map(x=>x.path),['me','jobs']);assert.deepEqual(errors,[]);
