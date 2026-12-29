@@ -1,0 +1,680 @@
+[
+  {
+    "name": "Borovany",
+    "id": "borovany",
+    "group": "Okres České Budějovice",
+    "tip": "U domu s hospodářským dvorem popište zvlášť přístup z ulice a ke stodole."
+  },
+  {
+    "name": "České Budějovice",
+    "id": "ceske-budejovice",
+    "group": "Okres České Budějovice",
+    "tip": "V centru kolem náměstí Přemysla Otakara II. uveďte skutečný vjezd do dvora a čas přístupu."
+  },
+  {
+    "name": "Hluboká nad Vltavou",
+    "id": "hluboka-nad-vltavou",
+    "group": "Okres České Budějovice",
+    "tip": "Při zakázce v Zámostí upřesněte břeh Vltavy a příjezd přímo ke vchodu."
+  },
+  {
+    "name": "Lišov",
+    "id": "lisov",
+    "group": "Okres České Budějovice",
+    "tip": "U domu na hlavním průtahu vyznačte boční příjezd, pokud z hlavní ulice nelze nakládat."
+  },
+  {
+    "name": "Nové Hrady",
+    "id": "nove-hrady",
+    "group": "Okres České Budějovice",
+    "tip": "K názvu Nové Hrady připojte okres České Budějovice a PSČ, ať nedojde k záměně s jinou obcí."
+  },
+  {
+    "name": "Rudolfov",
+    "id": "rudolfov",
+    "group": "Okres České Budějovice",
+    "tip": "Na svažité cestě k domu změřte i venkovní schody mezi vraty a vstupem."
+  },
+  {
+    "name": "Trhové Sviny",
+    "id": "trhove-sviny",
+    "group": "Okres České Budějovice",
+    "tip": "Při práci na náměstí uveďte, zda lze použít zadní vchod obchodního domu či bytu."
+  },
+  {
+    "name": "Týn nad Vltavou",
+    "id": "tyn-nad-vltavou",
+    "group": "Okres České Budějovice",
+    "tip": "Pro adresu v Malé Straně doplňte příjezd přes Vltavu a místo nejbližšího stání."
+  },
+  {
+    "name": "Zliv",
+    "id": "zliv",
+    "group": "Okres České Budějovice",
+    "tip": "U chaty poblíž Bezdreva popište poslední úsek cesty, povrch a šířku branky."
+  },
+  {
+    "name": "Český Krumlov",
+    "id": "cesky-krumlov",
+    "group": "Okres Český Krumlov",
+    "tip": "V historickém centru předem ověřte možnost vjezdu a přidejte místo předání mimo pěší zónu."
+  },
+  {
+    "name": "Horní Planá",
+    "id": "horni-plana",
+    "group": "Okres Český Krumlov",
+    "tip": "U adresy na opačné straně Lipna výslovně uveďte břeh a zda počítáte s přívozem."
+  },
+  {
+    "name": "Kaplice",
+    "id": "kaplice",
+    "group": "Okres Český Krumlov",
+    "tip": "Rozlište město Kaplice a lokalitu Kaplice-nádraží. Rozhoduje přesná adresa."
+  },
+  {
+    "name": "Rožmberk nad Vltavou",
+    "id": "rozmberk-nad-vltavou",
+    "group": "Okres Český Krumlov",
+    "tip": "U domu v zákrutu Vltavy uveďte most, po kterém se dá přijet k vratům."
+  },
+  {
+    "name": "Velešín",
+    "id": "velesin",
+    "group": "Okres Český Krumlov",
+    "tip": "U garáže mimo dům přidejte druhý bod na mapě a informaci, kdo ji odemkne."
+  },
+  {
+    "name": "Větřní",
+    "id": "vetrni",
+    "group": "Okres Český Krumlov",
+    "tip": "Pokud vede cesta z ulice do svahu, popište možnost přístupu z horní strany domu."
+  },
+  {
+    "name": "Vyšší Brod",
+    "id": "vyssi-brod",
+    "group": "Okres Český Krumlov",
+    "tip": "Při cestě přes hranici doplňte stát cílové adresy. Přeshraniční trasu je třeba zvlášť potvrdit."
+  },
+  {
+    "name": "České Velenice",
+    "id": "ceske-velenice",
+    "group": "Okres Jindřichův Hradec",
+    "tip": "Na hranici s Gmündem upřesněte, na které straně se bude pracovat a kde vůz zastaví."
+  },
+  {
+    "name": "Dačice",
+    "id": "dacice",
+    "group": "Okres Jindřichův Hradec",
+    "tip": "Připojte název místní části, zejména když jde o samostatné stavení mimo centrum Dačic."
+  },
+  {
+    "name": "Deštná",
+    "id": "destna",
+    "group": "Okres Jindřichův Hradec",
+    "tip": "U adresy Deštná uveďte okres Jindřichův Hradec a číslo popisné, aby nedošlo k záměně."
+  },
+  {
+    "name": "Jindřichův Hradec",
+    "id": "jindrichuv-hradec",
+    "group": "Okres Jindřichův Hradec",
+    "tip": "U domu u Vajgaru označte přístupovou ulici. Nejbližší bod na břehu nemusí být vchod."
+  },
+  {
+    "name": "Kardašova Řečice",
+    "id": "kardasova-recice",
+    "group": "Okres Jindřichův Hradec",
+    "tip": "Pokud jsou věci v průjezdu i za ním, změřte jeho nejnižší místo včetně otevřených vrat."
+  },
+  {
+    "name": "Lomnice nad Lužnicí",
+    "id": "lomnice-nad-luznici",
+    "group": "Okres Jindřichův Hradec",
+    "tip": "U objektu u rybníků vyznačte příjezd pro auto, nikoli jen nejkratší pěší cestu po hrázi."
+  },
+  {
+    "name": "Nová Bystřice",
+    "id": "nova-bystrice",
+    "group": "Okres Jindřichův Hradec",
+    "tip": "U rekreačního objektu v České Kanadě doplňte číslo evidenční a odbočku z veřejné cesty."
+  },
+  {
+    "name": "Nová Včelnice",
+    "id": "nova-vcelnice",
+    "group": "Okres Jindřichův Hradec",
+    "tip": "Napište celé jméno Nová Včelnice a místo předání klíčů, pokud bydlíte v jiném městě."
+  },
+  {
+    "name": "Slavonice",
+    "id": "slavonice",
+    "group": "Okres Jindřichův Hradec",
+    "tip": "U měšťanského domu na náměstí ověřte rozměry průjezdu a přístup do zadního traktu."
+  },
+  {
+    "name": "Stráž nad Nežárkou",
+    "id": "straz-nad-nezarkou",
+    "group": "Okres Jindřichův Hradec",
+    "tip": "U nemovitosti za Nežárkou uveďte, ze které strany je otevřený vjezd na pozemek."
+  },
+  {
+    "name": "Strmilov",
+    "id": "strmilov",
+    "group": "Okres Jindřichův Hradec",
+    "tip": "U chalupy mimo souvislou zástavbu pomůže bod u odbočky a druhý přímo u brány."
+  },
+  {
+    "name": "Suchdol nad Lužnicí",
+    "id": "suchdol-nad-luznici",
+    "group": "Okres Jindřichův Hradec",
+    "tip": "Rozlište Suchdol nad Lužnicí a pražský Suchdol. Uveďte také část města, například Tušť."
+  },
+  {
+    "name": "Třeboň",
+    "id": "trebon",
+    "group": "Okres Jindřichův Hradec",
+    "tip": "V okolí Masarykova náměstí ověřte přístup přes brány a zvažte nakládku ze dvora."
+  },
+  {
+    "name": "Milevsko",
+    "id": "milevsko",
+    "group": "Okres Písek",
+    "tip": "U bytu a samostatné garáže v jiné ulici počítejte dvě zastávky i v rámci Milevska."
+  },
+  {
+    "name": "Mirotice",
+    "id": "mirotice",
+    "group": "Okres Písek",
+    "tip": "Pro Mirotice potvrďte název i PSČ. Podobně znějící Mirovice jsou jiné město."
+  },
+  {
+    "name": "Mirovice",
+    "id": "mirovice",
+    "group": "Okres Písek",
+    "tip": "Uveďte Mirovice včetně místní části, aby se cesta neplánovala do sousedních Mirotic."
+  },
+  {
+    "name": "Písek",
+    "id": "pisek",
+    "group": "Okres Písek",
+    "tip": "U Kamenného mostu popište příjezd po komunikaci pro auta a správný břeh Otavy."
+  },
+  {
+    "name": "Protivín",
+    "id": "protivin",
+    "group": "Okres Písek",
+    "tip": "Je-li vchod z průchodu u náměstí, změřte cestu od stání až za druhá vrata."
+  },
+  {
+    "name": "Husinec",
+    "id": "husinec",
+    "group": "Okres Prachatice",
+    "tip": "Do adresy doplňte Husinec u Prachatic, aby nedošlo k záměně se středočeskou obcí."
+  },
+  {
+    "name": "Netolice",
+    "id": "netolice",
+    "group": "Okres Prachatice",
+    "tip": "U domu s podloubím rozlište šířku oblouku a užší vstupní dveře za ním."
+  },
+  {
+    "name": "Prachatice",
+    "id": "prachatice",
+    "group": "Okres Prachatice",
+    "tip": "V okolí Velkého náměstí popište vstup z ulice a možnost průjezdu do dvora."
+  },
+  {
+    "name": "Vimperk",
+    "id": "vimperk",
+    "group": "Okres Prachatice",
+    "tip": "U domu pod zámkem přidejte převýšení od stání a počet venkovních schodů."
+  },
+  {
+    "name": "Vlachovo Březí",
+    "id": "vlachovo-brezi",
+    "group": "Okres Prachatice",
+    "tip": "U dvou budov na jednom pozemku popište zvlášť vjezd do zahrady a do obytné části."
+  },
+  {
+    "name": "Volary",
+    "id": "volary",
+    "group": "Okres Prachatice",
+    "tip": "U šumavské chalupy předem ověřte sjízdnost posledního úseku a možnost otočení vozu."
+  },
+  {
+    "name": "Bavorov",
+    "id": "bavorov",
+    "group": "Okres Strakonice",
+    "tip": "Pokud je vstup přes dvůr u náměstí, upřesněte, která vrata patří k vaší adrese."
+  },
+  {
+    "name": "Bělčice",
+    "id": "belcice",
+    "group": "Okres Strakonice",
+    "tip": "U objektu u Bělčic uveďte, zda jde o městskou adresu nebo rekreační osadu."
+  },
+  {
+    "name": "Blatná",
+    "id": "blatna",
+    "group": "Okres Strakonice",
+    "tip": "V okolí zámku označte skutečné místo nakládky, zejména je-li mezi domem a ulicí voda."
+  },
+  {
+    "name": "Sedlice",
+    "id": "sedlice",
+    "group": "Okres Strakonice",
+    "tip": "Pro Sedlici doplňte okres Strakonice a číslo domu. Stejný název má více obcí."
+  },
+  {
+    "name": "Strakonice",
+    "id": "strakonice",
+    "group": "Okres Strakonice",
+    "tip": "Při přejezdu mezi centrem a Podskalím uveďte obě adresy a přístup od Otavy."
+  },
+  {
+    "name": "Vodňany",
+    "id": "vodnany",
+    "group": "Okres Strakonice",
+    "tip": "U objektu u vodňanských rybníků potvrďte šířku příjezdu a možnost bezpečného otočení."
+  },
+  {
+    "name": "Volyně",
+    "id": "volyne",
+    "group": "Okres Strakonice",
+    "tip": "U domu nad Volyňkou popište cestu od silnice a případný vstup z jiné výškové úrovně."
+  },
+  {
+    "name": "Bechyně",
+    "id": "bechyne",
+    "group": "Okres Tábor",
+    "tip": "U adresy nad Lužnicí uveďte, zda je vstup z horní ulice nebo z cesty u řeky."
+  },
+  {
+    "name": "Chýnov",
+    "id": "chynov",
+    "group": "Okres Tábor",
+    "tip": "U domu mimo centrum Chýnova pomůže označit příjezdovou odbočku a místo pro vyložení."
+  },
+  {
+    "name": "Jistebnice",
+    "id": "jistebnice",
+    "group": "Okres Tábor",
+    "tip": "U jednotlivých osad na Jistebnicku doplňte místní název i bod pro navigaci."
+  },
+  {
+    "name": "Mladá Vožice",
+    "id": "mlada-vozice",
+    "group": "Okres Tábor",
+    "tip": "U domu v kopci nad náměstím popište sklon příjezdu a šířku místa před bránou."
+  },
+  {
+    "name": "Planá nad Lužnicí",
+    "id": "plana-nad-luznici",
+    "group": "Okres Tábor",
+    "tip": "Připojte celý název Planá nad Lužnicí, zejména u převozu z jiné části Čech."
+  },
+  {
+    "name": "Sezimovo Ústí",
+    "id": "sezimovo-usti",
+    "group": "Okres Tábor",
+    "tip": "Rozlište Sezimovo Ústí I a II a přidejte číslo vchodu, pokud je jich v bloku několik."
+  },
+  {
+    "name": "Soběslav",
+    "id": "sobeslav",
+    "group": "Okres Tábor",
+    "tip": "U adresy v okolí náměstí Republiky ověřte možnost přístupu z navazující ulice."
+  },
+  {
+    "name": "Tábor",
+    "id": "tabor",
+    "group": "Okres Tábor",
+    "tip": "Ve starém Táboře zakreslete příjezd k domu a nejbližší legální stání mimo úzkou ulici."
+  },
+  {
+    "name": "Veselí nad Lužnicí",
+    "id": "veseli-nad-luznici",
+    "group": "Okres Tábor",
+    "tip": "Při zadání adresy v Mezimostí doplňte ulici a příjezdovou stranu od soutoku řek."
+  },
+  {
+    "name": "Praha 1",
+    "id": "praha-1",
+    "group": "Praha 1–22",
+    "tip": "Na Starém Městě nebo Malé Straně ověřte vjezd do konkrétní ulice i čas zásobování."
+  },
+  {
+    "name": "Praha 2",
+    "id": "praha-2",
+    "group": "Praha 1–22",
+    "tip": "U vinohradského činžáku popište cestu přes dvůr do druhého traktu a mezizastávky výtahu."
+  },
+  {
+    "name": "Praha 3",
+    "id": "praha-3",
+    "group": "Praha 1–22",
+    "tip": "Na Žižkově změřte i schody od chodníku k první stanici výtahu."
+  },
+  {
+    "name": "Praha 4",
+    "id": "praha-4",
+    "group": "Praha 1–22",
+    "tip": "U adresy na Pankráci rozlište návštěvnický vchod a příjezd k zásobovací rampě."
+  },
+  {
+    "name": "Praha 5",
+    "id": "praha-5",
+    "group": "Praha 1–22",
+    "tip": "Na Smíchově uveďte ulici, ze které se skutečně vjíždí do vnitrobloku."
+  },
+  {
+    "name": "Praha 6",
+    "id": "praha-6",
+    "group": "Praha 1–22",
+    "tip": "V Dejvicích připojte polohu vchodu vůči křižovatce a případný přístup ze dvora."
+  },
+  {
+    "name": "Praha 7",
+    "id": "praha-7",
+    "group": "Praha 1–22",
+    "tip": "U domu v Holešovicích zjistěte, zda lze rezervovat nákladní výtah pro konkrétní hodinu."
+  },
+  {
+    "name": "Praha 8",
+    "id": "praha-8",
+    "group": "Praha 1–22",
+    "tip": "V Karlíně upřesněte výšku vjezdu do garáže i záložní stání před domem."
+  },
+  {
+    "name": "Praha 9",
+    "id": "praha-9",
+    "group": "Praha 1–22",
+    "tip": "Ve Vysočanech popište průchod od recepce a způsob otevření závory."
+  },
+  {
+    "name": "Praha 10",
+    "id": "praha-10",
+    "group": "Praha 1–22",
+    "tip": "U domu ve Vršovicích překontrolujte číslo orientační a vchod z vedlejší ulice."
+  },
+  {
+    "name": "Praha 11",
+    "id": "praha-11",
+    "group": "Praha 1–22",
+    "tip": "Na Jižním Městě označte správný konec panelového bloku a vzdálenost přes pěší prostor."
+  },
+  {
+    "name": "Praha 12",
+    "id": "praha-12",
+    "group": "Praha 1–22",
+    "tip": "V Modřanech zkontrolujte převýšení mezi zadním vchodem a parkovištěm."
+  },
+  {
+    "name": "Praha 13",
+    "id": "praha-13",
+    "group": "Praha 1–22",
+    "tip": "Ve Stodůlkách označte, zda je vstup z úrovně pěší terasy nebo z přízemí u silnice."
+  },
+  {
+    "name": "Praha 14",
+    "id": "praha-14",
+    "group": "Praha 1–22",
+    "tip": "Na Černém Mostě přidejte číslo vchodu a popis příjezdu k němu mezi bloky."
+  },
+  {
+    "name": "Praha 15",
+    "id": "praha-15",
+    "group": "Praha 1–22",
+    "tip": "V Hostivaři rozlište bytový vchod a bránu do areálu se stejnou adresou."
+  },
+  {
+    "name": "Praha 16",
+    "id": "praha-16",
+    "group": "Praha 1–22",
+    "tip": "V Radotíně doplňte příjezdovou stranu železnice a průjezdnou výšku po cestě."
+  },
+  {
+    "name": "Praha 17",
+    "id": "praha-17",
+    "group": "Praha 1–22",
+    "tip": "V Řepích uveďte vzdálenost od parkovacího zálivu ke správnému schodišti."
+  },
+  {
+    "name": "Praha 18",
+    "id": "praha-18",
+    "group": "Praha 1–22",
+    "tip": "V Letňanech ověřte, zda správce vyžaduje předem nahlásit dodávku do areálu."
+  },
+  {
+    "name": "Praha 19",
+    "id": "praha-19",
+    "group": "Praha 1–22",
+    "tip": "Ve Kbelích popište, zda se k domu jede přímo z ulice nebo přes společný soukromý vjezd."
+  },
+  {
+    "name": "Praha 20",
+    "id": "praha-20",
+    "group": "Praha 1–22",
+    "tip": "V Horních Počernicích rozlište rezidenční adresu a sklad v průmyslovém areálu."
+  },
+  {
+    "name": "Praha 21",
+    "id": "praha-21",
+    "group": "Praha 1–22",
+    "tip": "Pro Újezd nad Lesy uvádějte Prahu 21, ať se neplete s Újezdem u Průhonic."
+  },
+  {
+    "name": "Praha 22",
+    "id": "praha-22",
+    "group": "Praha 1–22",
+    "tip": "V Uhříněvsi a Pitkovicích přidejte přesnou část města a číslo brány."
+  },
+  {
+    "name": "Praha-Benice",
+    "id": "praha-benice",
+    "group": "Praha • další městské části",
+    "tip": "V Benicích změřte prostor pro otevření zadních dveří auta před vraty."
+  },
+  {
+    "name": "Praha-Běchovice",
+    "id": "praha-bechovice",
+    "group": "Praha • další městské části",
+    "tip": "V Běchovicích uveďte, na které straně železniční tratě je vjezd."
+  },
+  {
+    "name": "Praha-Březiněves",
+    "id": "praha-brezineves",
+    "group": "Praha • další městské části",
+    "tip": "U domu v Březiněvsi upřesněte, zda sdílený příjezd unese větší dodávku."
+  },
+  {
+    "name": "Praha-Čakovice",
+    "id": "praha-cakovice",
+    "group": "Praha • další městské části",
+    "tip": "Rozlište Čakovice, Miškovice a Třeboradice a uveďte správnou ulici."
+  },
+  {
+    "name": "Praha-Dolní Chabry",
+    "id": "praha-dolni-chabry",
+    "group": "Praha • další městské části",
+    "tip": "V Dolních Chabrech doplňte případný příjezd k domu ze spodní části pozemku."
+  },
+  {
+    "name": "Praha-Dolní Měcholupy",
+    "id": "praha-dolni-mecholupy",
+    "group": "Praha • další městské části",
+    "tip": "V Dolních Měcholupech pohlídejte celý název části, zejména při přejezdu z Horních Měcholup."
+  },
+  {
+    "name": "Praha-Dolní Počernice",
+    "id": "praha-dolni-pocernice",
+    "group": "Praha • další městské části",
+    "tip": "V Dolních Počernicích potvrďte místo příjezdu, aby vůz nezamířil do Horních Počernic."
+  },
+  {
+    "name": "Praha-Dubeč",
+    "id": "praha-dubec",
+    "group": "Praha • další městské části",
+    "tip": "U domu v Dubči informujte posádku, pokud je příjezd přes Dubeček výhodnější."
+  },
+  {
+    "name": "Praha-Ďáblice",
+    "id": "praha-dablice",
+    "group": "Praha • další městské části",
+    "tip": "Rozlište městskou část Praha-Ďáblice od sídliště Ďáblice v Praze 8."
+  },
+  {
+    "name": "Praha-Klánovice",
+    "id": "praha-klanovice",
+    "group": "Praha • další městské části",
+    "tip": "V Klánovicích uveďte, na které straně nádraží se předávají klíče."
+  },
+  {
+    "name": "Praha-Koloděje",
+    "id": "praha-kolodeje",
+    "group": "Praha • další městské části",
+    "tip": "V Kolodějích popište možnost otočení u domu, zvlášť pokud leží na konci odbočky."
+  },
+  {
+    "name": "Praha-Kolovraty",
+    "id": "praha-kolovraty",
+    "group": "Praha • další městské části",
+    "tip": "Uveďte, zda jde o Kolovraty nebo Lipany, a připojte bod u branky."
+  },
+  {
+    "name": "Praha-Královice",
+    "id": "praha-kralovice",
+    "group": "Praha • další městské části",
+    "tip": "Pro Královice na okraji Prahy připojte PSČ, aby se nezaměnily s Kralovicemi."
+  },
+  {
+    "name": "Praha-Křeslice",
+    "id": "praha-kreslice",
+    "group": "Praha • další městské části",
+    "tip": "V Křeslicích uveďte sklon vjezdu ke garáži a možnost nakládky z roviny."
+  },
+  {
+    "name": "Praha-Kunratice",
+    "id": "praha-kunratice",
+    "group": "Praha • další městské části",
+    "tip": "V Kunraticích potvrďte název areálu nebo koleje a vstup určený pro převoz věcí."
+  },
+  {
+    "name": "Praha-Libuš",
+    "id": "praha-libus",
+    "group": "Praha • další městské části",
+    "tip": "Pro Libuš nebo Písnici doplňte konkrétní část a vzdálenost od brány ke skladu."
+  },
+  {
+    "name": "Praha-Lipence",
+    "id": "praha-lipence",
+    "group": "Praha • další městské části",
+    "tip": "V Lipencích u rekreační adresy pomůže číslo evidenční i GPS bod odbočky."
+  },
+  {
+    "name": "Praha-Lochkov",
+    "id": "praha-lochkov",
+    "group": "Praha • další městské části",
+    "tip": "V Lochkově ověřte, zda lze projet s vozem až k domu bez couvání v úzké cestě."
+  },
+  {
+    "name": "Praha-Lysolaje",
+    "id": "praha-lysolaje",
+    "group": "Praha • další městské části",
+    "tip": "V Lysolajích uveďte příjezd shora či z údolí a schody mezi zahradou a ulicí."
+  },
+  {
+    "name": "Praha-Nebušice",
+    "id": "praha-nebusice",
+    "group": "Praha • další městské části",
+    "tip": "V Nebušicích u řadových domů označte, které koncové stání je pro návštěvy."
+  },
+  {
+    "name": "Praha-Nedvězí",
+    "id": "praha-nedvezi",
+    "group": "Praha • další městské části",
+    "tip": "V Nedvězí u Říčan připojte Prahu do adresy a ověřte číslo popisné."
+  },
+  {
+    "name": "Praha-Petrovice",
+    "id": "praha-petrovice",
+    "group": "Praha • další městské části",
+    "tip": "V Petrovicích vyznačte nejkratší bezbariérovou cestu mezi vchodem a místem nakládky."
+  },
+  {
+    "name": "Praha-Přední Kopanina",
+    "id": "praha-predni-kopanina",
+    "group": "Praha • další městské části",
+    "tip": "V Přední Kopanině změřte nejužší místo při odbočení z ulice do dvora."
+  },
+  {
+    "name": "Praha-Řeporyje",
+    "id": "praha-reporyje",
+    "group": "Praha • další městské části",
+    "tip": "V Řeporyjích rozlište vjezd k domu a zadní bránu do zahrady, zejména u dílny."
+  },
+  {
+    "name": "Praha-Satalice",
+    "id": "praha-satalice",
+    "group": "Praha • další městské části",
+    "tip": "V Satalicích popište případnou závoru u příjezdu a domluvte její včasné otevření."
+  },
+  {
+    "name": "Praha-Slivenec",
+    "id": "praha-slivenec",
+    "group": "Praha • další městské části",
+    "tip": "Ve Slivenci nebo Holyni napište i název čtvrti a umístění venkovního schodiště."
+  },
+  {
+    "name": "Praha-Suchdol",
+    "id": "praha-suchdol",
+    "group": "Praha • další městské části",
+    "tip": "U kolejí v Suchdole potvrďte blok a pravidla pro přístup stěhovacího vozu."
+  },
+  {
+    "name": "Praha-Šeberov",
+    "id": "praha-seberov",
+    "group": "Praha • další městské části",
+    "tip": "Pro Šeberov nebo Hrnčíře doplňte, kde je možné na dobu práce vůz odstavit."
+  },
+  {
+    "name": "Praha-Štěrboholy",
+    "id": "praha-sterboholy",
+    "group": "Praha • další městské části",
+    "tip": "Ve Štěrboholech označte konkrétní vjezd, pokud má areál samostatnou zásobovací bránu."
+  },
+  {
+    "name": "Praha-Troja",
+    "id": "praha-troja",
+    "group": "Praha • další městské části",
+    "tip": "V Troji u domu ve svahu doplňte počet schodů od spodní i horní brány."
+  },
+  {
+    "name": "Praha-Újezd",
+    "id": "praha-ujezd-u-pruhonic",
+    "group": "Praha • další městské části",
+    "tip": "Újezd u Průhonic uveďte celým názvem, aby nedošlo k záměně s Prahou 21."
+  },
+  {
+    "name": "Praha-Velká Chuchle",
+    "id": "praha-velka-chuchle",
+    "group": "Praha • další městské části",
+    "tip": "Ve Velké Chuchli vyznačte stranu železnice a ověřte rozměry průjezdu na trase."
+  },
+  {
+    "name": "Praha-Vinoř",
+    "id": "praha-vinor",
+    "group": "Praha • další městské části",
+    "tip": "Ve Vinoři u většího dvora popište, která budova se bude obsluhovat první."
+  },
+  {
+    "name": "Praha-Zbraslav",
+    "id": "praha-zbraslav",
+    "group": "Praha • další městské části",
+    "tip": "Na Zbraslavi rozlište horní část a adresu u řeky, zvlášť při předávání klíčů jinde."
+  },
+  {
+    "name": "Praha-Zličín",
+    "id": "praha-zlicin",
+    "group": "Praha • další městské části",
+    "tip": "Na Zličíně nebo v Sobíně doplňte ulici a případné označení vjezdu do novostavby."
+  }
+]
