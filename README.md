@@ -117,3 +117,6 @@ Integrace původní větve kampaní s aktuální analytikou: CZ/EN 10% poukaz na
 
 ### Navazující marketing (29. 12. 2026)
 Čtyři výchozí CZ/EN kampaně mají samostatný flag `LEAD_CAMPAIGNS_ENABLED` a využívají stávající hodinový cron; pouze držitelé poukazu s potvrzeným marketingovým souhlasem, nikdy TEST ani historické poptávky bez souhlasu. Admin `/staff` může pozastavit výchozí varianty a vidí souhrn fronty, přijetí poskytovatelem a poslední hodinový běh. Migrace 0104, izolované přejímky a postup [docs/lead-campaigns.md](docs/lead-campaigns.md). Vlastní koncepty ani transakční poukaz nejsou součástí tohoto odesílače.
+
+
+29.12.2026: Google OAuth je v Cloudflare Access nastaven jako jediná přihlašovací metoda existujícího chráněného portálu `/staff`; autentizace poskytovatele a databázová role ověřeny, skutečné otevření portálu zatím vrací 401. Oprava respektuje podepsaný aplikační token také z `CF_Authorization` pouze při chybějící assertion hlavičce, se stejnými podpisovými, časovými, audience, issuer a databázovými kontrolami. Dokončení vyžaduje CI, omezené nasazení bez změn rolí či migrací a skutečnou Google přejímku portálu.
