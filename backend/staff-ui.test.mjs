@@ -26,7 +26,7 @@ test('TEST protected staff browser script runs standalone without Worker bundler
   assert.deepEqual(calls,role==='admin'?['me','partners','inquiries']:['me','jobs']);
   assert.equal(elements['section-select'].value,role==='admin'?'inquiries':'jobs');
   assert.equal(elements.nav.children[0].attributes['aria-current'],'page');
-  assert.equal(elements['section-select'].children.length,role==='admin'?8:2);
-  assert.deepEqual(elements.nav.children.map(x=>x.textContent),role==='admin'?['Poptávky','Karanténa','Zakázky','Dodavatelé','Provize','Provoz a měření','E-mailové kontakty','E-mailové kampaně']:['Zakázky','Provize']);
+  assert.equal(elements['section-select'].children.length,role==='admin'?8:1);
+  assert.deepEqual(elements.nav.children.map(x=>x.textContent),role==='admin'?['Poptávky','Ke kontrole','Zakázky','Dodavatelé','Provoz a měření','Přehled leadů','E-mailové kontakty','E-mailové kampaně']:['Zakázky']);
  }
 });

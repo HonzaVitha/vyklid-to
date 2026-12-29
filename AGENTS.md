@@ -83,3 +83,15 @@ Jan po dokončení ostrých poukazů výslovně požádal dokončit automatické
 
 ## Přihlášení Google do portálu (29.12.2026)
 Cloudflare Access – jen Google pro existující aplikaci portálu, nikoli celý veřejný web. Test poskytovatele a existující DB role správce ověřeny; skutečné `/staff` vracelo 401. Přijmout podepsaný aplikační token z cookie pouze pokud assertion hlavička chybí a provést stejné ověření. Nevypínat ochranu, neotevírat nové role, nepoužívat e-mail bez podpisu, nelogovat tokeny či identitu. Opravu nasadit pouze po CI přes `[live-google-portal-291226]`, bez migrací, se zachováním všech bindingů a příznaků. Přejímkou je skutečně zobrazená administrace a správná role v autentizovaném prohlížeči, plus odmítnutí anonymního přístupu. Stav evidence až potom v jediném živém plánu.
+
+
+## 29. 12. 2026 – kompaktní pracovní seznam /staff
+
+Poptávky mají samostatný obchodní stav uložený ve stávajícím `inquiries.status`: nová, kontaktován zákazník, nabídka odeslána, čeká na odpověď, bez odpovědi, nezískaná, zrušená. Uzavřené lze znovu otevřít; převod na zakázku vyžaduje jasné potvrzení ceny a provize a je idempotentní. Zakázka zobrazuje skutečně přiděleného dodavatele a zvlášť otevřené nabídky. Převzetí a dokončení může zapsat správce jen s dokladem ověřeného skutečného kroku; potvrzení zákazníkem nadále zakládá pouze podklad provize, ne platbu. Archivace pouze dokončeného záznamu. Oprávnění, karanténa, poukaz, zákaznický web a TEST oddělení beze změny. Bez migrací; ověřovat izolovaným TEST řetězcem a mobilním prohlížečem. Stav ostré přejímky evidovat v jediném živém plánu.
+
+## 29. 12. 2026 – jednodušší přehled /staff
+Jan chce na kartě jméno, adresu, odhad/dohodnutou cenu a obchodní stav; kontakty, přístup, termín a technické údaje až v podrobnostech. Karanténu označit „Ke kontrole“ a vysvětlit, ochranu zachovat. Provize zatím neřešit: nové zakázky z UI mají nulovou provizi, historická evidence se nemaže, nulová provize nezakládá podklad. TEST zakázky nabízet výhradně TEST dodavatelům. Měření a marketing mají jednoduché souhrny se zachováním souhlasů, TEST oddělení a stavů odeslání. Pozvánky dodavatelům dále řešit jako samostatnou bezpečnostní přejímku přihlášení a rolí; neposílat hesla ani nepovolovat obecný přístup.
+
+Poptávky i zakázky v `/staff` jsou skutečná tabulka: jeden 44px vysoký řádek na záznam, sloupce Jméno, Služba, Odhad/dohodnutá cena, Odkud/adresa, Kam, Dodavatel u zakázek, Změnit stav/detail, Stav (Nová červeně), Štítky (TEST). Vyklízení bez cíle má prázdný cíl; úzké telefony tabulku posouvají vodorovně, sloupce se neskrývají. Kliknutí kamkoli na řádek otevře podrobnosti a změny stavu včetně plných údajů, bez změny oprávnění. CI přejímka ověřuje šířky 320–1280 px, tabulku, plný detail i změny stavů.
+
+Administrace /staff#leads: chráněný přehled pro admina, čas Praha, 7/30/90 dní a filtry služeb. Výsledky skutečných voucherů bez TEST a bez zobrazení provizí, pouze čtecí přístup; oddělené počty TEST, rozlišení potvrzeného souhlasu a převzetí e-mailu poskytovatelem. Nasazení bez změn rolí, migrací nebo rozesílek.

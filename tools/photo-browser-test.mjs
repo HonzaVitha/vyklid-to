@@ -47,7 +47,9 @@ async function scenario(i){
   if(!moving)await p.locator('.option[data-type="'+service+'"]').click();
   await p.locator('#manual-photo-mode').waitFor();
   assert.equal(await p.locator('#photo-estimate').count(),0);
-  await p.locator('#manual-photo-mode').check();
+  assert.equal(await p.locator('#photo-estimate-unavailable').count(),0);
+  await p.getByRole('button',{name:en?'Quote from photos':'Kalkulace s fotografií',exact:true}).click();
+  assert.ok(await p.locator('#manual-photo-mode').isChecked());
   const field=name=>p.locator(moving?'#moving [name="'+name+'"]':'#'+name);
   const picker=p.locator('input[type=file]'),previews=p.locator('.photo-previews img');
   if(count===10){
@@ -69,7 +71,7 @@ async function scenario(i){
   assert.ok(await field('email').evaluate(e=>e.required));
   if(moving){
    assert.ok(await field('size').isHidden());
-   await field('locality').selectOption('trebon');await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka Budějovice');await field('km').fill(String(20+i*10));
+   await field('locality').selectOption('trebon');await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka Budějovice');assert.equal(await field('km').isVisible(),false);
    await p.locator('#moving button.cta').first().click();await p.locator('#moving-live').waitFor();
    assert.match(await p.locator('#result').textContent(),/individuální nabídku pošleme e-mailem|individual quote by email/);
    await field('customer').fill('TEST PHOTO '+n);await field('postcode').fill('37901');

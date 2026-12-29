@@ -580,6 +580,83 @@ test('v3 Worker accepts consented aggregate QA events, rejects spoofed conversio
  
 });
 
+
+test('TEST compact staff workflow persists inquiry stages and audited admin job transitions without bypassing roles',async t=>{
+ const {portal}=await import('./portal.mjs');
+ const db=database(),env=environment(db);t.after(()=>db.sql.close());
+ const admin={subject:'TEST-admin',role:'admin',partner_id:null};
+ const pa={subject:'TEST-A-user',role:'partner',partner_id:'TEST-A'};
+ const pb={subject:'TEST-B-user',role:'partner',partner_id:'TEST-B'};
+ const call=(actor,path,data)=>portal(new Request('https://preprod.example/api/portal/'+path,{method:data?'POST':'GET',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})}),env,actor);
+ for(const p of [pa,pb])db.sql.prepare("INSERT INTO partners(id,company_name,email,status,contract_accepted_at) VALUES (?,?,?,'approved',CURRENT_TIMESTAMP)").run(p.partner_id,'TEST Dodavatel '+p.partner_id,p.partner_id+'@example.invalid');
+ const id='TEST-workflow';
+ db.sql.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,timing,spam_state) VALUES (?,?, 'flat','37901','{}',3000,5000,'TEST','TEST zákazník','+420000000000','specific','clear')").run(id,id);
+ const change=(previous_status,status,actor=admin)=>call(actor,'inquiries/status',{id,previous_status,status});
+ assert.equal((await change('new','contacted',pa)).status,403);
+ assert.equal((await change('new','invented')).status,400);
+ assert.equal((await change('new','contacted')).status,200);
+ assert.equal((await change('new','quoted')).status,409);
+ assert.equal((await change('contacted','quoted')).status,200);
+ assert.equal((await change('quoted','awaiting')).status,200);
+ assert.equal((await change('awaiting','cancelled')).status,200);
+ const create=(previous_status)=>call(admin,'jobs/create',{id,previous_status,price_czk:5000,fee_czk:1000});
+ assert.equal((await create('cancelled')).status,409);
+ assert.equal((await change('cancelled','quoted')).status,200);
+ assert.equal((await (await call(admin,'inquiries')).json()).inquiries[0].status,'quoted');
+ assert.equal((await create('new')).status,409);
+ const created=await create('quoted');assert.equal(created.status,201);const job=(await created.json()).id;
+ assert.equal((await change('quoted','lost')).status,409);
+ assert.equal((await create('quoted')).status,409);
+ assert.equal((await (await call(admin,'inquiries')).json()).inquiries.length,0);
+ const progress=(action,revision,extra={},actor=admin)=>call(actor,'jobs/progress',{id:job,action,revision,evidence:'TEST doložené potvrzení',...extra});
+ assert.equal((await progress('accept',0,{partner_id:pa.partner_id})).status,409);
+ assert.equal((await call(admin,'jobs/offer',{id:job,revision:0,partner_id:pa.partner_id})).status,200);
+ assert.equal((await call(admin,'jobs/offer',{id:job,revision:1,partner_id:pb.partner_id})).status,200);
+ let row=(await (await call(admin,'jobs')).json()).jobs[0];
+ assert.equal(row.partner_name,null);assert.equal(JSON.parse(row.open_offers_json).length,2);
+ const offered=(await (await call(pa,'jobs')).json()).jobs[0];assert.equal(offered.name,null);assert.equal(offered.open_offers_json,undefined);
+ assert.equal((await progress('accept',2,{partner_id:pa.partner_id},pa)).status,403);
+ assert.equal((await progress('accept',1,{partner_id:pa.partner_id})).status,409);
+ assert.equal((await progress('accept',2,{partner_id:'TEST-NOT-OFFERED'})).status,409);
+ assert.equal((await progress('accept',2,{partner_id:pa.partner_id,evidence:''})).status,400);
+ assert.equal((await progress('accept',2,{partner_id:pa.partner_id})).status,200);
+ assert.equal((await progress('accept',2,{partner_id:pb.partner_id})).status,409);
+ row=(await (await call(admin,'jobs')).json()).jobs[0];assert.equal(row.status,'assigned');assert.equal(row.partner_name,'TEST Dodavatel TEST-A');
+ assert.deepEqual(JSON.parse(row.open_offers_json),[]);assert.equal((await (await call(pb,'jobs')).json()).jobs.length,0);
+ assert.equal((await progress('archive',3)).status,409);
+ assert.equal((await progress('complete',3,{},pb)).status,403);
+ assert.equal((await progress('complete',3)).status,200);
+ assert.equal(count(db,'commission_invoices'),0);
+ assert.equal((await call(admin,'jobs/confirm',{id:job,customer_confirmation_verified:false,evidence:'TEST'})).status,400);
+ assert.equal((await call(admin,'jobs/confirm',{id:job,customer_confirmation_verified:true,evidence:'TEST potvrzeno zákazníkem'})).status,200);
+ assert.equal(count(db,'commission_invoices'),1);
+ assert.equal((await progress('archive',5)).status,200);
+ assert.equal((await progress('archive',5)).status,409);
+ assert.equal(db.sql.prepare("SELECT status FROM partner_jobs WHERE id=?").get(job).status,'archive');
+ assert.equal(db.sql.prepare("SELECT fee_czk FROM commission_invoices WHERE job_id=?").get(job).fee_czk,1000);
+ assert.equal(db.sql.prepare("SELECT count(*) n FROM job_events WHERE actor_subject=?").get(admin.subject).n,4);
+ assert.equal(count(db,'notification_outbox'),0);
+ db.sql.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,timing,spam_state) VALUES ('TEST-review','TEST-review','flat','37901','{}',3000,5000,'TEST','TEST karanténa','+420000000000','specific','review')").run();
+ assert.equal((await call(admin,'inquiries/status',{id:'TEST-review',previous_status:'new',status:'contacted'})).status,409);
+});
+
+test('TEST zero-fee workflow never creates commission, and TEST jobs cannot be offered to real partners',async t=>{
+ const {portal}=await import('./portal.mjs');
+ const db=database(),env=environment(db);t.after(()=>db.sql.close());
+ const admin={role:'admin',subject:'TEST-admin'},partner={role:'partner',subject:'TEST-partner',partner_id:'TEST-supplier'};
+ const call=(actor,path,data)=>portal(new Request('https://preprod.example/api/portal/'+path,{method:data?'POST':'GET',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})}),env,actor);
+ db.sql.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,timing,spam_state) VALUES ('TEST-zero','TEST-zero','flat','37901','{}',3000,5000,'TEST','TEST zákazník','+420000000000','specific','clear')").run();
+ const job=(await (await call(admin,'jobs/create',{id:'TEST-zero',previous_status:'new',price_czk:4400,fee_czk:0})).json()).id;
+ for(const [pid,name] of [['TEST-supplier','TEST dodavatel'],['live-supplier','Ukázková firma']])db.sql.prepare("INSERT INTO partners(id,company_name,email,status,contract_accepted_at) VALUES (?,?,?,'approved',CURRENT_TIMESTAMP)").run(pid,name,pid+'@example.invalid');
+ assert.equal((await call(admin,'jobs/offer',{id:job,partner_id:'live-supplier',revision:0})).status,409);
+ assert.equal((await call(admin,'jobs/offer',{id:job,partner_id:'TEST-supplier',revision:0})).status,200);
+ assert.equal((await call(partner,'jobs/accept',{id:job})).status,200);
+ assert.equal((await call(partner,'jobs/complete',{id:job})).status,200);
+ const result=await call(admin,'jobs/confirm',{id:job,customer_confirmation_verified:true,evidence:'TEST customer verified'});assert.equal(result.status,200);assert.equal((await result.json()).invoice_status,null);
+ assert.equal(count(db,'commission_invoices'),0);
+ assert.equal(count(db,'notification_outbox'),0);
+});
+
 test('TEST: both services – 0/1/10/11, invalid image, oversize, consent, no automatic price or AI',async t=>{
  const {TEST_JPEG}=await import('./test-photo-fixture.mjs');
  for(const service of ['moving','flat']){

@@ -1,3 +1,4 @@
+import {publicSEO,seoControl,seoAssetRequest,seoAssetResponse} from './seo.mjs';
 import {marketingReady,deliverMarketing,marketingUnsubscribe} from './lead-marketing.mjs';
 import {vouchersReady,voucherApi,deliverVouchers,matchVoucher,eligibleVoucher,VOUCHER_ELIGIBLE_SQL} from './lead-vouchers.mjs';
 import {portal,identity,isPortalAuthProbe} from './portal.mjs';
@@ -73,6 +74,8 @@ async function limit(db,bucket,maximum){
 }
 export default {
  async fetch(req,env,ctx){
+  const originalUrl=new URL(req.url),seoEnv=publicSEO(env);
+  const control=seoControl(req,originalUrl,seoEnv);if(control)return control;
   const u=new URL(req.url),servicePath=serviceSubdomainPath(u.hostname,u.pathname);
   if(servicePath!==u.pathname){u.pathname=servicePath;req=new Request(u,req)}
   if(u.pathname.startsWith('/api/portal/'))return portal(req,env);
@@ -93,16 +96,15 @@ export default {
    if(['zvladnem.to','www.zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to'].includes(u.hostname)){
     catalog.services=catalog.services.map(service=>{const origin='https://'+(service.id==='moving'?'stehovani':'vyklizeni')+'.zvladnem.to';return {...service,pages:{cs:origin+'/',en:origin+'/en/'}}});
    }
-   catalog.notice=enabled?'Předprodukční web mimo index; přijímá nezávazné poptávky. Cena a termín se potvrzují individuálně.':'Předprodukční web mimo index; příjem poptávek zatím není aktivní. Cena a termín jsou nezávazné.';
+   catalog.notice=enabled?'Web přijímá nezávazné poptávky. Cena a termín se potvrzují individuálně.':'Předprodukční web mimo index; příjem poptávek zatím není aktivní. Cena a termín jsou nezávazné.';
    return json(catalog);
   }
-  if(u.pathname==='/robots.txt')return new Response('User-agent: *\nDisallow: /\n',{headers:{'Content-Type':'text/plain; charset=utf-8'}});
   if(!u.pathname.startsWith('/api/')){
-   const res=await env.ASSETS.fetch(req),headers=new Headers(res.headers);
+   const res=await env.ASSETS.fetch(seoAssetRequest(req,originalUrl,seoEnv)),headers=new Headers(res.headers);
    headers.set('X-Robots-Tag','noindex');headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','strict-origin-when-cross-origin');headers.set('X-Frame-Options','DENY');headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
    headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://api.mapy.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
    if(headers.get('Content-Type')?.includes('text/html'))headers.set('Cache-Control','no-cache');
-   return new Response(res.body,{status:res.status,headers});
+   return seoAssetResponse(res,headers,req,originalUrl,seoEnv);
   }
   if(!['/api/inquiries','/api/inquiry-session','/api/estimate','/api/photo-estimate','/api/address-suggest','/api/route','/api/metrics','/api/voucher/request','/api/voucher/confirm','/api/voucher/revoke'].includes(u.pathname))return json({error:'Nenalezeno.'},404);
   if(req.method!=='POST')return json({error:'Použijte POST.'},405,{Allow:'POST'});
