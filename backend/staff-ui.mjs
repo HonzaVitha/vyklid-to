@@ -39,7 +39,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
  function recordFilter(rows){
   const toolbar=el('div',undefined,root);toolbar.className='record-toolbar';
   const search=field(toolbar,'Hledat v seznamu','search');search.required=false;search.placeholder='Jméno, e-mail, PSČ…';search.setAttribute('autocomplete','off');
-  const label=el('label','Záznamy',toolbar),select=el('select',undefined,label);
+  const label=el('label','Záznamy',toolbar),select=el('select',undefined,label);select.setAttribute('aria-label','Záznamy');
   for(const [id,title] of [['all','Všechny'],['test','Označené TEST'],['other','Bez TEST označení']]){const opt=el('option',title,select);opt.value=id;}
   select.value='all';const count=el('p',undefined,toolbar);count.className='record-count';count.setAttribute('role','status');
   const list=el('div',undefined,root);list.className='records-list';const cards=[];
