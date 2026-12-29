@@ -132,3 +132,7 @@ Poptávky i zakázky v `/staff` jsou skutečná tabulka: jeden 44px vysoký řá
 
 ### Přehled leadů
 `/staff#leads` — pouze admin, 7/30/90 dní, oba druhy služby, graf získání, stav poukazu a navázané zakázky, poslední kontakty a průchod do adresáře. Bez nové migrace, bez změny přihlášení či rozesílek. Metodika a TEST oddělení v [docs/lead-campaigns.md](docs/lead-campaigns.md).
+
+
+### Kalkulace stěhování podle místností (kandidát 29. 12. 2026)
+Nová forma používá počet místností a vozidlo; vybavenost není vstup. Centrální výchozí hodnoty MOVING_ROOM_RATES v pricing.js jsou návrhem: 1 hodina dvou pracovníků na místnost, 1 200 Kč/h celá dvojice, patro bez výtahu +20 %/patro, s osobním +10 %/patro, s velkým 0 %; každý přístup ovlivňuje polovinu práce. Odděleně cena dopravy tam a zpět a počet jízd (orientačně 8 m³ na místnost, dodávka 18 m³/18 Kč/km, velké auto 44 m³/28 Kč/km). Zachované původní minimum, základní poplatek a nezávazné rozpětí. Nová poptávka a e-mail/administrace ukládají počet místností a druh vozidla; historické moving-v1 záznamy se nemění. Staré sdílené odkazy vyžadují kontrolu rozsahu. Před nasazením sladit se souběžnou správou ceníku, plnou CI a aktuálním main; nejedná se o nové ostré nasazení.

@@ -55,7 +55,7 @@ async function scenario(i){
   const quote=await analysis.json();assert.equal(quote.low_m3,3);
   await p.locator('#photo-use').click();
   if(moving){
-   assert.equal(await field('size').evaluate(e=>e.selectedIndex),quote.suggestion.size);
+   assert.equal(Number(await field('rooms').inputValue()),Math.max(1,Math.min(20,Math.ceil(quote.suggestion.volume_m3/8))));
    await field('locality').selectOption('trebon');await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka Budějovice');assert.equal(await field('km').isVisible(),false);
    await p.locator('#moving button.cta').first().click();await p.locator('#moving-live').waitFor();
    await field('customer').fill('TEST PHOTO '+n);await field('postcode').fill('37901');
@@ -90,3 +90,4 @@ try{
  assert.equal(sql.prepare('SELECT count(*) n FROM notification_outbox WHERE sent_at IS NOT NULL').get().n,20);
  console.log('PASS: 10/10 UI enquiries (5+5), 10 private photos, 20/20 mock mail deliveries. AI and mail providers mocked; no production requests.');
 }finally{await browser.close();await new Promise(r=>server.close(r));sql.close()}
+

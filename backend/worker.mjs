@@ -47,7 +47,7 @@ export function normalizeInquiry(x){
  const locationError=postcodeError(locality,x.postcode);
  if(locationError)throw Error(locationError);
  const scope=x.service==='moving'?{
-  size:x.size,fill:x.fill,km:x.km,
+  ...(Object.hasOwn(x,'rooms')?{rooms:x.rooms,vehicle:x.vehicle}:{size:x.size,fill:x.fill}),km:x.km,
   from:{floor:x.from?.floor,lift:x.from?.lift},
   to:{floor:x.to?.floor,lift:x.to?.lift},
   from_address:text(x.from_address,160,true),to_address:text(x.to_address,160,true),
@@ -240,5 +240,6 @@ export default {
   ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run();await deliverNotifications(env);if(behaviorReady(env)&&new Date(_event?.scheduledTime??Date.now()).getUTCMinutes()===0)try{await storeWeeklyReport(env.DB)}catch{console.error('weekly_behavior_report_failed')}if(env.PHOTOS_ENABLED==='true')await env.DB.prepare("DELETE FROM inquiry_photos WHERE inquiry_id IN (SELECT id FROM inquiries WHERE created_at<datetime('now','-30 days'))").run()})());
  }
 };
+
 
 

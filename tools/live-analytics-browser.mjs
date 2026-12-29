@@ -35,7 +35,7 @@ try{
    }else await prompt.getByRole('button',{name:en?'Essential only':'Pouze nezbytné',exact:true}).click();
    const field=name=>p.locator(moving?'#moving [name="'+name+'"]':'#'+name);
    if(moving){
-    await field('size').selectOption({index:i+1});await field('fill').selectOption({index:i%3});
+    await field('rooms').selectOption(String(i+1));await field('vehicle').selectOption({index:i%2});
     await field('locality').selectOption(locality);await field('from').fill('TEST nakládka '+city);await field('to').fill('TEST vykládka Třeboň');
     await field('km').fill(String(10+i*40));await field('floor0').selectOption({index:2+i});await field('lift0').selectOption({index:i%3});await field('floor1').selectOption({index:1});await field('lift1').selectOption({index:2});
     await field('timing').selectOption({index:i%3});
@@ -95,3 +95,4 @@ try{
 console.log('Live QA UI: '+accepted+'/2 newly accepted; '+clear+'/2 clear; issues '+failures.length);
 for(const issue of failures)console.error('TEST issue: '+issue);
 if(accepted!==2||clear!==2||failures.length)process.exitCode=1;
+
