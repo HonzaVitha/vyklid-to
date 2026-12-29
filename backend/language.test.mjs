@@ -61,7 +61,7 @@ test('clearance and moving have separate service pages and countrywide enquiry c
  const localities=readFileSync(new URL('../lokality.html',import.meta.url),'utf8');
  assert.doesNotMatch(localities,/lokalni\/(?:uklid|zahrady|odvoz)\//);
  assert.equal(englishPages.includes('odvoz.html'),false);
- assert.match(moving,/1\+kk[\s\S]*?2 700–3 800 Kč/);assert.match(moving,/2\+kk[\s\S]*?3 800–5 400 Kč/);assert.match(moving,/3\+kk[\s\S]*?5 500–7 900 Kč/);assert.match(moving,/po celé České republice/);assert.match(moving,/data-service-link="clearance"/);
+ assert.match(moving,/1\+kk[\s\S]*?2 500–3 200 Kč/);assert.match(moving,/2\+kk[\s\S]*?3 600–5 100 Kč/);assert.match(moving,/3\+kk[\s\S]*?4 300–6 200 Kč/);assert.match(moving,/po celé České republice/);assert.match(moving,/data-service-link="clearance"/);
  assert.doesNotMatch(calculator,/querySelector\('#combined'\)/);
  for(const page of ['index.html','stehovani.html']){const source=readFileSync(new URL('../'+page,import.meta.url),'utf8'),html=englishHtml(source,page);assert.match(html,/(?:Example clearance estimates|How much might a move cost\?)/);assert.doesNotMatch(html,/Příklady orientačních cen|Poptávky na vyklízení přijímáme z celé České republiky/);}
  assert.match(englishHtml(home,'index.html'),/We accept property clearance enquiries from across the Czech Republic/);
