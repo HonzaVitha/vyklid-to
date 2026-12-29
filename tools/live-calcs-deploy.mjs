@@ -99,8 +99,13 @@ try{
   check(Number.isSafeInteger(list.revision)&&list.revision>=0&&(list.revision>0||isDeepStrictEqual(list,DEFAULT_PRICE_LIST)),'Price list differs from expected revision');
  }
  for(const [url,needle] of [[hosts[1]+'/','id="carry"'],[hosts[2]+'/stehovani','name="rooms"'],[hosts[1]+'/lead-discount.js','voucher-dismiss'],[hosts[2]+'/pricing.js','moving-rooms-v2']]){
-  const r=await fetch(url,{cache:'no-store'}),html=await r.text();
+  for(let n=0;n<10;n++){
+  const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(10000)}),html=await r.text();
+  if(r.ok&&html.includes(needle)&&!html.includes('Lokalita nakládky (nepovinné)'))break;
+  console.log('Propagation check',url,n,r.status,r.headers.get('content-type'),html.length);
+  if(n<9){await new Promise(resolve=>setTimeout(resolve,5000));continue;}
   check(r.ok&&html.includes(needle)&&!html.includes('Lokalita nakládky (nepovinné)'),'Calculator asset not current '+url);
+  }
  }
  check(await active()===after,'Concurrent Worker change prior to completion.');
 
