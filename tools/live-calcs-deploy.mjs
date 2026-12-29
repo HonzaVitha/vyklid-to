@@ -84,7 +84,7 @@ async function verifyPublic(list){
  const dir='/assets/'+versions[0]+'/';
  for(const [host,page,marker] of [[hosts[1],'/','id="carry"'],[hosts[2],'/stehovani','name="rooms"']]){
   const r=await get(host+page),html=await r.text();
-  check(r.ok&&html.includes(marker)&&html.includes(dir.slice(1)+'intake.js')&&!html.includes('Lokalita nakládky (nepovinné)'),'Public calculator HTML not current '+host);
+  check(r.ok&&html.includes(marker)&&html.includes(dir.slice(1)+'intake.js')&&!html.includes('Lokalita nakládky (nepovinné)'),'Public calculator HTML not current '+host+' status='+r.status+' scope='+html.includes(marker)+' module='+html.includes(dir.slice(1)+'intake.js')+' obsolete='+html.includes('Lokalita nakládky (nepovinné)'));
   for(const name of ['pricing.js','intake.js','lead-discount.js','calculator.js']){
    const js=await get(host+dir+name),actual=Buffer.from(await js.arrayBuffer()),expected=readFileSync(resolve(path,versions[0],name));
    check(js.ok&&actual.equals(expected),'Versioned module differs '+host+dir+name);
@@ -141,7 +141,9 @@ try{
  const next=await api('/workers/workers/'+worker.id+'/versions/'+after);check(next.id===after,'Wrong new version.');
  const nextMap=bindingMap(next.bindings);check(fingerprint(original)===fingerprint(nextMap)&&nextMap.get('LEAD_CAMPAIGNS_ENABLED')?.text==='true','Unexpected binding change after deploy.');
  await retrySmoke(true,true);
- await verifyPublic(priorList);
+ for(let i=0;i<5;i++){
+  try{await verifyPublic(priorList);break;}catch(err){console.error('Live verification attempt '+(i+1)+': '+err.message);if(i===4)throw err;await new Promise(r=>setTimeout(r,5000));}
+ }
  check(await liveRevision()===priorList.revision,'Pricing revision changed during verification.');
  check(await active()===after,'Concurrent Worker change prior to completion.');
 
