@@ -3,7 +3,7 @@ import {marketingReady,deliverMarketing,marketingUnsubscribe} from './lead-marke
 import {vouchersReady,voucherApi,deliverVouchers,matchVoucher,eligibleVoucher,VOUCHER_ELIGIBLE_SQL} from './lead-vouchers.mjs';
 import {portal,identity,isPortalAuthProbe} from './portal.mjs';
 import {STAFF_HTML,STAFF_JS} from './staff-ui.mjs';
-import {normalizePhotos} from './photos.mjs';
+import {normalizePhotos,MAX_PHOTOS,MAX_PHOTO_REQUEST_BYTES} from './photos.mjs';
 import {photoEstimateReady,photoRequest,analyzePhotos,verifyPhotoEstimate} from './photo-estimate.mjs';
 import {mapyReady,mapyRequest,fetchMapy} from './mapy.mjs';
 import {metricsReady,metricEvent,metricStatement,sourceMetricStatement,METRICS_POLICY} from './metrics.mjs';
@@ -53,7 +53,17 @@ export function normalizeInquiry(x){
   from_address:text(x.from_address,160,true),to_address:text(x.to_address,160,true),
   extras:Array.isArray(x.extras)?[...new Set(x.extras.map(v=>text(v,100)))].sort().slice(0,4):[],locality
  }:{size:x.size,fill:['flat','house','cellar'].includes(x.service)?x.fill:1,floor:x.floor,elevator:x.elevator,carry:x.carry,combined:x.combined===true,locality,address:text(x.address,160,true)};
- const quote=estimate({service:x.service,...scope});
+ const manual=x.manual_photo_quote===true;
+ if(manual&&(!email||x.photo_estimate!=null))throw Error('Pro nacenění z fotografií zadejte e-mail a nepoužívejte automatický odhad.');
+ // Validate access and route against the established calculator with a neutral allowed scope.
+ // No unknown furniture quantity or price is saved as a real estimate.
+ let quote;
+ if(manual){
+  const neutral={moving:0,item:1,flat:7,house:15,cellar:3};
+  estimate({service:x.service,...scope,size:neutral[x.service],fill:x.service==='moving'?1:1});
+  delete scope.size;delete scope.fill;scope.quote_mode='manual_photos';
+  quote={min_czk:0,max_czk:0,pricing_version:'manual-photo-v1',binding:false,quote_pending:true};
+ }else quote=estimate({service:x.service,...scope});
  // Presentation preference is persisted without changing the pricing or historical Czech records.
  if(x.language==='en')scope.language='en';
  return {service:x.service,postcode:x.postcode,scope,quote,name,phone,email,timing:x.timing,date,note:text(x.note,1000),privacy_version:PRIVACY_VERSION};
@@ -75,12 +85,12 @@ export default {
    return new Response(u.pathname.endsWith('.js')?STAFF_JS:STAFF_HTML,{headers:{'Content-Type':u.pathname.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
   if(u.pathname.startsWith('/api/marketing/unsubscribe/'))return marketingUnsubscribe(req,env);
-  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,vouchers_enabled:vouchersReady(env),lead_campaigns_enabled:marketingReady(env),services:[...liveServices],photos_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:behaviorReady(env)?BEHAVIOR_POLICY:METRICS_POLICY});
+  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,vouchers_enabled:vouchersReady(env),lead_campaigns_enabled:marketingReady(env),services:[...liveServices],photos_enabled:photosReady(env),max_photos:MAX_PHOTOS,manual_photo_quote_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:behaviorReady(env)?BEHAVIOR_POLICY:METRICS_POLICY});
   if(u.pathname==='/agent-info.json'){
    const catalog=await (await env.ASSETS.fetch(req)).json();
    const enabled=ready(env);
    catalog.status=enabled?'preproduction':'preproduction_setup';
-   catalog.actions={...catalog.actions,live_api:true,live_booking:false,inquiry_submission:enabled,attachments:photosReady(env),photo_estimate:photoEstimateReady(env),automatic_route:mapyReady(env),first_party_metrics:metricsReady(env)};
+   catalog.actions={...catalog.actions,live_api:true,live_booking:false,inquiry_submission:enabled,attachments:photosReady(env),manual_photo_quote:photosReady(env),photo_estimate:photoEstimateReady(env),automatic_route:mapyReady(env),first_party_metrics:metricsReady(env)};
    catalog.health_url='/api/health';
    catalog.services=catalog.services.map(service=>({...service,status:['clearance','moving'].includes(service.id)?(enabled?'inquiries_enabled':'intake_setup'):'planned'}));
    if(['zvladnem.to','www.zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to'].includes(u.hostname)){
@@ -104,7 +114,7 @@ export default {
   try{
    const reader=req.body?.getReader();let size=0,chunks=[];
    if(!reader)throw Error();
-   while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>((u.pathname==='/api/inquiries'&&photosReady(env)||u.pathname==='/api/photo-estimate'&&photoEstimateReady(env))?600000:16000)){await reader.cancel();return json({error:'Příliš velký požadavek.'},413)}chunks.push(value)}
+   while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>(u.pathname==='/api/inquiries'&&photosReady(env)?MAX_PHOTO_REQUEST_BYTES:u.pathname==='/api/photo-estimate'&&photoEstimateReady(env)?600000:16000)){await reader.cancel();return json({error:'Příliš velký požadavek.'},413)}chunks.push(value)}
    x=JSON.parse(await new Blob(chunks).text());
    if(!x||typeof x!=='object'||Array.isArray(x))throw Error();
   }catch{return json({error:'Neplatný požadavek.'},400)}
@@ -160,7 +170,7 @@ export default {
   if(x.website)return json({error:'Ověření proti spamu selhalo.'},400);
   if(typeof x.request_key!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x.request_key))return json({error:'Neplatný identifikátor odeslání.'},400);
   let data,photos;
-  try{data=normalizeInquiry(x);photos=normalizePhotos(x.photos,photosReady(env));if(photos.length)data.scope.photo_count=photos.length;const analysis=await verifyPhotoEstimate(x.photo_estimate,data.service,photos,env);if(analysis)data.scope.photo_estimate=analysis;}catch(e){return json({error:e.message},400)}
+  try{data=normalizeInquiry(x);photos=normalizePhotos(x.photos,photosReady(env));if(data.scope.quote_mode==='manual_photos'&&photos.length===0)throw Error('Pro nacenění přiložte alespoň jednu fotografii.');if(photos.length)data.scope.photo_count=photos.length;const analysis=await verifyPhotoEstimate(x.photo_estimate,data.service,photos,env);if(analysis)data.scope.photo_estimate=analysis;}catch(e){return json({error:e.message},400)}
   try{
    let voucher=null;
    if(x.voucher_code){

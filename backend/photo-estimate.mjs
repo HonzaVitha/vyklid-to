@@ -10,7 +10,7 @@ const fail=()=>{throw Error('Z fotografií se nepodařilo spolehlivě odhadnout 
 const round=x=>Math.round(x*10)/10;
 const valid=(low,high)=>typeof low==='number'&&typeof high==='number'&&Number.isFinite(low)&&Number.isFinite(high)&&low>=.1&&high>=low&&high<=96;
 export function photoRequest(x){
- if(!services.has(x?.service)||x.photo_ai_consent!==true||!Array.isArray(x.photos)||!x.photos.length||x.photos.length===2&&x.separate_views!==true)throw Error('Potvrďte zpracování fotografií a použijte různé pohledy na různé věci.');
+ if(!services.has(x?.service)||x.photo_ai_consent!==true||!Array.isArray(x.photos)||!x.photos.length||x.photos.length>2||x.photos.length===2&&x.separate_views!==true)throw Error('Potvrďte zpracování fotografií a použijte různé pohledy na různé věci.');
  const photos=normalizePhotos(x.photos,true);
  if(new Set(photos).size!==photos.length)throw Error('Stejnou fotografii přiložte pouze jednou.');
  return photos;

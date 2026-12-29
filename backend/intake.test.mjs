@@ -9,9 +9,9 @@ import {deliverNotifications,inquirySummary} from './notifications.mjs';
 import {PHONE_PATTERN,normalizePhone,postcodeError} from '../validation.js';
 import {postalCodes} from '../postal-codes.js';
 
-function database(){
+function database(beforeTenPhotos=false){
  const sql=new DatabaseSync(':memory:');
- for(const name of readdirSync(new URL('./migrations/',import.meta.url)).sort())sql.exec(readFileSync(new URL('./migrations/'+name,import.meta.url),'utf8'));
+ for(const name of readdirSync(new URL('./migrations/',import.meta.url)).sort().filter(n=>!beforeTenPhotos||n!=='0105_ten_private_photos.sql'))sql.exec(readFileSync(new URL('./migrations/'+name,import.meta.url),'utf8'));
  const db={sql,prepare(query){let args=[];const stmt={bind(...a){args=a;return stmt;},async first(){return sql.prepare(query).get(...args)||null;},async all(){return {results:sql.prepare(query).all(...args)};},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}};},runSync(){return sql.prepare(query).run(...args);}};return stmt;},async batch(statements){sql.exec('BEGIN');try{const results=statements.map(s=>({meta:{changes:Number(s.runSync().changes)}}));sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}}};
  return db;
 }
@@ -173,6 +173,51 @@ test('private photos join the atomic intake; duplicate retry never creates extra
  const operator=messages.find(x=>x.to[0]===env.OPERATOR_EMAIL),customer=messages.find(x=>x.to[0]!==env.OPERATOR_EMAIL);
  assert.equal(operator.attachments.length,2);assert.equal(operator.attachments[0].filename,'foto-1.jpg');assert.equal(customer.attachments,undefined);
  assert.ok(!customer.text.includes(TEST_JPEG));assert.ok(!operator.text.includes(TEST_JPEG));
+});
+test('TEST: widened photo migration preserves existing attachments and supports 10 atomically with operator mail only',async t=>{
+ const {TEST_JPEG}=await import('./test-photo-fixture.mjs'),db=database(true),env={...environment(db),PHOTOS_ENABLED:'true'};
+ t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ const prior=await worker.fetch(request(payload({photos:[TEST_JPEG,TEST_JPEG]})),env);
+ assert.equal(prior.status,201);
+ const original=db.sql.prepare('SELECT * FROM inquiry_photos ORDER BY ordinal').all();
+ db.sql.exec(readFileSync(new URL('./migrations/0105_ten_private_photos.sql',import.meta.url),'utf8'));
+ assert.deepEqual(db.sql.prepare('SELECT * FROM inquiry_photos ORDER BY ordinal').all(),original);
+ assert.equal(db.sql.prepare('PRAGMA foreign_key_check').all().length,0);
+ const tag='x'.repeat(65000);const binary=atob(TEST_JPEG);
+ // Valid structural JPEG with application data: ten copies exceed the previous 600 kB request cap.
+ const large=btoa(binary.slice(0,2)+'\xff\xe1'+String.fromCharCode((tag.length+2)>>8,(tag.length+2)&255)+tag+binary.slice(2));
+ const data=payload({name:'TEST 10 photos',phone:'+420000000010',photos:Array(10).fill(large)});
+ assert.ok(JSON.stringify(data).length>600000);
+ const result=await worker.fetch(request(data),env);assert.equal(result.status,201);
+ const {inquiry_id}=await result.json();
+ assert.equal(db.sql.prepare('SELECT count(*) n FROM inquiry_photos WHERE inquiry_id=?').get(inquiry_id).n,10);
+ assert.equal((await worker.fetch(request({...data,photos:Array(11).fill(TEST_JPEG),request_key:crypto.randomUUID()}),env)).status,400);
+ assert.throws(()=>db.sql.prepare('INSERT INTO inquiry_photos(inquiry_id,ordinal,content_b64) VALUES (?,?,?)').run(inquiry_id,11,TEST_JPEG));
+ const messages=[];await deliverNotifications(env,async(_url,options)=>{messages.push(JSON.parse(options.body));return Response.json({id:'photo-test-'+messages.length})});
+ const ten=messages.find(m=>m.attachments?.length===10);assert.ok(ten);assert.equal(ten.attachments.at(-1).filename,'foto-10.jpg');
+ assert.ok(messages.filter(m=>m.to[0]!==env.OPERATOR_EMAIL).every(m=>m.attachments===undefined));
+});
+test('TEST: manual photo-only quotes require email and photos, store pending status, and never send a price or invoke AI',async t=>{
+ const {TEST_JPEG}=await import('./test-photo-fixture.mjs'),db=database();t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ let ai=0;const env={...environment(db),PHOTOS_ENABLED:'true',PHOTO_ESTIMATE_ENABLED:'false',AI:{run:async()=>{ai++;throw Error('AI forbidden in this test')}}};
+ const flat=payload({manual_photo_quote:true,photos:Array(10).fill(TEST_JPEG),size:undefined,fill:undefined});
+ assert.equal((await worker.fetch(request({...flat,email:''}),env)).status,400);
+ assert.equal((await worker.fetch(request({...flat,photos:[]}),env)).status,400);
+ assert.equal((await worker.fetch(request({...flat,photo_estimate:{}}),env)).status,400);
+ assert.equal((await worker.fetch(request(flat),env)).status,201);
+ const moving=payload({service:'moving',manual_photo_quote:true,photos:[TEST_JPEG],size:undefined,fill:undefined,from:{floor:0,lift:0},to:{floor:1,lift:1},km:30,from_address:'TEST Třeboň',to_address:'TEST České Budějovice',name:'TEST moving',phone:'+420000000011',email:'moving@example.com',language:'en'});
+ assert.equal((await worker.fetch(request(moving),env)).status,201);
+ const rows=db.sql.prepare('SELECT * FROM inquiries').all();assert.equal(rows.length,2);
+ for(const row of rows){const scope=JSON.parse(row.scope_json);assert.equal(scope.quote_mode,'manual_photos');assert.equal(scope.size,undefined);assert.equal(scope.fill,undefined);assert.equal(row.pricing_version,'manual-photo-v1');assert.equal(row.estimate_min_czk,0);assert.equal(row.estimate_max_czk,0);}
+ const mails=[];await deliverNotifications(env,async(_url,options)=>{mails.push(JSON.parse(options.body));return Response.json({id:'manual-test-'+mails.length})});
+ assert.equal(mails.length,4);assert.equal(ai,0);
+ assert.equal(mails.filter(m=>m.subject.startsWith('Nacenit fotografie')).length,2);
+ assert.ok(mails.every(m=>!m.text.includes('0–0')&&!m.text.includes('undefined')&&!m.text.includes('Orientační cena:')&&!m.text.includes('Estimated price:')));
+ assert.ok(mails.some(m=>m.to[0]==='moving@example.com'&&m.text.includes('No price has been set')&&m.attachments===undefined));
+ assert.equal(mails.filter(m=>m.attachments?.length===10).length,1);
+ const {portal}=await import('./portal.mjs');
+ const response=await portal(new Request('https://preprod.example/api/portal/inquiries'),env,{role:'admin',subject:'test'});
+ assert.equal(response.status,200);assert.ok((await response.json()).inquiries.every(r=>r.pricing_version==='manual-photo-v1'&&r.estimate_min_czk===null&&r.estimate_max_czk===null));
 });
 test('failure to store a photo rolls the entire inquiry and notification outbox back',async t=>{
  const {TEST_JPEG}=await import('./test-photo-fixture.mjs'),db=database(),env={...environment(db),PHOTOS_ENABLED:'true'};
@@ -610,4 +655,31 @@ test('TEST zero-fee workflow never creates commission, and TEST jobs cannot be o
  const result=await call(admin,'jobs/confirm',{id:job,customer_confirmation_verified:true,evidence:'TEST customer verified'});assert.equal(result.status,200);assert.equal((await result.json()).invoice_status,null);
  assert.equal(count(db,'commission_invoices'),0);
  assert.equal(count(db,'notification_outbox'),0);
+});
+
+test('TEST: both services – 0/1/10/11, invalid image, oversize, consent, no automatic price or AI',async t=>{
+ const {TEST_JPEG}=await import('./test-photo-fixture.mjs');
+ for(const service of ['moving','flat']){
+  const db=database();t.after(()=>db.sql.close());
+  let ai=0;const env={...environment(db),PHOTOS_ENABLED:'true',PHOTO_ESTIMATE_ENABLED:'false',AI:{run:async()=>{ai++;throw Error('AI forbidden')}}};
+  const base=payload({service,manual_photo_quote:true,size:undefined,fill:undefined,...(service==='moving'?{from:{floor:0,lift:0},to:{floor:1,lift:1},km:30,from_address:'TEST Třeboň',to_address:'TEST ČB'}:{})});
+  const submit=(patch,i)=>worker.fetch(request({...base,...patch,request_key:crypto.randomUUID(),phone:'+4200000000'+String(i).padStart(2,'0'),email:'test'+i+'@example.invalid'}, {'CF-Connecting-IP':'192.0.2.'+i}),env);
+  for(const [i,patch] of [[1,{photos:[]}],[2,{photos:Array(11).fill(TEST_JPEG)}],[3,{photos:[btoa('%PDF-invalid')]}],[4,{photos:[btoa('x'.repeat(210001))]}],[5,{photos:[TEST_JPEG],privacy_ack:false}]]){
+   const result=await submit(patch,i);assert.equal(result.status,400,service+' rejected case '+i);assert.equal(count(db,'inquiries'),0);assert.equal(count(db,'inquiry_photos'),0);assert.equal(count(db,'notification_outbox'),0);
+  }
+  t.mock.method(globalThis,'fetch',proof);
+  for(const [i,n] of [[6,1],[7,10]]){
+   const response=await submit({photos:Array(n).fill(TEST_JPEG)},i);assert.equal(response.status,201,await response.clone().text());
+   const {inquiry_id}=await response.json();const row=db.sql.prepare('SELECT * FROM inquiries WHERE id=?').get(inquiry_id);
+   assert.equal(row.pricing_version,'manual-photo-v1');assert.equal(JSON.parse(row.scope_json).photo_count,n);assert.equal(db.sql.prepare('SELECT count(*) n FROM inquiry_photos WHERE inquiry_id=?').get(inquiry_id).n,n);
+  }
+  const ordinary=await submit({manual_photo_quote:false,size:service==='moving'?1:15,fill:1,photos:[]},8);assert.equal(ordinary.status,201,await ordinary.clone().text());
+  const health=await worker.fetch(new Request('https://preprod.example/api/health'),env);assert.equal((await health.json()).photo_estimate_enabled,false);
+  const receipts=[];await deliverNotifications(env,async(_url,options)=>{receipts.push(JSON.parse(options.body));return Response.json({id:'simulated-'+receipts.length})});
+  assert.equal(receipts.length,6);assert.deepEqual(receipts.filter(x=>x.attachments).map(x=>x.attachments.length).sort((a,b)=>a-b),[1,10]);
+  assert.ok(receipts.filter(x=>x.to[0]!==env.OPERATOR_EMAIL).every(x=>!x.attachments));
+  assert.equal(receipts.filter(x=>x.text.includes('Cena zatím nebyla stanovena')).length,4);
+  assert.equal(count(db,'partner_jobs'),0);assert.equal(ai,0);
+  t.mock.restoreAll();
+ }
 });
