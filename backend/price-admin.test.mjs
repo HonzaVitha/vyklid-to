@@ -54,3 +54,37 @@ test('TEST: a database failure never silently displays default tariff',async()=>
  assert.equal((await worker.fetch(req('/api/pricing'),{DB})).status,503);
  assert.equal((await worker.fetch(req('/api/estimate',clearance),{DB})).status,503);
 });
+
+test('TEST: old audited revisions upgraded only on read, new room prices writable and shared',async t=>{
+ const DB=database(t),env={DB};
+ const old=structuredClone(DEFAULT_PRICING);
+ for(const k of ['roomHours','roomVolume','roomStairs','roomSmallLift','roomLargeLift'])delete old.moving[k];
+ old.moving.hourly=950;old.moving.smallKm=19;old.moving.volumes[1]=7;
+ const json=JSON.stringify(old);
+ DB.sql.prepare('INSERT INTO price_lists(revision,config_json,actor_subject) VALUES(?,?,?)').run(1,json,'TEST-admin');
+ const projected=await activePricing(DB);
+ assert.equal(projected.revision,1);assert.equal(projected.config.moving.hourly,950);
+ assert.equal(projected.config.moving.smallKm,19);assert.equal(projected.config.moving.roomVolume,7);
+ assert.equal(projected.config.moving.roomHours,1);assert.equal(projected.config.moving.roomSmallLift,10);
+ assert.equal(projected.config.moving.roomLargeLift,0);
+ assert.equal(DB.sql.prepare('SELECT config_json FROM price_lists WHERE revision=1').get().config_json,json);
+ const scope={service:'moving',rooms:2,vehicle:'van',km:20,from:{floor:3,lift:0},to:{floor:4,lift:1}};
+ const before=estimate(scope,projected);
+ const updated=structuredClone(projected.config);
+ Object.assign(updated.moving,{roomHours:1.5,roomVolume:6,roomStairs:30,roomSmallLift:12,roomLargeLift:2,hourly:1000,smallKm:25,largeKm:40});
+ updated.clearance.rate=1000;
+ const partial=structuredClone(updated);delete partial.moving.roomHours;
+ assert.equal((await portal(req('/api/portal/pricing',{revision:1,config:partial}),env,admin)).status,400);
+ const invalid=structuredClone(updated);invalid.moving.roomHours=0;
+ assert.equal((await portal(req('/api/portal/pricing',{revision:1,config:invalid}),env,admin)).status,400);
+ assert.equal((await portal(req('/api/portal/pricing',{revision:1,config:updated}),env,admin)).status,201);
+ const list=await activePricing(DB);
+ assert.equal(list.revision,2);
+ for(const x of [scope,{...scope,vehicle:'large',to:{floor:4,lift:2}},clearance]){
+  const res=await worker.fetch(req('/api/estimate',x),env);assert.equal(res.status,200);assert.deepEqual(await res.json(),estimate(x,list));
+ }
+ assert.ok(estimate(scope,list).min_czk>before.min_czk);
+ assert.equal(estimate(scope,list).pricing_version,'moving-rooms-v3-r2');
+ assert.equal(DB.sql.prepare('SELECT config_json FROM price_lists WHERE revision=1').get().config_json,json);
+ assert.equal(DB.sql.prepare('SELECT count(*) n FROM price_lists').get().n,2);
+});

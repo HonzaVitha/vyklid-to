@@ -1,11 +1,12 @@
 /* The option IDs are stable for existing quotes, shared links and photo suggestions.
  * All commercial values come from the versioned price list. Revision 0 preserves
- * the previously published calculation exactly. */
+ * the previously published legacy calculations; room-based work has its own fields. */
 const sizeIds={item:[1,2.5,4,8],flat:[7,10,15,20,26,34],house:[15,24,36,48],cellar:[3,6,12,20],clean:[30,60,90,150],garden:[50,150,300,600],green:[1,3,6,12],rubble:[.5,1,2,4]};
 const fillIds=[.35,.65,1,1.5,2];
 const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x)}return x;};
+const roomDefaults=freeze({roomHours:1,roomVolume:8,roomStairs:20,roomSmallLift:10,roomLargeLift:0});
 export const DEFAULT_PRICING=freeze({
- moving:{base:1000,hourly:850,minimum:2500,smallCapacity:14,largeCapacity:32,smallKm:15,largeKm:15,roundTrip:2,productivity:5,minHours:2,volumes:[2,8,14,22,32,40,16],fill:[55,100,150],stairs:20,smallLift:20,largeLift:5,low:90,high:130},
+ moving:{base:1000,hourly:850,minimum:2500,smallCapacity:14,largeCapacity:32,smallKm:15,largeKm:15,roundTrip:2,productivity:5,minHours:2,volumes:[2,8,14,22,32,40,16],fill:[55,100,150],stairs:20,smallLift:20,largeLift:5,low:90,high:130,...roomDefaults},
  clearance:{base:1200,rate:590,minimum:2000,volumes:{item:[1,2.5,4,8],flat:[7,10,15,20,26,34],house:[15,24,36,48],cellar:[3,6,12,20]},fill:[35,65,100,150,200],stairs:25,smallLift:20,largeLift:5,laborShare:50,carry:[0,10,25,50],low:90,high:125}
 });
 export const DEFAULT_PRICE_LIST=freeze({revision:0,config:DEFAULT_PRICING});
@@ -25,23 +26,34 @@ export function validatePricing(config){
  if(![m.base,m.hourly,m.minimum,c.base,c.rate,c.minimum].every(v=>inRange(v,0,100000))||![m.smallKm,m.largeKm].every(v=>inRange(v,0,1000))||m.hourly===0||c.rate===0||!inRange(m.smallCapacity,1,100)||!inRange(m.largeCapacity,m.smallCapacity,200)||!inRange(m.roundTrip,1,4)||!inRange(m.productivity,.1,100)||!inRange(m.minHours,.1,24))fail('Zkontrolujte ceny, kapacity vozů a pracovní sazby.');
  if(![...m.volumes,...Object.values(c.volumes).flat()].every(v=>inRange(v,.1,200))||![...m.fill,...c.fill].every(v=>inRange(v,1,500)))fail('Neplatný objem nebo zaplněnost.');
  if(![m.stairs,m.smallLift,m.largeLift,c.stairs,c.smallLift,c.largeLift,...c.carry].every(v=>inRange(v,0,500))||!inRange(c.laborShare,0,100)||![m.low,c.low].every(v=>inRange(v,1,100))||![m.high,c.high].every(v=>inRange(v,100,300)))fail('Neplatné procento nebo cenové rozpětí.');
+ if(!inRange(m.roomHours,.1,24)||!inRange(m.roomVolume,.1,200)||![m.roomStairs,m.roomSmallLift,m.roomLargeLift].every(v=>inRange(v,0,500)))fail('Zkontrolujte hodiny, objem místnosti a příplatky za patro.');
  if(m.minimum%100||c.minimum%100)fail('Minimální cena musí být násobkem 100 Kč.');
  return config;
 }
+// Old audited JSON revisions are projected to the new room fields on read only.
+ // Never rewrite a historical config or estimate. A partial new schema is invalid.
+export function readStoredPricing(config){
+ const m=config?.moving;
+ if(m&&typeof m==='object'&&!Object.keys(roomDefaults).some(k=>Object.hasOwn(m,k))){
+  return validatePricing({...config,moving:{...m,...roomDefaults,roomVolume:m.volumes?.[1],roomStairs:m.stairs}});
+ }
+ return validatePricing(config);
+}
 const version=(service,revision)=>service+(revision===0?'':'-r'+revision);
-export const MOVING_ROOM_RATES=Object.freeze({
- hoursPerRoom:1,crewSize:2,crewHourly:1200,baseFee:1000,minimum:2500,
- noLiftPerFloor:.20,passengerLiftPerFloor:.10,largeLiftPerFloor:0,
- roomVolume:8,vanCapacity:18,largeCapacity:44,vanKm:18,largeKm:28,
- lowerFactor:.9,upperFactor:1.3
+const roomRates=m=>({
+ hoursPerRoom:m.roomHours,crewSize:2,crewHourly:m.hourly,baseFee:m.base,minimum:m.minimum,
+ noLiftPerFloor:m.roomStairs/100,passengerLiftPerFloor:m.roomSmallLift/100,largeLiftPerFloor:m.roomLargeLift/100,
+ roomVolume:m.roomVolume,vanCapacity:m.smallCapacity,largeCapacity:m.largeCapacity,vanKm:m.smallKm,largeKm:m.largeKm,
+ roundTrip:m.roundTrip,lowerFactor:m.low/100,upperFactor:m.high/100
 });
+export const MOVING_ROOM_RATES=freeze(roomRates(DEFAULT_PRICING.moving));
 export function roomMovingEstimate(x,r=MOVING_ROOM_RATES){
  if(!Number.isInteger(x.rooms)||x.rooms<1||x.rooms>20||!['van','large'].includes(x.vehicle)||
     (x.km!==null&&(!Number.isFinite(x.km)||x.km<0||x.km>1500)))fail('Neplatný rozsah nebo vzdálenost');
  const surcharge=a=>{
   if(!a||!Number.isInteger(a.floor)||a.floor< -2||a.floor>10||![0,1,2].includes(a.lift))fail('Neplatný přístup');
   const floors=Math.abs(a.floor);
-  return (a.lift&&r.liftOnce?Math.min(1,floors):floors)*[r.noLiftPerFloor,r.passengerLiftPerFloor,r.largeLiftPerFloor][a.lift];
+  return floors*[r.noLiftPerFloor,r.passengerLiftPerFloor,r.largeLiftPerFloor][a.lift];
  };
  const fromSurcharge=surcharge(x.from),toSurcharge=surcharge(x.to);
  // One hour for a two-person crew covers both loading and unloading; each address
@@ -52,7 +64,7 @@ export function roomMovingEstimate(x,r=MOVING_ROOM_RATES){
  const transport=x.km===null?0:x.km*(r.roundTrip??2)*trips*(large?r.largeKm:r.vanKm);
  const base=r.baseFee+labor+transport;
  const round=n=>Math.ceil(n/100)*100;
- return {min_czk:round(Math.max(r.minimum,base*r.lowerFactor)),max_czk:round(Math.max(r.minimum,base*r.upperFactor)),currency:'CZK',pricing_version:'moving-rooms-v2',binding:false,vat_status:'unconfirmed',availability:'unverified',...(x.km===null?{transport_excluded:true}:{})};
+ return {min_czk:round(Math.max(r.minimum,base*r.lowerFactor)),max_czk:round(Math.max(r.minimum,base*r.upperFactor)),currency:'CZK',pricing_version:'moving-rooms-v3',binding:false,vat_status:'unconfirmed',availability:'unverified',...(x.km===null?{transport_excluded:true}:{})};
 }
 function movingEstimate(x,m){
  if(!Number.isInteger(x.size)||!m.volumes[x.size]||!Number.isInteger(x.fill)||!m.fill[x.fill]||!Number.isFinite(x.km)||x.km<0||x.km>1500)fail('Neplatný rozsah nebo vzdálenost');
@@ -69,8 +81,8 @@ export function estimate(x,list=DEFAULT_PRICE_LIST){
  const {moving:m,clearance:c}=list.config;
  if(x?.service==='moving'){
   if(Object.hasOwn(x,'rooms')){
-   const q=roomMovingEstimate(x,{...MOVING_ROOM_RATES,crewHourly:m.hourly,baseFee:m.base,minimum:m.minimum,vanKm:m.smallKm,largeKm:m.largeKm,vanCapacity:m.smallCapacity,largeCapacity:m.largeCapacity,roundTrip:m.roundTrip,noLiftPerFloor:m.stairs/100,passengerLiftPerFloor:m.smallLift/100,largeLiftPerFloor:m.largeLift/100,liftOnce:true,roomVolume:m.volumes[1],lowerFactor:m.low/100,upperFactor:m.high/100});
-   return {...q,pricing_version:version('moving-rooms-v2',list.revision)};
+   const q=roomMovingEstimate(x,roomRates(m));
+   return {...q,pricing_version:version('moving-rooms-v3',list.revision)};
   }
   if(!x.from||!x.to)fail('Invalid moving scope');
   const q=movingEstimate(x.km===null?{...x,km:0}:x,m);
@@ -124,3 +136,4 @@ export function refreshPricing(){
  })().finally(()=>{pending=null;});
  return pending;
 }
+

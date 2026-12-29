@@ -238,11 +238,9 @@ export const STAFF_JS=String.raw`(function browserApp(){
   const rows=(g,obj,fields)=>fields.forEach(([key,label,unit])=>add(g,obj,key,label,unit));
   const array=(g,values,labels,unit)=>labels.forEach((label,i)=>add(g,values,i,label,unit));
   const m=draft.moving,c=draft.clearance;
-  rows(section('Stěhování · práce a základ'),m,[['base','Základní poplatek','Kč'],['hourly','Práce týmu','Kč/h'],['minimum','Minimální cena','Kč'],['productivity','Výkon týmu','m³/h'],['minHours','Minimální doba práce','h']]);
+  rows(section('Stěhování · práce dvou pracovníků'),m,[['base','Základní poplatek','Kč'],['hourly','Práce dvou pracovníků','Kč/h'],['minimum','Minimální cena','Kč'],['roomHours','Čas na jednu místnost','h'],['roomVolume','Odhad objemu na jednu místnost','m³']]);
   rows(section('Stěhování · malý a velký vůz'),m,[['smallCapacity','Kapacita dodávky','m³'],['smallKm','Dodávka','Kč/km'],['largeCapacity','Kapacita velkého auta','m³'],['largeKm','Velké auto','Kč/km'],['roundTrip','Násobek trasy tam a zpět','×']]);
-  array(section('Stěhování · odhad objemu'),m.volumes,['Jednotlivý nábytek','1+kk / 1+1','2+kk / 2+1','3+kk / 3+1','4+kk a větší','Rodinný dům','Kancelář'],'m³');
-  array(section('Stěhování · zaplnění'),m.fill,['Část vybavení','Běžné vybavení','Hodně vybaveno'],'% objemu');
-  rows(section('Stěhování · přístup a rozpětí'),m,[['stairs','Bez výtahu za patro','% navíc'],['smallLift','Malý výtah','% navíc'],['largeLift','Velký výtah','% navíc'],['low','Dolní hranice odhadu','%'],['high','Horní hranice odhadu','%']]);
+  rows(section('Stěhování · příplatky za každé patro a rozpětí'),m,[['roomStairs','Bez výtahu za patro','% navíc'],['roomSmallLift','Osobní výtah za patro','% navíc'],['roomLargeLift','Velký výtah za patro','% navíc'],['low','Dolní hranice odhadu','%'],['high','Horní hranice odhadu','%']]);
   rows(section('Vyklízení · práce a základ'),c,[['base','Základní poplatek','Kč'],['rate','Cena za objem','Kč/m³'],['minimum','Minimální cena','Kč'],['laborShare','Podíl práce pro příplatky','%']]);
   for(const [key,title,labels] of [
    ['item','Nábytek',['Menší kus','Sedačka / skříň','Několik kusů','Celá místnost']],
@@ -394,4 +392,5 @@ export const STAFF_JS=String.raw`(function browserApp(){
  }catch(e){status.textContent=e.message;root.replaceChildren();}}
  start();
 })();`;
+
 
