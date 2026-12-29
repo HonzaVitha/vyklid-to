@@ -39,8 +39,8 @@ test('TEST: permission, origin, validation, audit, revision conflicts, public es
  for(const scope of [moving(1),moving(3),clearance]){
   const res=await worker.fetch(req('/api/estimate',scope),env);assert.equal(res.status,200);assert.deepEqual(await res.json(),estimate(scope,latest));assert.ok(estimate(scope,latest).min_czk>estimate(scope).min_czk);
  }
- assert.equal(estimate(moving(1),latest).min_czk,3400);
- assert.equal(estimate(moving(3),latest).min_czk,5800);
+ assert.equal(estimate(moving(1),latest).min_czk,4400);
+ assert.equal(estimate(moving(3),latest).min_czk,7500);
  assert.equal(estimate(clearance,latest).min_czk,14600);
  assert.equal((await portal(req('/api/portal/pricing',{revision:0,config:DEFAULT_PRICING}),env,admin)).status,409);
  config.clearance.volumes.flat[2]=30;
@@ -84,7 +84,7 @@ test('TEST: old audited revisions upgraded only on read, new room prices writabl
   const res=await worker.fetch(req('/api/estimate',x),env);assert.equal(res.status,200);assert.deepEqual(await res.json(),estimate(x,list));
  }
  assert.ok(estimate(scope,list).min_czk>before.min_czk);
- assert.equal(estimate(scope,list).pricing_version,'moving-rooms-v3-r2');
+ assert.equal(estimate(scope,list).pricing_version,'moving-rooms-v4-r2');
  assert.equal(DB.sql.prepare('SELECT config_json FROM price_lists WHERE revision=1').get().config_json,json);
  assert.equal(DB.sql.prepare('SELECT count(*) n FROM price_lists').get().n,2);
 });

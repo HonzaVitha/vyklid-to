@@ -50,7 +50,7 @@ export function normalizeInquiry(x,priceList){
  const locationError=postcodeError(locality,x.postcode);
  if(locationError)throw Error(locationError);
  const scope=x.service==='moving'?{
-  ...(Object.hasOwn(x,'rooms')?{rooms:x.rooms,vehicle:x.vehicle}:{size:x.size,fill:x.fill}),km:x.km,
+  ...(Object.hasOwn(x,'rooms')?{rooms:x.rooms,vehicle:x.vehicle}:{size:x.size,fill:x.fill}),km:x.km,...(x.minutes!=null&&x.km>0?{minutes:x.minutes}:{}),
   from:{floor:x.from?.floor,lift:x.from?.lift},
   to:{floor:x.to?.floor,lift:x.to?.lift},
   from_address:text(x.from_address,160,true),to_address:text(x.to_address,160,true),

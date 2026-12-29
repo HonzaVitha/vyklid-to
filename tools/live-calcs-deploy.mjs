@@ -1,6 +1,6 @@
 import {testClearance} from './clearance-check.mjs';
 import {testRoad} from './road-check.mjs';
-import {validatePricing,readStoredPricing,estimate} from '../pricing.js';
+import {DEFAULT_PRICE_LIST,validatePricing,readStoredPricing,estimate} from '../pricing.js';
 import {isDeepStrictEqual} from 'node:util';
 // Calculator release only. Preserve existing pricing revisions and runtime configuration.
 import {spawnSync} from 'node:child_process';
@@ -75,7 +75,7 @@ const quoteCases=[
  {host:hosts[1],x:{service:'flat',size:15,fill:1,floor:3,elevator:'none',carry:2},path:'/?qa=1&service=flat&size=15&fill=1&floor=3&lift=none&carry=2',selector:'#price'},
  {host:hosts[2],x:{service:'moving',rooms:2,vehicle:'van',km:20,from:{floor:3,lift:0},to:{floor:0,lift:0}},path:'/stehovani?qa=1&rooms=2&vehicle=van&km=20&f0=5&l0=0&f1=2&l1=0#rozsah',selector:'#result'},
  {host:hosts[2],x:{service:'moving',rooms:3,vehicle:'large',km:20,from:{floor:0,lift:0},to:{floor:2,lift:1}},path:'/stehovani?qa=1&rooms=3&vehicle=large&km=20&f0=2&l0=0&f1=4&l1=1#rozsah',selector:'#result'},
- {host:hosts[2],x:{service:'moving',rooms:3,vehicle:'large',km:20,from:{floor:0,lift:0},to:{floor:2,lift:2}},path:'/stehovani?qa=1&rooms=3&vehicle=large&km=20&f0=2&l0=0&f1=4&l1=2#rozsah',selector:'#result'}
+ {host:hosts[2],x:{service:'moving',rooms:3,vehicle:'large',km:20,minutes:32,from:{floor:0,lift:0},to:{floor:2,lift:2}},path:'/stehovani?qa=1&rooms=3&vehicle=large&km=20&minutes=32&f0=2&l0=0&f1=4&l1=2#rozsah',selector:'#result'}
 ];
 const get=(url,options={})=>fetch(url,{cache:'no-store',signal:AbortSignal.timeout(20000),...options});
 const liveRevision=async()=>Number((await sql('SELECT COALESCE(MAX(revision),0) AS revision FROM price_lists'))[0]?.revision);
@@ -172,6 +172,12 @@ try{
  check(files.every(n=>applied.includes(n))&&applied.every(n=>files.includes(n)),'Pending or unrecognized migration; no deployment.');
  check(applied.includes('0104_lead_marketing_delivery.sql')&&applied.includes('0106_price_lists.sql'),'Required prior deployment not finished.');
  priorList=await getList(hosts[0],true);
+ // Apply only the agreed revision-zero tariff. Never overwrite an admin edit.
+ const previous=structuredClone(DEFAULT_PRICE_LIST);
+ Object.assign(previous.config.moving,{hourly:850,helperHourly:0,smallKm:15,largeKm:15,roomLargeLift:0});
+ if(isDeepStrictEqual(priorList,previous))priorList=DEFAULT_PRICE_LIST;
+ else if(!priorList.revision)check(isDeepStrictEqual(priorList,DEFAULT_PRICE_LIST),'Unexpected default pricing');
+
  check(await liveRevision()===priorList.revision,'Concurrent pricing revision before deployment.');
  console.log('Verified exact existing live account, three domains, single Worker and D1. Prior Worker '+before+'. Existing protection and secrets retained.');
  writeFileSync(config,JSON.stringify({name:TARGET,main:'worker.mjs',compatibility_date:'2026-12-10',workers_dev:true,preview_urls:false,keep_vars:true,assets:{directory:'./public',binding:'ASSETS',run_worker_first:true},d1_databases:[{binding:'DB',database_name:TARGET,database_id:DB_ID,migrations_dir:'migrations'}],triggers:{crons:['0 * * * *']}}),{flag:'wx',mode:0o600});created=true;

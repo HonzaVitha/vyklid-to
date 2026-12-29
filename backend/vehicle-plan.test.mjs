@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DEFAULT_PRICE_LIST,vehiclePlan,estimate} from '../pricing.js';
 test('TEST automatic vehicle compares all trips, both rates and capacity boundaries',()=>{
  const list=structuredClone(DEFAULT_PRICE_LIST),m=list.config.moving;
- Object.assign(m,{roomVolume:8,smallCapacity:14,largeCapacity:32,smallKm:15,largeKm:15,roundTrip:2});
+ Object.assign(m,{helperHourly:0,roomVolume:8,smallCapacity:14,largeCapacity:32,smallKm:15,largeKm:15,roundTrip:2});
  assert.equal(vehiclePlan(1,20,list).vehicle,'van');
  assert.deepEqual(vehiclePlan(2,20,list),{volume:16,vehicle:'large',trips:1,transport:600});
  m.largeKm=30;
@@ -24,6 +24,7 @@ test('TEST automatic vehicle compares all trips, both rates and capacity boundar
 import {clearancePlan} from '../pricing.js';
 test('TEST clearance uses configured volume, fill, capacities and rates without a second transport fee',()=>{
  const list=structuredClone(DEFAULT_PRICE_LIST),{moving:m,clearance:c}=list.config;
+ m.smallKm=15;m.largeKm=15;
  const flat={service:'flat',size:15,fill:1,floor:0,elevator:'none',carry:0};
  assert.deepEqual(clearancePlan(flat,list),{volume:15,trips:1,vehicle:'large'});
  assert.deepEqual(clearancePlan({...flat,fill:.65},list),{volume:9.75,trips:1,vehicle:'van'});
@@ -37,4 +38,22 @@ test('TEST clearance uses configured volume, fill, capacities and rates without 
  assert.deepEqual(clearancePlan(flat,list),{volume:42,trips:1,vehicle:'large'});
  m.largeKm=45;assert.equal(clearancePlan(flat,list).vehicle,'large');
  m.largeKm=46;assert.equal(clearancePlan(flat,list).vehicle,'van');
+});
+test('TEST moving charges driver by km, second worker by minutes both ways per trip',()=>{
+ const list=DEFAULT_PRICE_LIST,m=list.config.moving;
+ assert.deepEqual([m.hourly,m.smallKm,m.largeKm,m.helperHourly,m.roomLargeLift],[1200,17,25,500,10]);
+ assert.equal(vehiclePlan(2,60,list,'van',60).transport,(60*17+500)*4);
+ assert.equal(vehiclePlan(2,60,list,'large',60).transport,(60*25+500)*2);
+ assert.equal(vehiclePlan(2,60,list,'auto',60).vehicle,'large');
+ const a={floor:0,lift:0},x={service:'moving',rooms:1,vehicle:'van',km:60,minutes:60,from:a,to:a};
+ const q=estimate(x,list);
+ // 1000 + 1200 + 2 * (60*17 + 500) = 5240
+ assert.deepEqual([q.min_czk,q.max_czk],[4800,6900]);
+ assert.equal(estimate({...x,from:{floor:2,lift:2}},list).min_czk,4900);
+ assert.throws(()=>estimate({...x,minutes:-1},list));
+ const changed=structuredClone(list);changed.config.moving.largeKm=36;
+ assert.equal(vehiclePlan(2,60,changed,'auto',60).vehicle,'large');
+ assert.equal(vehiclePlan(2,60,changed,'auto',25).vehicle,'large');
+ changed.config.moving.largeKm=39;
+ assert.equal(vehiclePlan(2,60,changed,'auto',25).vehicle,'van');
 });

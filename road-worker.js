@@ -36,7 +36,7 @@ export function network(bytes){
  const time=new Float64Array(n),meters=arr(n),heap=arr(n),index=arr(n);
  function leg(start,end){
   const u=start.id,v=end.id;
-  if(u===v)return Math.hypot(start.a-end.a,start.b-end.b)*5;
+  if(u===v){const distance=Math.hypot(start.a-end.a,start.b-end.b)*5;return {distance,hours:distance/20000}}
   time.fill(Infinity);index.fill(-1);meters[u]=time[u]=0;
   let size=0;
   function set(k,i){heap[k]=i;index[i]=k}
@@ -48,7 +48,10 @@ export function network(bytes){
   push(u);
   while(size){
    const i=heap[0],last=heap[--size];index[i]=-1;
-   if(i===v)return meters[v]+start.offset+end.offset;
+   if(i===v){
+    const access=start.offset+end.offset;
+    return {distance:meters[v]+access,hours:time[v]/1000+access/20000};
+   }
    if(size){
     let k=0;
     while(2*k+1<size){
@@ -66,10 +69,12 @@ export function network(bytes){
   throw Error('No connection');
  }
  return coords=>{
-  const points=coords.map(snap),legs=points.slice(1).map((p,i)=>leg(points[i],p));
+  const points=coords.map(snap),segments=points.slice(1).map((p,i)=>leg(points[i],p));
+  const legs=segments.map(s=>s.distance);
+  const minutes=Math.ceil(60*segments.reduce((sum,s)=>sum+s.hours,0));
   const km=Math.ceil(legs.reduce((s,d)=>s+d,0)/1000);
   if(km>1500)throw Error('Outside pricing range');
-  return {km,legs};
+  return {km,legs,minutes};
  };
 }
 async function load(){

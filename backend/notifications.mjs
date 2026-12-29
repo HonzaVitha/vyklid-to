@@ -13,6 +13,7 @@ export function inquirySummary(row,language='cs'){
   ...(manual?[]:Number.isInteger(s.rooms)?['Počet místností: '+s.rooms,'Vozidlo: '+(s.vehicle==='large'?'Velké auto':'Dodávka')]:['Rozsah: '+movingSizes[s.size],'Vybavení: '+['Jen část vybavení','Běžně vybavený prostor','Hodně vybavený prostor'][s.fill]]),
   'Nakládka: '+s.from_address,'Vykládka: '+s.to_address,
   'Vzdálenost: '+(s.km===null?(manual?'neznámá – upřesníme':'neznámá – odhad nezahrnuje dopravu'):s.km+' km'),
+  ...(s.minutes?['Odhad jízdy jedním směrem: '+s.minutes+' min']:[]),
   access('Přístup při nakládce',s.from),access('Přístup při vykládce',s.to),
   'Další služby: '+(s.extras?.join(', ')||'žádné')
  ]:[
@@ -45,6 +46,7 @@ function englishSummary(row){
   ...(manual?[]:Number.isInteger(s.rooms)?['Number of rooms: '+s.rooms,'Vehicle: '+(s.vehicle==='large'?'Large truck':'Van')]:['Scope: '+['Individual items of furniture','Studio / one main room','Two main rooms','Three main rooms','Four or more main rooms','Family house','Office'][s.size],'Amount of furniture: '+['Only some of the furniture','Normally furnished','Heavily furnished'][s.fill]]),
   'Pickup address: '+s.from_address,'Delivery address: '+s.to_address,
   'Distance: '+(s.km===null?(manual?'unknown – to be confirmed':'unknown – estimate excludes transport'):s.km+' km'),
+  ...(s.minutes?['Estimated one-way drive: '+s.minutes+' min']:[]),
   access('Pickup access',s.from),access('Delivery access',s.to),
   'Additional services: '+(s.extras?.map(x=>extraNames[x]||x).join(', ')||'none')
  ]:[
