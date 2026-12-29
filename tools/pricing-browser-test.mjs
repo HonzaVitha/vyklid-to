@@ -38,7 +38,7 @@ try{
  await small.goto(movingUrl(2));await large.goto(movingUrl(3));await clear.goto(origin+'/');
  await clear.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
  await clear.locator('.option[data-type=flat]').click();
- for(const [page,selector,wanted] of [[small,'#result','5100–7300'],[large,'#result','5400–7800'],[clear,'#price','9000–12600']]){
+ for(const [page,selector,wanted] of [[small,'#result','5100–7300'],[large,'#result','5400–7800'],[clear,'#price','8200–11400']]){
   try{await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:10000});}
   catch(e){console.error('TEST before save',selector,wanted,await page.locator(selector).textContent(),errors);throw e;}
  }
@@ -48,7 +48,7 @@ try{
  await clear.locator('#company-job').check();
  assert.equal(await clear.locator('#business-info').isVisible(),true);
  await clear.locator('#carry').evaluate(e=>{e.value='3';e.dispatchEvent(new Event('change'))});
- assert.notEqual((await clear.locator('#price').textContent()).replace(/\s/g,''),'9000–12600Kč');
+ assert.notEqual((await clear.locator('#price').textContent()).replace(/\s/g,''),'8200–11400Kč');
  await clear.locator('#carry').evaluate(e=>{e.value='0';e.dispatchEvent(new Event('change'))});
  assert.equal(await clear.locator('#carry').isVisible(),false);
  assert.equal(await clear.locator('#address').isVisible(),true);
@@ -58,12 +58,14 @@ try{
  assert.equal(await clear.locator("#postcode").inputValue(),"37901");
  await admin.getByLabel('Dodávka (Kč/km)',{exact:true}).fill('25');
  await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).fill('40');
- await admin.getByLabel('Cena za objem (Kč/m³)',{exact:true}).fill('1000');
+ assert.equal(await admin.getByLabel('Odvoz jedním směrem (km)',{exact:true}).inputValue(),'10');
+ assert.equal(await admin.getByLabel('Čas jedním směrem (min)',{exact:true}).inputValue(),'15');
+ await admin.getByLabel('Likvidace odpadu (Kč/m³)',{exact:true}).fill('1000');
  admin.once('dialog',d=>d.accept());await admin.getByRole('button',{name:'Uložit a použít ceník'}).click();
  await admin.getByText('Verze 1 · Změny',{exact:false}).waitFor();
  // Open tabs refresh from the same server after focus, without reload or redeployment.
  for(const p of [small,large,clear])await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
- for(const [page,selector,wanted] of [[small,'#result','5600–8100'],[large,'#result','6000–8600'],[clear,'#price','14600–20300']]){
+ for(const [page,selector,wanted] of [[small,'#result','5600–8100'],[large,'#result','6000–8600'],[clear,'#price','18600–25800']]){
   try{await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:20000});}
   catch(e){console.error('TEST after save',selector,wanted,await page.locator(selector).textContent(),errors);throw e;}
  }
@@ -88,7 +90,7 @@ try{
  admin.once('dialog',d=>d.accept());await admin.getByRole('button',{name:'Uložit a použít ceník'}).click();
  await admin.getByText('Verze 2 · Změny',{exact:false}).waitFor();
  for(const p of [small,large,clear])await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
- for(const [page,selector,wanted] of [[small,'#result','6100–8800'],[large,'#result','7800–11200'],[clear,'#price','14600–20300']]){
+ for(const [page,selector,wanted] of [[small,'#result','6100–8800'],[large,'#result','7800–11200'],[clear,'#price','18000–25100']]){
   await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:20000});
  }
  await small.waitForFunction(()=>document.querySelector('#room-time')?.textContent.includes('1,5 h'));

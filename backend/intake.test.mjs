@@ -668,7 +668,7 @@ test('TEST: saving a new tariff reprices only new inquiries, not old receipts or
  const repeated=await worker.fetch(request({...x,turnstile_token:''}),env);assert.equal(repeated.status,200);assert.equal((await repeated.json()).inquiry_id,accepted.inquiry_id);
  assert.deepEqual(db.sql.prepare('SELECT estimate_min_czk,estimate_max_czk,pricing_version FROM inquiries WHERE id=?').get(accepted.inquiry_id),before);
  const second=await worker.fetch(request(payload({name:'TEST new tariff',email:'new-tariff@example.invalid',phone:'+420 000 000 002'})),env);assert.equal(second.status,201);
- const saved=db.sql.prepare('SELECT estimate_min_czk,pricing_version FROM inquiries WHERE id=?').get((await second.json()).inquiry_id);assert.ok(saved.estimate_min_czk>before.estimate_min_czk);assert.equal(saved.pricing_version,'clearance-v5-r1');
+ const saved=db.sql.prepare('SELECT estimate_min_czk,pricing_version FROM inquiries WHERE id=?').get((await second.json()).inquiry_id);assert.ok(saved.estimate_min_czk>before.estimate_min_czk);assert.equal(saved.pricing_version,'clearance-v6-r1');
  assert.equal(count(db,'inquiries'),2);
 });
 

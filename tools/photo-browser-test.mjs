@@ -51,7 +51,7 @@ async function scenario(i){
   assert.equal(await p.locator('#photo-estimate').count(),0);
   assert.equal(await p.locator('#photo-estimate-unavailable').count(),0);
   await p.getByRole('button',{name:en?'Quote from photos':'Kalkulace z fotografií',exact:true}).click();
-  assert.ok(await p.locator('#manual-photo-mode').isChecked());if(!moving)assert.ok(await p.locator('#clearance-plan').isHidden());
+  assert.ok(await p.locator('#manual-photo-mode').isChecked());if(!moving){assert.ok(await p.locator('#clearance-plan').isHidden());assert.ok(await p.locator('#clearance-breakdown').isHidden());}
   const field=name=>p.locator(moving?'#moving [name="'+name+'"]':'#'+name);
   const picker=p.locator('input[type=file]'),previews=p.locator('.photo-previews img');
   if(count===10){
@@ -124,3 +124,6 @@ try{
  console.log('PASS: 10/10 UI enquiries (5+5), 28 private photos (two enquiries with ten each), 20/20 mock mail deliveries. No AI calls; mail provider mocked; no production requests.');
 }finally{await browser.close();await new Promise(r=>server.close(r));sql.close()}
 
+
+// Verify price edits in a separate disposable SQLite database.
+await import('./pricing-browser-test.mjs');

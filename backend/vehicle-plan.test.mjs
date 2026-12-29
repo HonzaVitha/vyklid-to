@@ -21,7 +21,7 @@ test('TEST automatic vehicle compares all trips, both rates and capacity boundar
  m.roomVolume=1.1;m.smallCapacity=3.3;
  assert.equal(vehiclePlan(3,10,list,'van').trips,1);
 });
-import {clearancePlan} from '../pricing.js';
+import {clearancePlan,clearanceBreakdown} from '../pricing.js';
 test('TEST clearance uses configured volume, fill, capacities and rates without a second transport fee',()=>{
  const list=structuredClone(DEFAULT_PRICE_LIST),{moving:m,clearance:c}=list.config;
  m.smallKm=15;m.largeKm=15;
@@ -31,13 +31,13 @@ test('TEST clearance uses configured volume, fill, capacities and rates without 
  assert.equal(clearancePlan({...flat,quote_mode:'manual_photos'},list),null);
  assert.equal(clearancePlan({service:'moving'},list),null);
  const q=estimate(flat,list);
- m.largeKm=31;
+ m.largeKm=44;
  assert.deepEqual(clearancePlan(flat,list),{volume:15,trips:2,vehicle:'van'});
- assert.deepEqual(estimate(flat,list),q);
+ assert.ok(estimate(flat,list).min_czk>q.min_czk);
  c.volumes.flat[2]=28;c.fill[2]=150;m.smallCapacity=14;m.largeCapacity=42;
  assert.deepEqual(clearancePlan(flat,list),{volume:42,trips:1,vehicle:'large'});
- m.largeKm=45;assert.equal(clearancePlan(flat,list).vehicle,'large');
- m.largeKm=46;assert.equal(clearancePlan(flat,list).vehicle,'van');
+ m.largeKm=70;assert.equal(clearancePlan(flat,list).vehicle,'large');
+ m.largeKm=71;assert.equal(clearancePlan(flat,list).vehicle,'van');
 });
 test('TEST moving charges driver by km, second worker by minutes both ways per trip',()=>{
  const list=DEFAULT_PRICE_LIST,m=list.config.moving;
@@ -56,4 +56,14 @@ test('TEST moving charges driver by km, second worker by minutes both ways per t
  assert.equal(vehiclePlan(2,60,changed,'auto',25).vehicle,'large');
  changed.config.moving.largeKm=39;
  assert.equal(vehiclePlan(2,60,changed,'auto',25).vehicle,'van');
+});
+test('TEST four agreed clearance examples and per-trip disposal model',()=>{
+ for(const [service,size,volume,hours,vehicle,trips,driver,helper,total] of [
+  ['flat',10,10,2,'van',1,340,250,6490],['flat',15,15,3,'large',1,500,250,9100],
+  ['flat',20,20,4,'large',1,500,250,11550],['house',36,36,6,'large',2,1000,500,18700]
+ ]){
+  const x={service,size,fill:1,floor:0,elevator:'none',carry:0};
+  const p=clearanceBreakdown(x);
+  assert.deepEqual([p.volume,p.hours,p.labor,p.vehicle,p.trips,p.driver,p.helper,p.disposal,p.total],[volume,hours,1200*hours,vehicle,trips,driver,helper,250*volume,total]);
+ }
 });

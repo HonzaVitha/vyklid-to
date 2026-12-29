@@ -11,7 +11,7 @@ import {photoEstimateReady,photoRequest,analyzePhotos,verifyPhotoEstimate} from 
 import {mapyReady,mapyRequest,fetchMapy} from './mapy.mjs';
 import {metricsReady,metricEvent,metricStatement,sourceMetricStatement,METRICS_POLICY} from './metrics.mjs';
 import {behaviorReady,BEHAVIOR_POLICY,behaviorEvent,behaviorStatement,storeWeeklyReport} from './behavior.mjs';
-import {clearancePlan,estimate} from '../pricing.js';
+import {clearanceBreakdown,estimate} from '../pricing.js';
 import {deliverNotifications} from './notifications.mjs';
 import {normalizePhone,postcodeError} from '../validation.js';
 import {GUARD_TTL_MS,protectionMode,guardReady,uuid,guardKey,riskReasons} from './intake-guard.mjs';
@@ -240,7 +240,7 @@ export default {
    const voucherBindings=voucher?[voucher.id]:[];
    const id=crypto.randomUUID();
    // Save the derived recommendation outside the customer payload fingerprint.
-   const plan=clearancePlan({service:data.service,...data.scope},priceList);
+   const plan=clearanceBreakdown({service:data.service,...data.scope},priceList);
    const storedScope=plan?{...data.scope,clearancePlan:plan}:data.scope;
    // Inquiry + deduplication alias + both notifications form one atomic D1 transaction.
    await env.DB.batch([

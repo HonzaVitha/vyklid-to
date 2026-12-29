@@ -91,6 +91,11 @@ export const STAFF_JS=String.raw`(function browserApp(){
    if(scope.clearancePlan){
     const p=scope.clearancePlan;
     el('p','Odhadovaný objem: '+p.volume.toLocaleString('cs-CZ')+' m³',panel);
+    if(p.total!=null){
+     const fmt=n=>n.toLocaleString('cs-CZ')+' Kč';
+     el('p','Nájezd '+fmt(p.base)+' · práce ('+p.hours+' h) '+fmt(p.labor)+' · vůz s řidičem ('+p.distance+' km) '+fmt(p.driver)+' · druhý pracovník ('+p.minutes+' min) '+fmt(p.helper)+' · likvidace '+fmt(p.disposal),panel);
+     el('p','Modelová cena včetně případného minima '+fmt(p.total),panel);
+    }
     el('p','Doporučené vozidlo: '+(p.vehicle==='large'?'Velké auto':'Dodávka')+' · počet jízd: '+p.trips,panel);
    }else if(scope.size!==undefined)el('p','Odhadovaný objem: '+scope.size+' m³',panel);
    if(scope.fill!==undefined)el('p','Zaplnění: '+({0.35:'Téměř prázdné',0.65:'Částečně vybavené',1:'Běžné',1.5:'Hodně vybavené',2:'Velmi plné'}[scope.fill]||scope.fill),panel);
@@ -243,16 +248,20 @@ export const STAFF_JS=String.raw`(function browserApp(){
   const rows=(g,obj,fields)=>fields.forEach(([key,label,unit])=>add(g,obj,key,label,unit));
   const array=(g,values,labels,unit)=>labels.forEach((label,i)=>add(g,values,i,label,unit));
   const m=draft.moving,c=draft.clearance;
+  el('p','Obě služby používají stejnou hodinovou sazbu dvojice, kapacity aut, kilometrovné, čas druhého pracovníka při jízdě a násobek trasy.',root);
   rows(section('Stěhování · práce dvou pracovníků'),m,[['base','Nájezd','Kč'],['hourly','Práce dvou pracovníků','Kč/h'],['minimum','Minimální cena','Kč'],['roomHours','Čas na jednu místnost','h'],['roomVolume','Odhad objemu na jednu místnost','m³']]);
-  rows(section('Stěhování · malý a velký vůz'),m,[['helperHourly','Druhý pracovník za jízdy tam i zpět','Kč/h'],['smallCapacity','Kapacita dodávky','m³'],['smallKm','Dodávka','Kč/km'],['largeCapacity','Kapacita velkého auta','m³'],['largeKm','Velké auto','Kč/km'],['roundTrip','Násobek trasy tam a zpět','×']]);
+  rows(section('Obě služby · malý a velký vůz'),m,[['helperHourly','Druhý pracovník za jízdy tam i zpět','Kč/h'],['smallCapacity','Kapacita dodávky','m³'],['smallKm','Dodávka','Kč/km'],['largeCapacity','Kapacita velkého auta','m³'],['largeKm','Velké auto','Kč/km'],['roundTrip','Násobek trasy tam a zpět','×']]);
   rows(section('Stěhování · příplatky za každé patro a rozpětí'),m,[['roomStairs','Bez výtahu za patro','% navíc'],['roomSmallLift','Osobní výtah za patro','% navíc'],['roomLargeLift','Velký výtah za patro','% navíc'],['low','Dolní hranice odhadu','%'],['high','Horní hranice odhadu','%']]);
-  rows(section('Vyklízení · práce a základ'),c,[['base','Základní poplatek','Kč'],['rate','Cena za objem','Kč/m³'],['minimum','Minimální cena','Kč'],['laborShare','Podíl práce pro příplatky','%']]);
+  rows(section('Vyklízení · práce a základ'),c,[['base','Nájezd vyklízení','Kč'],['rate','Likvidace odpadu','Kč/m³'],['haulKm','Odvoz jedním směrem','km'],['haulMinutes','Čas jedním směrem','min'],['minimum','Minimální cena','Kč'],['laborShare','Podíl práce pro příplatky','%']]);
   for(const [key,title,labels] of [
    ['item','Nábytek',['Menší kus','Sedačka / skříň','Několik kusů','Celá místnost']],
    ['flat','Byt',['1+kk','1+1 / 2+kk','2+1 / 3+kk','3+1 / 4+kk','4+1 / 5+kk','5+1 a větší']],
    ['house','Dům',['1–2 místnosti','3–4 místnosti','5–6 místností','7 a více']],
    ['cellar','Sklep / garáž',['Malý sklep','Větší sklep','Garáž','Půda / dvojgaráž']]
-  ])array(section('Vyklízení · '+title),c.volumes[key],labels,'m³');
+  ]){
+   const grid=section('Vyklízení · '+title);
+   labels.forEach((label,i)=>{add(grid,c.volumes[key],i,label,'m³');add(grid,c.hours[key],i,label+' · práce dvojice','h');});
+  }
   array(section('Vyklízení · zaplnění'),c.fill,['Jen několik věcí','Částečně vybaveno','Běžné vybavení','Hodně vybaveno','Přeplněný prostor'],'% objemu');
   rows(section('Vyklízení · přístup a rozpětí'),c,[['stairs','Bez výtahu za patro','% navíc'],['smallLift','Malý výtah','% navíc'],['largeLift','Velký výtah','% navíc'],['low','Dolní hranice odhadu','%'],['high','Horní hranice odhadu','%']]);
   array(section('Vyklízení · přenášení (pokud zadáno)'),c.carry,['Do 10 m','11–30 m','31–60 m','Nad 60 m / nejasné'],'% navíc');
