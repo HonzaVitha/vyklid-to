@@ -94,17 +94,17 @@ test('English preference persists, customer mail is English, operator mail stays
 
 test('English moving summaries describe both access points and extras; invalid language is rejected',()=>{
  assert.throws(()=>normalizeInquiry(payload({language:'de'})),/jazyk/);
- const data=normalizeInquiry(payload({language:'en',service:'moving',size:2,fill:1,km:150,from:{floor:3,lift:0,carry:1},to:{floor:0,lift:2,carry:0},from_address:'TEST pickup',to_address:'TEST delivery',extras:['Balení věcí']}));
+ const data=normalizeInquiry(payload({language:'en',service:'moving',rooms:2,vehicle:'van',km:150,from:{floor:3,lift:0,carry:1},to:{floor:0,lift:2,carry:0},from_address:'TEST pickup',to_address:'TEST delivery',extras:['Balení věcí']}));
  assert.deepEqual(data.scope.from,{floor:3,lift:0});assert.deepEqual(data.scope.to,{floor:0,lift:2});
  const result=inquirySummary({...data,inquiry_id:'TEST-EN',scope_json:JSON.stringify(data.scope),estimate_min_czk:data.quote.min_czk,estimate_max_czk:data.quote.max_czk,preferred_date:data.date,created_at:'2099-01-01',pricing_version:data.quote.pricing_version},'en');
- for(const part of ['Pickup address: TEST pickup','Delivery address: TEST delivery','floor 3','ground floor','150 km','Packing belongings','CZK'])assert.ok(result.includes(part),part);
+ for(const part of ['Pickup address: TEST pickup','Delivery address: TEST delivery','floor 3','ground floor','150 km','Number of rooms: 2','Vehicle: Van','Packing belongings','CZK'])assert.ok(result.includes(part),part);
  assert.doesNotMatch(result,/carrying distance/);
 });
 test('optional email creates only operator notification; moving accepts unknown distance with an estimate',async t=>{
  const db=database();t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
- const x=payload({service:'moving',size:2,fill:1,km:null,from:{floor:2,lift:0,carry:1},to:{floor:0,lift:2,carry:0},from_address:'TEST Třeboň',to_address:'TEST Praha',email:'',extras:['Balení věcí']});
+ const x=payload({service:'moving',rooms:2,vehicle:'large',km:null,from:{floor:2,lift:0,carry:1},to:{floor:0,lift:2,carry:0},from_address:'TEST Třeboň',to_address:'TEST Praha',email:'',extras:['Balení věcí']});
  const response=await worker.fetch(request(x),environment(db));assert.equal(response.status,201);assert.equal(count(db,'notification_outbox'),1);
- const row=db.sql.prepare('SELECT * FROM inquiries').get();assert.ok(row.estimate_min_czk>0);assert.match(row.scope_json,/from_address/);
+ const row=db.sql.prepare('SELECT * FROM inquiries').get();assert.ok(row.estimate_min_czk>0);assert.match(row.scope_json,/from_address/);assert.equal(JSON.parse(row.scope_json).rooms,2);assert.equal(row.pricing_version,'moving-rooms-v2');
 });
 test('origin, body limits, honeypot and Turnstile host/action reject unwanted submissions',async t=>{
  const db=database();t.after(()=>db.sql.close());const env=environment(db);
@@ -211,7 +211,7 @@ test('ten simulated TEST enquiries (five moving, five clearance) commit and rout
  for(let i=0;i<10;i++){
   const n=String(i+1).padStart(2,'0'), [locality,postcode,city]=regions[i%3];
   const service=i<5?'moving':clearance[i-5][0];
-  const scope=i<5?{size:i+1,fill:i%3,km:15+i*40,from:{floor:i,lift:i%3},to:{floor:0,lift:2},from_address:'TEST nakládka '+city,to_address:'TEST vykládka Třeboň',extras:i%2?['Balení věcí']:[]}:
+  const scope=i<5?{rooms:i+1,vehicle:i%2?'large':'van',km:15+i*40,from:{floor:i,lift:i%3},to:{floor:0,lift:2},from_address:'TEST nakládka '+city,to_address:'TEST vykládka Třeboň',extras:i%2?['Balení věcí']:[]}:
     {size:clearance[i-5][1],fill:clearance[i-5][2],floor:i-5,elevator:'small',carry:i%4,address:'TEST vyklízení '+city};
   const x=payload({...scope,service,locality,postcode,name:'TEST '+n,phone:'+420 000 000 '+String(i+1).padStart(3,'0'),email:'test-reg'+n+'@example.com',note:'TEST '+n+' – neprovádět zakázku',language:i===4||i===9?'en':'cs'});
   const response=await worker.fetch(request(x),env);
@@ -260,7 +260,7 @@ test('first-party guard accepts five distinct moving and five clearance TEST enq
  for(let i=0;i<10;i++){
   const n=String(i+1).padStart(2,'0'), [locality,postcode,city]=regions[i%3];
   const service=i<5?'moving':clearance[i-5][0];
-  const scope=i<5?{size:i+1,fill:i%3,km:15+i*40,from:{floor:i,lift:i%3},to:{floor:0,lift:2},from_address:'TEST nakládka '+city,to_address:'TEST vykládka Třeboň',extras:i%2?['Balení věcí']:[]}:
+  const scope=i<5?{rooms:i+1,vehicle:i%2?'large':'van',km:15+i*40,from:{floor:i,lift:i%3},to:{floor:0,lift:2},from_address:'TEST nakládka '+city,to_address:'TEST vykládka Třeboň',extras:i%2?['Balení věcí']:[]}:
     {size:clearance[i-5][1],fill:clearance[i-5][2],floor:i-5,elevator:'small',carry:i%4,address:'TEST vyklízení '+city};
   const guard_token=await newSession(env);clock+=3000;
   const x=payload({...scope,service,locality,postcode,name:'TEST '+n,phone:'+420 000 000 '+String(i+1).padStart(3,'0'),email:'test-guard'+n+'@example.com',note:'TEST '+n+' – neprovádět zakázku',language:i===4||i===9?'en':'cs',turnstile_token:undefined,guard_token});
@@ -378,7 +378,7 @@ test('full TEST chain: 5+5 guard intake, private photos, 20 mocked notifications
  for(let i=0;i<10;i++){
   const n=String(i+1).padStart(2,'0'),moving=i<5;
   const guard_token=await newSession(env);clock+=3000;
-  const x=payload({name:'TEST chain '+n,phone:'+420 000 100 '+String(i+1).padStart(3,'0'),email:'test-chain-'+n+'@example.com',note:'TEST '+n+' – neprovádět zakázku',guard_token,turnstile_token:undefined,photos:i===0||i===5?[TEST_JPEG]:[],analytics_consent:i%2===0,analytics_policy:METRICS_POLICY,analytics_source:i<5?'magazine':'google',...(moving?{service:'moving',size:i+1,fill:i%3,km:10*i,from:{floor:i,lift:i%3},to:{floor:0,lift:2},from_address:'TEST Třeboň',to_address:'TEST Praha'}:{})});
+  const x=payload({name:'TEST chain '+n,phone:'+420 000 100 '+String(i+1).padStart(3,'0'),email:'test-chain-'+n+'@example.com',note:'TEST '+n+' – neprovádět zakázku',guard_token,turnstile_token:undefined,photos:i===0||i===5?[TEST_JPEG]:[],analytics_consent:i%2===0,analytics_policy:METRICS_POLICY,analytics_source:i<5?'magazine':'google',...(moving?{service:'moving',rooms:i+1,vehicle:i%2?'large':'van',km:10*i,from:{floor:i,lift:i%3},to:{floor:0,lift:2},from_address:'TEST Třeboň',to_address:'TEST Praha'}:{})});
   const response=await worker.fetch(request(x),env);assert.equal(response.status,201,n);const accepted=await response.json();assert.equal(accepted.review_pending,false);ids.push(accepted.inquiry_id);
  }
  const mails=[];for(let i=0;i<2;i++)await deliverNotifications(env,async(_url,options)=>{mails.push(JSON.parse(options.body));return Response.json({id:'sim-'+mails.length});});
@@ -611,3 +611,4 @@ test('TEST zero-fee workflow never creates commission, and TEST jobs cannot be o
  assert.equal(count(db,'commission_invoices'),0);
  assert.equal(count(db,'notification_outbox'),0);
 });
+

@@ -81,7 +81,7 @@ if(language==='en'){
 // Optional measurement is gated by consent.js; no vendor is active in preproduction.
 
 function scope(){
- if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',size:pick('size'),fill:pick('fill'),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:value('locality'),extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
+ if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',rooms:Number(value('rooms')),vehicle:value('vehicle'),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:value('locality'),extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
  const service=document.querySelector('.option.active').dataset.type;
  return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:0,combined:false,locality:value('locality'),address:value('address')};
 }
@@ -89,31 +89,45 @@ function allowedService(){const id=moving?'moving':document.querySelector('.opti
 function updateSend(){send.disabled=busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid;if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
 
 if(moving){
- const movingShareFields=['size','fill','km','floor0','lift0','floor1','lift1'];
- const movingShareParams={size:'size',fill:'fill',km:'km',floor0:'f0',lift0:'l0',floor1:'f1',lift1:'l1'};
+ const movingShareFields=['rooms','vehicle','km','floor0','lift0','floor1','lift1'];
+ const movingShareParams={rooms:'rooms',vehicle:'vehicle',km:'km',floor0:'f0',lift0:'l0',floor1:'f1',lift1:'l1'};
  function applyMovingShare(){
-  const params=new URLSearchParams(location.search),hasShare=params.has('size');
-  if(!hasShare)return false;
+  const params=new URLSearchParams(location.search),legacy=!params.has('rooms')&&params.has('size');
+  if(legacy){
+   // Older shared links used ambiguous dwelling categories; restore access/route,
+   // but require the visitor to review the newly suggested room count and vehicle.
+   const oldSize=params.get('size'),oldRooms=[1,1,2,3,4,5,3];
+   if(!/^[0-6]$/.test(oldSize))return false;
+   params.set('rooms',String(oldRooms[Number(oldSize)]));
+   params.set('vehicle',Number(oldSize)>=4?'large':'van');
+  }
+  if(!params.has('rooms'))return false;
   const pending=[];
   for(const name of movingShareFields){
    const input=field(name),candidate=params.get(movingShareParams[name]);
    if(name==='km'&&candidate===null)continue;
    if(candidate===null)return false;
-   if(input.tagName==='SELECT'){
+   if(name==='rooms'||name==='vehicle'){if(![...input.options].some(o=>o.value===candidate))return false;pending.push([input,candidate]);}
+   else if(input.tagName==='SELECT'){
     const optionIndex=Number(candidate);if(!Number.isInteger(optionIndex)||optionIndex<0||optionIndex>=input.options.length)return false;
     pending.push([input,optionIndex]);
    }else{const validation=document.createElement('input');validation.type='number';validation.min=input.min;validation.max=input.max;validation.step=input.step;validation.value=candidate;if(!validation.validity.valid)return false;pending.push([input,candidate]);}
   }
-  for(const [input,candidate] of pending){if(input.tagName==='SELECT')input.selectedIndex=candidate;else input.value=candidate;}
+  for(const [input,candidate] of pending){if(input.tagName==='SELECT'&&typeof candidate==='number')input.selectedIndex=candidate;else input.value=candidate;}
   const allowedExtras=new Set([...form.querySelectorAll('input[name="extras"]')].map(input=>input.value));
   const extras=new Set((params.get('extras')||'').split(',').filter(extra=>allowedExtras.has(extra)));
   form.querySelectorAll('input[name="extras"]').forEach(input=>{input.checked=extras.has(input.value);});
   const locality=params.get('locality');if(locality!==null&&[...field('locality').options].some(option=>option.value===locality))field('locality').value=locality;
-  return true;
+  if(legacy){
+   const note=document.createElement('p');note.className='small';note.setAttribute('role','status');
+   note.textContent=t('Starší odkaz: zkontrolujte počet místností a vozidlo a spočítejte cenu znovu.');
+   field('rooms').closest('label').parentElement.after(note);
+  }
+  return !legacy;
  }
  function movingShareUrl(){
   const url=new URL(location.href);url.search='';url.hash='rozsah';
-  for(const name of movingShareFields){const input=field(name),current=input.tagName==='SELECT'?String(input.selectedIndex):value(name),param=movingShareParams[name];if(current!=='')url.searchParams.set(param,current);}
+  for(const name of movingShareFields){const input=field(name),current=input.tagName==='SELECT'&&!['rooms','vehicle'].includes(name)?String(input.selectedIndex):value(name),param=movingShareParams[name];if(current!=='')url.searchParams.set(param,current);}
   const extras=[...form.querySelectorAll('input[name="extras"]:checked')].map(input=>input.value);
   if(extras.length)url.searchParams.set('extras',extras.join(','));
   const locality=value('locality');if(locality)url.searchParams.set('locality',locality);
@@ -148,7 +162,7 @@ if(moving){
  };
  const openInquiry=()=>{live.hidden=false;contactNames.forEach(name=>field(name).disabled=false);['customer','phone','postcode','privacy'].forEach(name=>field(name).required=true);ensureWidget();event('inquiry_start','moving');};
  onConfigReady=()=>{if(!result.hidden&&quoteValid&&!sharedMovingUrl&&live.hidden)openInquiry();};
- const scopeNames=new Set(['size','fill','km','floor0','lift0','floor1','lift1','extras']);
+ const scopeNames=new Set(['rooms','vehicle','km','floor0','lift0','floor1','lift1','extras']);
  const refreshQuote=e=>{if(!result.hidden&&scopeNames.has(e.target.name)&&!complete)renderQuote();};
  form.addEventListener('input',refreshQuote);form.addEventListener('change',refreshQuote);
  const calculate=e=>{
@@ -185,7 +199,7 @@ async function initialize(){
   if(!response.ok)throw Error();
   const cfg=await response.json();
   if(cfg.photo_estimate_enabled!==true&&!document.getElementById('photo-estimate-unavailable')){
-   const anchor=field(moving?'size':'volume').closest('label');
+   const anchor=field(moving?'rooms':'volume').closest('label');
    const section=document.createElement('section');section.className='intake-extras';section.id='photo-estimate-unavailable';
    const button=document.createElement('button');button.type='button';button.className='cta';button.textContent=t('Kalkulace s fotografií','Photo-based estimate');
    const message=document.createElement('p');message.className='small';message.hidden=true;message.setAttribute('role','status');
@@ -194,14 +208,14 @@ async function initialize(){
   }
   if(cfg.photo_estimate_enabled===true&&!photoControl){
    document.getElementById('photo-estimate-unavailable')?.remove();
-   const anchor=field(moving?'size':'volume').closest('label');
+   const anchor=field(moving?'rooms':'volume').closest('label');
    const photoChanged=()=>{photoAnalysis?.sync();updateSend();};
    photoControl=photoPicker(anchor,photoChanged,true);
    const selectedService=()=>moving?'moving':document.querySelector('.option.active').dataset.type;
    photoAnalysis=photoEstimateTools(photoControl,selectedService,suggestion=>{
-    if(moving){field('size').selectedIndex=suggestion.size;field('fill').selectedIndex=suggestion.fill;}
+    if(moving){field('rooms').value=String(Math.max(1,Math.min(20,Math.ceil(suggestion.volume_m3/8))));}
     else{field('volume').value=String(suggestion.size);field('fill').value=String(suggestion.fill);}
-    field(moving?'size':'volume').dispatchEvent(new Event('change',{bubbles:true}));
+    field(moving?'rooms':'volume').dispatchEvent(new Event('change',{bubbles:true}));
    },updateSend);
    if(!moving)document.querySelectorAll('.option').forEach(button=>button.addEventListener('click',photoChanged));
   }
@@ -301,4 +315,5 @@ const calculator=moving?form:document.getElementById('kalkulace');
 calculator?.addEventListener('change',e=>{if(e.target.matches('select,input[type=checkbox],input[type=number]')&&!e.target.closest(moving?'#moving-live':'#result'))event('estimate_start',currentService());});
 if(moving)send.addEventListener('click',submit);else form.addEventListener('submit',submit);
 initialize();
+
 

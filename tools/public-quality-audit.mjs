@@ -47,7 +47,7 @@ try{
     await p.locator('#volume').selectOption({index:1});
     await p.locator('#floor').selectOption({index:1});
    }else if(path.endsWith('/stehovani')){
-    await p.locator('#moving [name="size"]').selectOption({index:1});
+    await p.locator('#moving [name="rooms"]').selectOption({index:1});
     await p.locator('#moving [name="km"]').fill('20');
    }
    const layout=await p.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,brokenImages:[...document.images].filter(i=>i.complete&&!i.naturalWidth).length,ttfb:Math.round(performance.getEntriesByType('navigation')[0]?.responseStart||0),load:Math.round(performance.getEntriesByType('navigation')[0]?.loadEventEnd||0)}));
@@ -66,3 +66,4 @@ try{
 console.log('QUALITY SUMMARY '+engine+' '+passed+'/'+(pages.length*viewports.length)+' page flows; horizontal overflow '+layoutIssues+'; accessibility findings '+a11yIssues+'; functional errors '+errors);
 for(const [id,count] of issues)console.log('AXE '+id+' '+count);
 if(errors||layoutIssues||a11yIssues)process.exitCode=1;
+

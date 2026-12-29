@@ -188,6 +188,8 @@ export const english={
  'Zjistěte orientační cenu stěhování domácnosti nebo kanceláře. Poptávky přijímáme z celé České republiky. Hlavní zaměření máme v Praze a Jižních Čechách. Možnost realizace, cenu a termín potvrdíme individuálně.':'Get an estimated price for moving a home or office. We accept enquiries from across the Czech Republic, with a focus on Prague and South Bohemia. We will confirm feasibility, price and timing individually.',
  'Zjistit orientační cenu →':'Get an estimate →','Co potřebujete přestěhovat?':'What would you like to move?',
  'Stačí rozsah vybavení a základní údaje o obou místech. Objem v kubících znát nemusíte.':'Select the amount of furniture and tell us about both locations. You do not need to know the volume in cubic metres.',
+ 'Starší odkaz: zkontrolujte počet místností a vozidlo a spočítejte cenu znovu.':'Older link: check the room count and vehicle, then calculate the price again.',
+ 'Vozidlo':'Vehicle','Dodávka (cca 18 m³)':'Van (approx. 18 m³)','Velké auto (cca 44 m³)':'Large truck (approx. 44 m³)','Např. 1+kk = 1, 2+kk = 2, 2+1 = 3, 3+1 = 4. Počítáme s jednou hodinou práce dvou pracovníků na místnost v přízemí.':'Count each separate kitchen as a room. We estimate one hour of work by a two-person crew per room on the ground floor.','Dodávka, přízemí při nakládce i vykládce, trasa 20 km.':'Van, ground floor at pickup and delivery, 20 km route.',
  'Velikost domácnosti':'Size of the move','Jednotlivé kusy nábytku':'Individual items of furniture',
  '1+kk / 1+1':'Studio / one main room','2+kk / 2+1':'Two main rooms','3+kk / 3+1':'Three main rooms','4+kk a větší':'Four or more main rooms','Rodinný dům':'Family house','Kancelář':'Office','Vybavení':'Amount of furniture','Jen část vybavení':'Only some of the furniture',
  'Lokalita nakládky':'Pickup area','Místo nakládky':'Pickup address','Např. Třeboň':'For example: Prague, street and building number',
@@ -390,3 +392,4 @@ export const english={
 ,
 "Zkontrolujte rozsah a přístup do obou míst. Odhad nyní nelze vypočítat.":"Check the scope and access at both locations. The estimate cannot be calculated right now."
 };
+
