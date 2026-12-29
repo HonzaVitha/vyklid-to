@@ -77,8 +77,8 @@ export function routeTools(form,moving){
    if(generation!==routeGeneration||!check.checked)return;
    if(!Number.isInteger(result.km)||result.km<0||result.km>1500)throw Error();
    applyingRoute=true;lastAuto=result.km;km.value=String(result.km);km.dispatchEvent(new Event('input',{bubbles:true}));applyingRoute=false;
-   status.textContent=tr('Délka trasy: ','Route distance: ')+result.km+' km. '+tr('Orientační trasa pro osobní auto; nákladní vůz a přístup potvrdíme individuálně.','Estimated passenger-car route; truck restrictions and access are confirmed individually. You can change the distance.');
-  }catch(e){if(e.name!=='AbortError'&&generation===routeGeneration)status.textContent=tr('Trasu nelze spočítat. Vzdálenost upřesníme při potvrzení zakázky.','Unable to calculate the route. Enter the distance manually.');}
+   status.textContent=tr('Délka trasy: ','Route distance: ')+result.km+' km. '+tr('Orientační trasa pro osobní auto; nákladní vůz a přístup potvrdíme individuálně.','Estimated passenger-car route; truck restrictions and access are confirmed individually.');
+  }catch(e){if(e.name!=='AbortError'&&generation===routeGeneration)status.textContent=tr('Trasu nelze spočítat. Vzdálenost upřesníme při potvrzení zakázky.','Unable to calculate the route. We will confirm the distance when reviewing the job.');}
  }
  for(const input of inputs){
   input.maxLength=160;
