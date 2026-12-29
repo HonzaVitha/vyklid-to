@@ -17,6 +17,7 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run check
+      - run: node tools/check-public-seo.mjs
       - run: node --check tools/preprod-restore-check.mjs && node --check tools/live-browser-acceptance.mjs && node --check tools/preprod-ops-check.mjs && node --check tools/public-quality-audit.mjs && node --check tools/preprod-isolated-ui.mjs
       - name: Install isolated browser test dependencies
         run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
@@ -32,7 +33,7 @@ jobs:
 
   deploy-preproduction:
     needs: validate
-    if: github.repository == 'HonzaVitha/vyklid-to' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.VYRESIME_PREPROD_DEPLOY == 'true' && !(github.event_name == 'push' && (contains(github.event.head_commit.message, '[live-analytics-291226]') || contains(github.event.head_commit.message, '[live-analytics-followup-291226]') || contains(github.event.head_commit.message, '[live-vouchers-291226]') || contains(github.event.head_commit.message, '[live-lead-followups-291226]') || contains(github.event.head_commit.message, '[live-google-portal-291226]') || contains(github.event.head_commit.message, '[live-lead-dashboard-291226]')))
+    if: github.repository == 'HonzaVitha/vyklid-to' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.VYRESIME_PREPROD_DEPLOY == 'true' && !(github.event_name == 'push' && (contains(github.event.head_commit.message, '[live-analytics-291226]') || contains(github.event.head_commit.message, '[live-analytics-followup-291226]') || contains(github.event.head_commit.message, '[live-vouchers-291226]') || contains(github.event.head_commit.message, '[live-lead-followups-291226]') || contains(github.event.head_commit.message, '[live-google-portal-291226]') || contains(github.event.head_commit.message, '[live-lead-dashboard-291226]') || contains(github.event.head_commit.message, '[live-seo-291226]')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
@@ -367,3 +368,30 @@ jobs:
           VYRESIME_PREPROD_DEPLOY: ${{ vars.VYRESIME_PREPROD_DEPLOY }}
           LIVE_DASHBOARD_AUTH: live-lead-dashboard-291226
         run: node tools/live-lead-dashboard-deploy.mjs
+
+  deploy-live-seo:
+    needs: validate
+    if: github.repository == 'HonzaVitha/vyklid-to' && github.ref == 'refs/heads/main' && github.event_name == 'push' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[live-seo-291226]') && vars.VYRESIME_PREPROD_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    concurrency:
+      group: vyresime-live-analytics
+      cancel-in-progress: false
+    environment: vyresime-preproduction
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Deploy exact tested public SEO, without migrations or changed flags
+        env:
+          CLOUDFLARE_MIGRATION_API_TOKEN: ${{ secrets.CLOUDFLARE_MIGRATION_API_TOKEN }}
+          VYRESIME_PREPROD_DEPLOY: ${{ vars.VYRESIME_PREPROD_DEPLOY }}
+          LIVE_SEO_AUTH: live-seo-291226
+        run: node tools/live-seo-deploy.mjs

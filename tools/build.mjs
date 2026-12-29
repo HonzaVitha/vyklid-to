@@ -35,3 +35,6 @@ await writeFile(new URL('agent-info.json',out),JSON.stringify(catalog,null,2));
 console.log('Public assets built from explicit allowlist.');
 
 
+
+import {buildAreas} from './build-areas.mjs';
+await buildAreas(out);
