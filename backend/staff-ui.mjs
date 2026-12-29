@@ -76,7 +76,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
  const serviceName={moving:'Stěhování',clearance:'Vyklízení'},sourceName={popup:'Pop-up',calculator:'Kalkulačka',inquiry:'Poptávka'};
  const stateName={draft:'Koncept',ready:'Připraveno',paused:'Pozastaveno'};let campaignSending=false;
  const pragueDate=s=>{if(!s)return '—';const d=new Date(s.includes('T')?s:s.replace(' ','T')+'Z');return Number.isNaN(+d)?s:new Intl.DateTimeFormat('cs-CZ',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Prague'}).format(d);};
- function selectField(parent,label,options,selected){const l=el('label',label,parent),i=el('select',undefined,l);for(const [v,t] of options){const o=el('option',t,i);o.value=v;}i.value=selected;return i;}
+ function selectField(parent,label,options,selected){const l=el('label',label,parent),i=el('select',undefined,l);i.setAttribute('aria-label',label);for(const [v,t] of options){const o=el('option',t,i);o.value=v;}i.value=selected;return i;}
  let contactFilters={search:'',service:'all',status:'all',offset:0};
  async function showContacts(data){
   const toolbar=el('article',undefined,root);el('h2','Adresář kontaktů',toolbar);
