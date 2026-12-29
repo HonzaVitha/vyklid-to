@@ -82,7 +82,7 @@ const liveRevision=async()=>Number((await sql('SELECT COALESCE(MAX(revision),0) 
 async function getList(host,legacy=false){
  const r=await get(host+'/api/pricing',{redirect:'error'});check(r.ok&&/no-store/i.test(r.headers.get('cache-control')||'')&&!['HIT','STALE','UPDATING','EXPIRED','REVALIDATED'].includes((r.headers.get('cf-cache-status')||'').toUpperCase())&&Number(r.headers.get('age')||0)===0,'Public pricing response not fresh.');
  const list=await r.json();check(Number.isSafeInteger(list.revision)&&list.revision>=0,'Invalid pricing revision.');
- return {revision:list.revision,config:legacy?readStoredPricing(list.config):validatePricing(list.config)};
+ return {revision:list.revision,config:legacy?list.config:validatePricing(list.config)};
 }
 async function verifyPublic(list){
  const path=resolve(root,'backend/public/assets');
@@ -174,9 +174,11 @@ try{
  priorList=await getList(hosts[0],true);
  // Apply only the agreed revision-zero tariff. Never overwrite an admin edit.
  const previous=structuredClone(DEFAULT_PRICE_LIST);
- Object.assign(previous.config.moving,{hourly:850,helperHourly:0,smallKm:15,largeKm:15,roomLargeLift:0});
+ for(const k of ['haulKm','haulMinutes','hours'])delete previous.config.clearance[k];
+ Object.assign(previous.config.clearance,{base:1200,rate:590});
  if(isDeepStrictEqual(priorList,previous))priorList=DEFAULT_PRICE_LIST;
  else if(!priorList.revision)check(isDeepStrictEqual(priorList,DEFAULT_PRICE_LIST),'Unexpected default pricing');
+ else validatePricing(priorList.config);
 
  check(await liveRevision()===priorList.revision,'Concurrent pricing revision before deployment.');
  console.log('Verified exact existing live account, three domains, single Worker and D1. Prior Worker '+before+'. Existing protection and secrets retained.');

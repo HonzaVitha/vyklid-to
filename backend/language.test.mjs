@@ -17,7 +17,7 @@ test('English pages keep working form values, shared assets and explicit languag
 
 test('English validation retains locality and explains mismatched Czech postcodes',()=>{
  assert.equal(translate('Praha 22','en'),'Prague 22');
- assert.equal(translate('3 200–4 500 Kč','en'),'3 200–4 500 CZK');
+ assert.equal(translate('3 400–4 700 Kč','en'),'3 400–4 700 CZK');
  assert.equal(translate('Spočítat cenu vyklízení','en'),'Get a clearance estimate');
  assert.equal(translate('Kde působíme?','en'),'Where do we work?');
  assert.equal(translate('Třeboň','en'),'Třeboň');
@@ -48,7 +48,7 @@ test('moving estimate sharing has Czech and English controls and excludes person
 test('clearance and moving have separate service pages and countrywide enquiry coverage',()=>{
  const home=readFileSync(new URL('../index.html',import.meta.url),'utf8'),moving=readFileSync(new URL('../stehovani.html',import.meta.url),'utf8'),calculator=readFileSync(new URL('../calculator.js',import.meta.url),'utf8');
  assert.match(home,/<title>Vyklízení bytů a domů \| Celá ČR/);
- assert.match(home,/3 200–4 500 Kč/);assert.match(home,/9 800–13 700 Kč/);assert.match(home,/20 200–28 100 Kč/);
+ assert.match(home,/3 400–4 700 Kč/);assert.match(home,/8 200–11 400 Kč/);assert.match(home,/16 800–23 400 Kč/);
  assert.match(home,/Poptávky na vyklízení přijímáme z celé České republiky/);
  assert.match(home,/data-service-link="moving"/);assert.doesNotMatch(home,/id="combined"|Mám zájem také o stěhování/);
  assert.doesNotMatch(home,/data-type="(?:clean|garden|green|rubble)"/);

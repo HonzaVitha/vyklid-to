@@ -17,7 +17,7 @@ const moving=size=>({service:'moving',size,fill:1,km:20,from:{floor:0,lift:0},to
 const clearance={service:'flat',size:15,fill:1,floor:0,elevator:'none',carry:0};
 test('TEST: current default prices and legacy input format',()=>{
  assert.deepEqual(estimate(moving(2)),{min_czk:4900,max_czk:7100,currency:'CZK',pricing_version:'moving-v1',binding:false,vat_status:'unconfirmed',availability:'unverified'});
- assert.deepEqual([estimate(clearance).min_czk,estimate(clearance).max_czk],[9000,12600]);
+ assert.deepEqual([estimate(clearance).min_czk,estimate(clearance).max_czk],[8200,11400]);
  assert.equal(validatePricing(DEFAULT_PRICING),DEFAULT_PRICING);
 });
 test('TEST: permission, origin, validation, audit, revision conflicts, public estimates and separate car rates',async t=>{
@@ -41,12 +41,12 @@ test('TEST: permission, origin, validation, audit, revision conflicts, public es
  }
  assert.equal(estimate(moving(1),latest).min_czk,4400);
  assert.equal(estimate(moving(3),latest).min_czk,7500);
- assert.equal(estimate(clearance,latest).min_czk,14600);
+ assert.equal(estimate(clearance,latest).min_czk,18600);
  assert.equal((await portal(req('/api/portal/pricing',{revision:0,config:DEFAULT_PRICING}),env,admin)).status,409);
  config.clearance.volumes.flat[2]=30;
  assert.equal((await portal(req('/api/portal/pricing',{revision:1,config}),env,admin)).status,201);
  assert.equal(DB.sql.prepare('SELECT count(*) n FROM price_lists').get().n,2);
- assert.equal(estimate(clearance,await activePricing(DB)).min_czk,28100);
+ assert.equal(estimate(clearance,await activePricing(DB)).min_czk,32100);
  assert.ok(suggestPhotoScope('flat',25,await activePricing(DB)).volume_m3>=25);
 });
 test('TEST: a database failure never silently displays default tariff',async()=>{
