@@ -13,25 +13,47 @@ function accessToken(req){
  const matches=(req.headers.get('Cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith('CF_Authorization='));
  return matches.length===1?matches[0].slice('CF_Authorization='.length):null;
 }
-const denyIdentity=stage=>{console.warn('portal-auth-denied',stage);return null;};
-export async function identity(req,env){
- if(env.PORTALS_ENABLED!=='true'||!env.DB||!env.ACCESS_TEAM||!env.ACCESS_AUD)return denyIdentity('configuration');
- if(!/^[a-z0-9-]+$/.test(env.ACCESS_TEAM))return denyIdentity('configuration');
- const token=accessToken(req);if(!token||token.length>12000)return denyIdentity('missing-or-invalid-token');
+// Temporary, non-privileged diagnostic: only the high-level failed check is returned
+// on an expiring TEST challenge. Never disclose tokens, claims, keys, or personal data.
+// This does not bypass Access or the database role check.
+export async function isPortalAuthProbe(req,hash='0f92f4a90383820eca1c99aeb37caf94cf79c2a4f02096fb9496fd2acf26145f',expires=Date.parse('2026-12-29T18:23:21.147Z')){
+ if(req.method!=='GET'||Date.now()>=expires)return false;
+ const u=new URL(req.url);
+ if(u.hostname!=='zvladnem.to'||u.pathname!=='/staff')return false;
+ const marker=u.searchParams.get('auth_probe');
+ if(!marker||!/^[a-f0-9]{48}$/.test(marker)||u.searchParams.getAll('auth_probe').length!==1)return false;
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(marker));
+ return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')===hash;
+}
+export async function identity(req,env,onDeny){
+ const deny=stage=>{console.warn('portal-auth-denied',stage);onDeny?.(stage);return null;};
+ if(env.PORTALS_ENABLED!=='true')return deny('config-disabled');
+ if(!env.DB)return deny('config-db');
+ if(!env.ACCESS_TEAM||!/^[a-z0-9-]+$/.test(env.ACCESS_TEAM))return deny('config-team');
+ if(!env.ACCESS_AUD)return deny('config-audience');
+ const token=accessToken(req);if(!token)return deny('token-missing');
+ if(token.length>12000)return deny('token-length');
  let stage='token-decode';
- try{const [h,p,s,...extra]=token.split('.');if(extra.length||!s)return denyIdentity(stage);
+ try{const [h,p,s,...extra]=token.split('.');if(extra.length||!s)return deny(stage);
  const head=JSON.parse(new TextDecoder().decode(decode(h))),claims=JSON.parse(new TextDecoder().decode(decode(p)));
  const issuer='https://'+env.ACCESS_TEAM+'.cloudflareaccess.com',now=Math.floor(Date.now()/1000);
- stage='token-claims';
- if(head.alg!=='RS256'||typeof head.kid!=='string'||claims.iss!==issuer||!Array.isArray(claims.aud)||!claims.aud.includes(env.ACCESS_AUD)||!Number.isFinite(claims.exp)||claims.exp<=now||!Number.isFinite(claims.iat)||claims.iat>now+60||(claims.nbf!==undefined&&(!Number.isFinite(claims.nbf)||claims.nbf>now))||typeof claims.sub!=='string')return denyIdentity(stage);
- stage='signing-keys';
- const res=await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'error'});if(!res.ok)return denyIdentity(stage);const keys=await res.json();const jwk=keys.keys?.find(k=>k.kid===head.kid&&k.kty==='RSA');if(!jwk)return denyIdentity(stage);
- stage='signature';
- const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(s),new TextEncoder().encode(h+'.'+p)))return denyIdentity(stage);
- stage='database-role';
+ if(head.alg!=='RS256'||typeof head.kid!=='string')return deny('claim-algorithm');
+ if(claims.iss!==issuer)return deny('claim-issuer');
+ if(!Array.isArray(claims.aud)||!claims.aud.includes(env.ACCESS_AUD))return deny('claim-audience');
+ if(!Number.isFinite(claims.exp)||claims.exp<=now||!Number.isFinite(claims.iat)||claims.iat>now+60||(claims.nbf!==undefined&&(!Number.isFinite(claims.nbf)||claims.nbf>now)))return deny('claim-time');
+ if(typeof claims.sub!=='string')return deny('claim-subject');
+ stage='keys-fetch';
+ /* Workers with compatibility_date before 2026-12-22 do not support redirect:'error' without a flag.
+  * Use manual and reject every non-200 response, so redirects are still never followed. */
+ const res=await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'manual'});if(res.status!==200)return deny(stage);
+ stage='keys-decode';const keys=await res.json();const jwk=keys.keys?.find(k=>k.kid===head.kid&&k.kty==='RSA');
+ if(!jwk)return deny('keys-kid');
+ stage='key-import';const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+ stage='signature';if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(s),new TextEncoder().encode(h+'.'+p)))return deny(stage);
+ stage='role-query';
  const actor=await env.DB.prepare("SELECT u.subject,u.role,u.partner_id FROM portal_users u LEFT JOIN partners p ON p.id=u.partner_id WHERE u.subject=? AND u.enabled=1 AND (u.role='admin' OR (u.role='partner' AND p.status='approved' AND p.contract_accepted_at IS NOT NULL))").bind(claims.sub).first();
- return actor||denyIdentity(stage);
- }catch{return denyIdentity(stage)}
+ return actor||deny('role-missing');
+ }catch{return deny(stage)}
 }
 export async function portal(req,env,actorOverride){
  const url=new URL(req.url);const actor=actorOverride||await identity(req,env);if(!actor)return reply({error:'Authentication required'},401);const admin=actor.role==='admin';if(!admin&&actor.role!=='partner')return reply({error:'Forbidden'},403);

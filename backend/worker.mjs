@@ -1,6 +1,6 @@
 import {marketingReady,deliverMarketing,marketingUnsubscribe} from './lead-marketing.mjs';
 import {vouchersReady,voucherApi,deliverVouchers,matchVoucher,eligibleVoucher,VOUCHER_ELIGIBLE_SQL} from './lead-vouchers.mjs';
-import {portal,identity} from './portal.mjs';
+import {portal,identity,isPortalAuthProbe} from './portal.mjs';
 import {STAFF_HTML,STAFF_JS} from './staff-ui.mjs';
 import {normalizePhotos,MAX_PHOTOS,MAX_PHOTO_REQUEST_BYTES} from './photos.mjs';
 import {photoEstimateReady,photoRequest,analyzePhotos,verifyPhotoEstimate} from './photo-estimate.mjs';
@@ -77,7 +77,8 @@ export default {
   if(servicePath!==u.pathname){u.pathname=servicePath;req=new Request(u,req)}
   if(u.pathname.startsWith('/api/portal/'))return portal(req,env);
   if(['/staff','/staff/','/staff.js'].includes(u.pathname)){
-   if(req.method!=='GET'||!await identity(req,env))return json({error:'Přihlášení vyžadováno.'},401);
+   const probe=await isPortalAuthProbe(req);let failure;
+   if(req.method!=='GET'||!await identity(req,env,probe?stage=>{failure=stage}:undefined))return json({error:'Přihlášení vyžadováno.',...(probe&&failure?{diagnostic:failure}:{})},401);
    return new Response(u.pathname.endsWith('.js')?STAFF_JS:STAFF_HTML,{headers:{'Content-Type':u.pathname.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
   if(u.pathname.startsWith('/api/marketing/unsubscribe/'))return marketingUnsubscribe(req,env);
