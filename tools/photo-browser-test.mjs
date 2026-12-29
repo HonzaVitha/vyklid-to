@@ -56,7 +56,7 @@ async function scenario(i){
   await p.locator('#photo-use').click();
   if(moving){
    assert.equal(await field('size').evaluate(e=>e.selectedIndex),quote.suggestion.size);
-   await field('locality').selectOption('trebon');await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka Budějovice');await field('km').fill(String(20+i*10));
+   await field('locality').selectOption('trebon');await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka Budějovice');assert.equal(await field('km').isVisible(),false);
    await p.locator('#moving button.cta').first().click();await p.locator('#moving-live').waitFor();
    await field('customer').fill('TEST PHOTO '+n);await field('postcode').fill('37901');
   }else{

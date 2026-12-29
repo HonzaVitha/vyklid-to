@@ -124,14 +124,15 @@ function init(){
  const en=document.documentElement.lang==='en',t=(cs,english)=>en?english:cs;
  const dialog=document.createElement('dialog');dialog.className='privacy-dialog';dialog.id='privacy-preferences';dialog.setAttribute('aria-labelledby','privacy-choice-title');
  const heading=document.createElement('h2');heading.id='privacy-choice-title';heading.textContent=t('Nastavení soukromí','Privacy settings');
+ const close=document.createElement('button');close.type='button';close.className='privacy-close';close.setAttribute('aria-label',t('Zavřít','Close'));close.textContent='×';close.addEventListener('click',()=>apply(denied()));
  const description=document.createElement('p'),controls=document.createElement('form');controls.method='dialog';
  const essential=document.createElement('p');essential.className='privacy-essential';essential.textContent=t('Nezbytné úložiště – vždy aktivní','Essential storage – always active');
  const option=document.createElement('label');option.className='privacy-option';const box=document.createElement('input');box.type='checkbox';box.name='analytics';
  const caption=document.createElement('span');option.append(box,caption);controls.append(option);
- const marketing=document.createElement('p');marketing.textContent=t('Marketing a reklamní sledování – vypnuto','Marketing and ad tracking – disabled');
+ const marketing=document.createElement('p');marketing.className='small';marketing.textContent=t('Reklamní sledování je vypnuté.','Advertising tracking is off.');
  const message=document.createElement('p');message.className='privacy-choice-message';message.setAttribute('role','status');
  const buttons=document.createElement('div');buttons.className='privacy-actions';
- function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',fn);buttons.append(b);return b;}
+ function button(label,fn,className=''){const b=document.createElement('button');b.type='button';b.textContent=label;if(className)b.className=className;b.addEventListener('click',fn);buttons.append(b);return b;}
  let prompt=null,pageCounted=false;
  function countPage(){if(!pageCounted&&analyticsConsent().analytics_consent){pageCounted=true;emitEvent('page_view',pageService());}}
  function apply(choice){
@@ -142,29 +143,29 @@ function init(){
   }
   prompt?.remove();dialog.close();countPage();
  }
+ button(t('Přijmout vše','Accept all'),()=>apply({analytics:active.analytics,marketing:false}), 'privacy-accept');
  button(t('Pouze nezbytné','Essential only'),()=>apply(denied()));
  const save=button(t('Uložit výběr','Save choices'),()=>apply({analytics:box.checked,marketing:false}));
- button(t('Zavřít','Close'),()=>dialog.close());
  controls.addEventListener('submit',e=>e.preventDefault());
- dialog.append(heading,description,essential,controls,marketing,message,buttons);document.body.append(dialog);
+ dialog.append(close,heading,description,essential,controls,marketing,message,buttons);document.body.append(dialog);
  function refresh(){
   box.disabled=!active.analytics;box.checked=loadChoice()?.analytics===true;save.hidden=!active.analytics;
-  caption.textContent=active.analytics&&detailed(active)?t('Souhlasím se souhrnným měřením návštěv, kroků kalkulačky, vybraných kliknutí, posunu, chyb a obecných kategorií zdroje, regionu služby a šířky obrazovky.','I agree to aggregate measurement of views, calculator steps, selected clicks, scrolling, errors and broad categories of source, service region and screen width.'):active.analytics?t('Souhlasím s anonymními souhrnnými počty návštěv, kroků poptávky a obecných zdrojů návštěv.','I agree to anonymous aggregated counts of page views, enquiry steps and broad traffic sources.'):t('Analytika – momentálně vypnutá','Analytics – currently disabled');
-  description.textContent=active.analytics&&detailed(active)?t('Měření ukládá jen denní souhrnné počty. Bez záznamu obrazovky, přesných adres, kontaktů, obsahu formuláře či identifikátoru návštěvníka. Reklamní sledování je vypnuté.','Measurement stores daily aggregates only. No screen recordings, precise addresses, contacts, form contents or visitor IDs. Advertising tracking is disabled.'):active.analytics?t('Nepovinné měření ukládá pouze denní souhrnné počty včetně obecných kategorií zdroje bez kontaktů, identifikátoru návštěvníka nebo adresy zakázky. Nepoužíváme reklamní sledování.','Optional measurement stores daily aggregate counts including broad source categories, without contacts, a visitor identifier or job addresses. We do not use advertising tracking.'):t('Nezbytné úložiště slouží k bezpečnému fungování formuláře a zapamatování této volby. Nepovinné měření nyní není aktivní.','Essential storage supports secure forms and remembers this setting. Optional measurement is not currently active.');
+  caption.textContent=active.analytics&&detailed(active)?t('Povolit nepovinné souhrnné měření návštěvnosti.','Allow optional aggregate visitor measurement.'):active.analytics?t('Povolit nepovinné souhrnné měření návštěvnosti.','Allow optional aggregate visitor measurement.'):t('Analytika – momentálně vypnutá','Analytics – currently disabled');
+  description.textContent=active.analytics&&detailed(active)?t('Měříme jen souhrnné návštěvy. Reklamní sledování je vypnuté.','We measure aggregate visits only. Advertising tracking is off.'):active.analytics?t('Měříme jen souhrnné návštěvy. Reklamní sledování je vypnuté.','We measure aggregate visits only. Advertising tracking is off.'):t('Nezbytné úložiště slouží k bezpečnému fungování formuláře a zapamatování této volby. Nepovinné měření nyní není aktivní.','Essential storage supports secure forms and remembers this setting. Optional measurement is not currently active.');
  }
  function open(){refresh();message.textContent='';if(!dialog.open)dialog.showModal();}
  for(const trigger of document.querySelectorAll('[data-privacy-settings]'))trigger.addEventListener('click',open);
  window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null){refresh();if(loadChoice())prompt?.remove();countPage();}});
  refresh();
  fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(6000)}).then(r=>r.ok?r.json():null).then(cfg=>{
-  if(cfg?.analytics_enabled!==true||![POLICY_VERSION,DETAILED_POLICY].includes(cfg.analytics_policy))return;
-  active={analytics:true,marketing:false,policy:cfg.analytics_policy};if(detailed(active))observeBehavior();refresh();
+  if(cfg?.analytics_enabled===true&&[POLICY_VERSION,DETAILED_POLICY].includes(cfg.analytics_policy)){active={analytics:true,marketing:false,policy:cfg.analytics_policy};if(detailed(active))observeBehavior();refresh();}
   if(loadChoice()){countPage();return;}
   prompt=document.createElement('aside');prompt.className='privacy-prompt';
-  const text=document.createElement('p');text.textContent=t('Povolíte nám nepovinné souhrnné měření návštěvnosti?','Allow optional aggregate visitor measurement?');
+  const text=document.createElement('p');text.textContent=t('Nezbytné úložiště je vždy aktivní. Povolíte nepovinné souhrnné měření návštěvnosti?','Essential storage is always active. Allow optional aggregate visitor measurement?');
+  const accept=document.createElement('button');accept.type='button';accept.className='privacy-accept';accept.textContent=t('Přijmout vše','Accept all');accept.addEventListener('click',()=>apply({analytics:active.analytics,marketing:false}));
   const reject=document.createElement('button');reject.type='button';reject.textContent=t('Pouze nezbytné','Essential only');reject.addEventListener('click',()=>{if(persistChoice(denied()))prompt.remove();else open();});
   const settings=document.createElement('button');settings.type='button';settings.textContent=t('Nastavení','Settings');settings.addEventListener('click',open);
-  prompt.append(text,reject,settings);document.body.append(prompt);
+  prompt.append(text,accept,reject,settings);document.body.append(prompt);
  }).catch(()=>{});
 }
 if(typeof document!=='undefined')init();
