@@ -1,3 +1,4 @@
+import {marketingReady,isAutomaticCampaign,eligibleMarketingSQL} from './lead-marketing.mjs';
 import {campaigns,CONSENT_VERSION} from './lead-campaigns.mjs';
 
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{
@@ -76,15 +77,19 @@ function normalizedSteps(steps){
  if(sorted.filter(m=>m.day>0).length>4)return null;
  return sorted;
 }
-async function listCampaigns(db){
+async function listCampaigns(env){
+ const db=env.DB,enabled=marketingReady(env);
  const rows=await db.prepare('SELECT id,title,service,language,state,steps_json,revision,updated_at FROM lead_campaign_drafts ORDER BY updated_at DESC,id').all();
- const segments=await db.prepare('SELECT l.service,l.language,count(*) AS total FROM lead_email_contacts l WHERE '+audienceWhere+' GROUP BY l.service,l.language').bind(CONSENT_VERSION).all();
+ const segments=await db.prepare('SELECT l.service,l.language,count(*) AS total FROM lead_email_contacts l WHERE '+(enabled?eligibleMarketingSQL:audienceWhere)+' GROUP BY l.service,l.language').bind(CONSENT_VERSION).all();
  const counts=new Map((segments.results||[]).map(r=>[r.service+'-'+r.language,r.total]));
  const all=new Map(Object.entries(defaultDrafts));
  for(const {steps_json,...row} of rows.results||[])all.set(row.id,{...row,steps:JSON.parse(steps_json)});
- return reply({sending_enabled:false,campaigns:[...all.values()].map(row=>({...row,eligible_contacts:counts.get(row.service+'-'+row.language)||0}))});
+ const delivery=enabled?await db.prepare("SELECT count(*) AS queued,coalesce(sum(sent_at IS NOT NULL),0) AS accepted,coalesce(sum(needs_review=1),0) AS review,coalesce(sum(cancelled_at IS NOT NULL),0) AS cancelled FROM lead_marketing_outbox").first():null;
+ const last_run=enabled?await db.prepare('SELECT hour,checked_at,candidates,accepted,reviewed FROM lead_marketing_runs ORDER BY hour DESC LIMIT 1').first():null;
+ return reply({sending_enabled:enabled,delivery,last_run,campaigns:[...all.values()].map(row=>{const automatic=isAutomaticCampaign(row.id,row.service,row.language);const state=enabled&&automatic&&row.revision===0?'ready':row.state;return {...row,state,automatic,active:enabled&&automatic&&state==='ready',eligible_contacts:automatic?counts.get(row.service+'-'+row.language)||0:0};})});
 }
-async function saveCampaign(db,actor,x){
+async function saveCampaign(env,actor,x){
+ const db=env.DB;
  const steps=normalizedSteps(x.steps),isNew=x.id==null,id=isNew?crypto.randomUUID():x.id;
  if(typeof id!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(id)||!validText(x.title,100,true)||!services.includes(x.service)||!languages.includes(x.language)||!states.includes(x.state)||!Number.isSafeInteger(x.revision)||x.revision<0||!steps)return reply({error:'Invalid campaign'},400);
  if(isNew&&(x.revision!==0||x.state!=='draft'))return reply({error:'New campaigns must be drafts'},400);
@@ -96,7 +101,7 @@ async function saveCampaign(db,actor,x){
  }else{
   result=await db.prepare('UPDATE lead_campaign_drafts SET title=?,state=?,steps_json=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP,updated_by=? WHERE id=? AND revision=? AND service=? AND language=?').bind(x.title.trim(),x.state,JSON.stringify(steps),actor.subject,id,x.revision,x.service,x.language).run();
  }
- return result.meta?.changes===1?reply({id,revision:x.revision+1,state:x.state,sending_enabled:false},isNew?201:200):reply({error:'Campaign changed'},409);
+ return result.meta?.changes===1?reply({id,revision:x.revision+1,state:x.state,sending_enabled:marketingReady(env)},isNew?201:200):reply({error:'Campaign changed'},409);
 }
 // Only the authenticated portal calls this handler. No sender, public contact capture,
 // or consent-grant operation is exposed here. Never allow partner access to these contacts.
@@ -106,7 +111,7 @@ export async function marketingAdmin(req,env,actor){
  try{
   if(req.method==='GET'){
    if(path==='/api/portal/marketing/contacts')return await listContacts(env.DB);
-   if(path==='/api/portal/marketing/campaigns')return await listCampaigns(env.DB);
+   if(path==='/api/portal/marketing/campaigns')return await listCampaigns(env);
    return reply({error:'Not found'},404);
   }
   if(req.method!=='POST')return reply({error:'Method not allowed'},405);
@@ -115,7 +120,7 @@ export async function marketingAdmin(req,env,actor){
   let x;try{x=JSON.parse(raw)}catch{return reply({error:'Invalid JSON'},400)}
   if(!x||typeof x!=='object'||Array.isArray(x))return reply({error:'Invalid data'},400);
   if(path==='/api/portal/marketing/contacts/search')return await listContacts(env.DB,x);
-  if(path==='/api/portal/marketing/campaigns/save')return await saveCampaign(env.DB,actor,x);
+  if(path==='/api/portal/marketing/campaigns/save')return await saveCampaign(env,actor,x);
   if(path==='/api/portal/marketing/contacts/suppress'){
    const email=normalizedEmail(x.email);
    if(!email||!['unsubscribe','bounce','complaint','manual'].includes(x.reason))return reply({error:'Invalid suppression'},400);
