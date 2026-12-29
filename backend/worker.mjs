@@ -1,4 +1,5 @@
-import {CALCULATOR_HTML} from './calculator-html.mjs';
+import * as generatedPages from './calculator-html.mjs';
+const {CALCULATOR_HTML,PUBLIC_BUNDLE={}}=generatedPages;
 import {activePricing} from './price-admin.mjs';
 import {publicSEO,seoControl,seoAssetRequest,seoAssetResponse} from './seo.mjs';
 import {marketingReady,deliverMarketing,marketingUnsubscribe} from './lead-marketing.mjs';
@@ -103,6 +104,14 @@ export default {
    return json(catalog);
   }
   if(!u.pathname.startsWith('/api/')){
+   if(['GET','HEAD'].includes(req.method)&&Object.hasOwn(PUBLIC_BUNDLE,u.pathname)){
+    const css=u.pathname.endsWith('.css');
+    return new Response(req.method==='HEAD'?null:PUBLIC_BUNDLE[u.pathname],{headers:{
+     'Content-Type':css?'text/css; charset=utf-8':'application/javascript; charset=utf-8',
+     'X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex',
+     'Cache-Control':css?'no-cache':'public, max-age=31536000, immutable'
+    }});
+   }
    const filename=({'/':'index.html','/index':'index.html','/index.html':'index.html','/stehovani':'stehovani.html','/stehovani.html':'stehovani.html','/en/':'en/index.html','/en':'en/index.html','/en/index':'en/index.html','/en/index.html':'en/index.html','/en/stehovani':'en/stehovani.html','/en/stehovani.html':'en/stehovani.html'})[u.pathname];
    const bundled=filename&&['GET','HEAD'].includes(req.method)&&Object.hasOwn(CALCULATOR_HTML,filename);
    const res=bundled?new Response(CALCULATOR_HTML[filename],{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}}):await env.ASSETS.fetch(seoAssetRequest(req,originalUrl,seoEnv));
