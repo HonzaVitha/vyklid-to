@@ -60,3 +60,15 @@ Jan požádal o nacenění z fotografií pro obě služby. AI navrhuje pouze vid
 V3 je samostatná volitelná verze first-party souhrnů s novým souhlasem; historická v2 se nemíchá s novými daty. Testy spouštět s `?qa=1` a TEST/REG v kontaktním formuláři. Report je neveřejný pouze pro admina, automatické doporučení pravidly, nikoli generativním modelem. Po přejímce migrace a zabezpečení administrace ověřit dvě reálné servisní UI cesty se souhlasem i odmítnutím, bez testovacích dat v živých souhrnech.
 
 29. 12. 2026: Jan výslovně schválil ostré nasazení a přejímku podrobného měření. Použít oddělený cílový postup [live-analytics-291226], zachovat původní příjem, fotky, portál, ochranu, konfiguraci pošty a noindex. Hodinový cron reportu nesmí spouštět historické automatické mazání fotek ani doručování. Ověřit ruční uložený uzavřený report (idempotentní) v /staff#operations a konfiguraci cronu; skutečný první automatický běh označit jako neověřený, dokud není důkaz.
+
+## 27. 12. 2026 – příprava lead kampaní F2
+
+Jan požádal o samostatné kampaně vyklízení a stěhování: první návštěva, popup po 15 s bez rušení kalkulačky, jednorázový 10% poukaz na 14 dní, e-mail na vyžádání a až čtyři následná obchodní sdělení po samostatném potvrzeném marketingovém souhlasu. CZ/EN texty a izolovaná pravidla viz `backend/lead-campaigns.mjs`; bezpečné napojení a přejímka viz `docs/lead-campaigns.md`. V přípravné větvi nic neposílat a nenabízet neověřenou slevu. Nezvyšovat referenční cenu pouze k vytvoření zdánlivé slevy. Nezasahovat do ostrého příjmu, cen, D1 migrací ani marketingu bez přejímky a schválení; F1 zůstává prioritou. Další kroky evidovat v jediném živém plánu.
+
+
+## 27. 12. 2026 – adresář a správa kampaní
+
+Jan chce všechny shromážděné e-maily a správu kampaní přímo ve stávající chráněné administraci `/staff`. V přípravné větvi využít D1, stávající serverové ověření role admin a CZ UI; partner nesmí získat marketingové kontakty. Poptávky nemají automatický marketingový souhlas. Deduplikace podle normalizovaného e-mailu, vyhledávání v POST body (ne v URL), globální blokace marketingu, před odesláním znovu ověřit oprávněnost. Upravitelný obsah CZ/EN a vlastní koncepty s revizí, náhledem a stavem koncept/připraveno/pozastaveno. Stav připraveno není aktivace. Migrace, veřejný sběr, ověření, kódy, outbox a doručení čekají na schválenou přejímku; žádné skutečné kontakty v repozitáři ani logu. Viz `docs/lead-campaigns.md` a jediný živý plán.
+
+## 29. 12. 2026 – autorizované poukazy
+Jan výslovně požádal dokončit a nasadit sběr e-mailů výměnou za 10% poukaz. Nezdražovat pouze kvůli slevě. Běžnou dohodnutou cenu zadává admin před slevou, server uloží 90 %. Pouze jeden kód na ověřený e-mail, 14 dní, bez marketingové podmínky, propadlé a zneužité kódy odmítnout. Bez souhlasu neměřit; skutečné údaje nevkládat do URL, logů nebo Gitu. TEST adresy patří provozovateli a nejsou součástí marketingového publika. Aktivovat pouze vyžádaný transakční poukaz, ne následné obchodní rozesílky. Přesná větev [live-vouchers-291226] a migrace 0103 jsou schválené pro existující živý Worker; ostatní vlajky, DNS, účet, měření, cron, zákaznické záznamy a noindex neměnit.

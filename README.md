@@ -102,3 +102,15 @@ Připravená verze v3: vlastní souhrny a doporučení v chráněné sekci Provo
 
 ### Live detailed analytics acceptance — 29. 12. 2026
 Authorized live deployment is restricted to the exact existing Zvládnem.to Worker/D1 and explicit merge marker [live-analytics-291226]. Preflight verifies the active version, original bindings, health, noindex, no existing cron, migration history and D1 Time Travel. Only additive 0102, opt-in v3 metrics and hourly report-only cron are introduced; no AI photo estimate, advertisements, DNS, access or mail changes. Rollback restores the prior version and empty trigger configuration without reverting customer records. A report can be created idempotently and verified by the authorized admin in /staff#operations; the hourly trigger catches up the most recent complete Prague week and performs no legacy mail/retention tasks. Current-week TEST summaries remain separate. CI browser smoke tests use ?qa=1, two marked operator-addressed TEST submissions and reject-consent journeys, never real orders or supplier assignment.
+
+## F2 – lead kampaně (přípravná větev)
+
+27. 12. 2026 Jan schválil přípravu dvou servisních kampaní s prvním popupem a jednorázovým 10% poukazem, platným 14 dní. [Kampaně CZ/EN a realizační plán](docs/lead-campaigns.md), [šablony a izolovaná pravidla](backend/lead-campaigns.mjs) a automatické testy jsou připravené. Nejsou napojené do veřejného webu ani odesílání. Další krok: schválit skutečný ceník/podmínky, soukromí, odesílatele a izolované D1/API/outbox napojení, potom ověřit TEST 5+5, doručení a teprve následně schválit aktivaci F2.
+
+
+### Správa e-mailových kampaní (27. 12. 2026)
+
+Připraveny dvě chráněné záložky `/staff`: adresář e-mailů z poptávek a budoucího sběru zájemců (deduplikace, filtry, stav souhlasu, globální blokace marketingu) a koncepty kampaní (CZ/EN, tvorba, úprava, náhled, dny, revize, pozastavení). Aditivní migrace `0103_email_marketing_admin.sql` zatím neaplikována. Lokálně 79/79 testů. Bez veřejného popupu a automatické rozesílky. Přejímka a zbývající napojení viz [lead kampaně](docs/lead-campaigns.md).
+
+## 29. 12. 2026 – poukaz za e-mail, autorizované nasazení
+Integrace původní větve kampaní s aktuální analytikou: CZ/EN 10% poukaz na jednu první způsobilou zakázku, 14 dní, vyžádaný transakční e-mail (Resend), jednorázová guard relace, omezený a idempotentní outbox, potvrzení držitelem kódu, serverové uplatnění v poptávce a výpočet 90 % z běžné dohodnuté ceny při ručním vytvoření zakázky. Běžný ceník se nemění; žádná umělá referenční sleva. Oddělený nezaškrtnutý marketingový souhlas, odvolání, chráněná administrace kontaktů a konceptů, TEST oddělené od publika. Automatické obchodní připomínky dnů 2/4/7/13 zůstávají pozastavené; posílá se pouze vyžádaný poukaz. Nasazení výhradně z přesného otestovaného main s [live-vouchers-291226], aditivní 0103, stávající D1, zajištěná obnovitelnost, zachování hourly report cron, noindex a původních bindingů. Ověřit skutečnou schránku po dvou živých UI TEST zprávách. Starý předprodukční Worker tímto markerem nemigrovat. Viz docs/lead-campaigns.md.

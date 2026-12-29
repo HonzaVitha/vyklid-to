@@ -23,10 +23,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: TEST photo estimates through both real UI forms (isolated SQLite, simulated providers)
         run: node tools/photo-browser-test.mjs
+      - name: TEST 5+5 voucher captures and confirmations (isolated SQLite, simulated mail)
+        run: node tools/voucher-browser-test.mjs
 
   deploy-preproduction:
     needs: validate
-    if: github.repository == 'HonzaVitha/vyklid-to' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.VYRESIME_PREPROD_DEPLOY == 'true' && !(github.event_name == 'push' && (contains(github.event.head_commit.message, '[live-analytics-291226]') || contains(github.event.head_commit.message, '[live-analytics-followup-291226]')))
+    if: github.repository == 'HonzaVitha/vyklid-to' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.VYRESIME_PREPROD_DEPLOY == 'true' && !(github.event_name == 'push' && (contains(github.event.head_commit.message, '[live-analytics-291226]') || contains(github.event.head_commit.message, '[live-analytics-followup-291226]') || contains(github.event.head_commit.message, '[live-vouchers-291226]')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
@@ -242,3 +244,40 @@ jobs:
           CLOUDFLARE_MIGRATION_API_TOKEN: ${{ secrets.CLOUDFLARE_MIGRATION_API_TOKEN }}
           LIVE_ANALYTICS_AUTH: live-analytics-followup-291226
         run: node tools/live-analytics-followup-report.mjs after
+
+
+  deploy-live-vouchers:
+    needs: validate
+    if: github.repository == 'HonzaVitha/vyklid-to' && github.ref == 'refs/heads/main' && github.event_name == 'push' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[live-vouchers-291226]') && vars.VYRESIME_PREPROD_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    concurrency:
+      group: vyresime-live-analytics
+      cancel-in-progress: false
+    environment: vyresime-preproduction
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Deploy exact tested revision with additive voucher migration
+        env:
+          CLOUDFLARE_MIGRATION_API_TOKEN: ${{ secrets.CLOUDFLARE_MIGRATION_API_TOKEN }}
+          VYRESIME_PREPROD_DEPLOY: ${{ vars.VYRESIME_PREPROD_DEPLOY }}
+          LIVE_VOUCHERS_AUTH: live-vouchers-291226
+        run: node tools/live-vouchers-deploy.mjs
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - name: Live TEST voucher submission through both public services
+        run: node tools/voucher-browser-test.mjs --live
+      - name: Check D1 only for this marked TEST batch and mail provider confirmations
+        env:
+          CLOUDFLARE_MIGRATION_API_TOKEN: ${{ secrets.CLOUDFLARE_MIGRATION_API_TOKEN }}
+          LIVE_VOUCHERS_AUTH: live-vouchers-291226
+        run: node tools/live-vouchers-verify.mjs

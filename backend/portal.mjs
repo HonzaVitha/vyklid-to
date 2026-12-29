@@ -1,4 +1,6 @@
 import {behaviorReady,makeReport,storeWeeklyReport,reportStatus} from './behavior.mjs';
+
+import {marketingAdmin} from './marketing-admin.mjs';
 // Server-side portal authorization. Never trust a browser-supplied role.
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'}});
 const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
@@ -18,6 +20,7 @@ export async function identity(req,env){
 export async function portal(req,env,actorOverride){
  const url=new URL(req.url);const actor=actorOverride||await identity(req,env);if(!actor)return reply({error:'Authentication required'},401);const admin=actor.role==='admin';if(!admin&&actor.role!=='partner')return reply({error:'Forbidden'},403);
  const path=url.pathname;
+ if(path.startsWith('/api/portal/marketing/'))return marketingAdmin(req,env,actor);
  try{
  if(req.method==='GET'){
  if(path==='/api/portal/me')return reply({role:actor.role});
@@ -49,12 +52,18 @@ export async function portal(req,env,actorOverride){
   if(!['clear','rejected'].includes(x.decision)||typeof x.evidence!=='string'||x.evidence.trim().length<5||x.evidence.length>500)return reply({error:'Review evidence required'},400);
   const r=await env.DB.batch([
    env.DB.prepare("UPDATE inquiries SET spam_state=? WHERE id=? AND spam_state='review'").bind(x.decision,id),
-   env.DB.prepare("INSERT INTO inquiry_review_events(id,inquiry_id,actor_subject,decision,evidence) SELECT ?,id,?,?,? FROM inquiries WHERE id=? AND spam_state=? AND changes()=1").bind(crypto.randomUUID(),actor.subject,x.decision,x.evidence.trim(),id,x.decision)
+   env.DB.prepare("INSERT INTO inquiry_review_events(id,inquiry_id,actor_subject,decision,evidence) SELECT ?,id,?,?,? FROM inquiries WHERE id=? AND spam_state=? AND changes()=1").bind(crypto.randomUUID(),actor.subject,x.decision,x.evidence.trim(),id,x.decision),
+   ...(env.LEAD_VOUCHERS_ENABLED==='true'&&x.decision==='rejected'?[env.DB.prepare("UPDATE lead_email_contacts SET voucher_inquiry_id=NULL,voucher_redeemed_at=NULL WHERE voucher_inquiry_id=? AND EXISTS(SELECT 1 FROM inquiries WHERE id=? AND spam_state='rejected')").bind(id,id)]:[])
   ]);return r[0].meta?.changes===1?reply({ok:true}):reply({error:'Review conflict'},409)
  }
  if(path==='/api/portal/jobs/create'&&admin){
  if(!Number.isSafeInteger(x.price_czk)||x.price_czk<1||x.price_czk>10000000||!Number.isSafeInteger(x.fee_czk)||x.fee_czk<0||x.fee_czk>x.price_czk)return reply({error:'Invalid price'},400);
- const job=crypto.randomUUID();const r=await env.DB.prepare("INSERT INTO partner_jobs(id,inquiry_id,price_czk,fee_czk) SELECT ?,id,?,? FROM inquiries WHERE id=? AND spam_state='clear' ON CONFLICT(inquiry_id) DO NOTHING").bind(job,x.price_czk,x.fee_czk,id).run();return r.meta?.changes===1?reply({id:job},201):reply({error:'Inquiry missing or already converted'},409)
+ const inquiry=await env.DB.prepare("SELECT scope_json FROM inquiries WHERE id=? AND spam_state='clear'").bind(id).first();
+ if(!inquiry)return reply({error:'Inquiry missing'},409);
+ const scope=JSON.parse(inquiry.scope_json);
+ const finalPrice=scope.voucher?.percent===10?Math.round(x.price_czk*0.9):x.price_czk;
+ if(finalPrice<1||x.fee_czk>finalPrice)return reply({error:'Invalid price after voucher'},400);
+ const job=crypto.randomUUID();const r=await env.DB.prepare("INSERT INTO partner_jobs(id,inquiry_id,price_czk,fee_czk) SELECT ?,id,?,? FROM inquiries WHERE id=? AND spam_state='clear' ON CONFLICT(inquiry_id) DO NOTHING").bind(job,finalPrice,x.fee_czk,id).run();return r.meta?.changes===1?reply({id:job},201):reply({error:'Inquiry missing or already converted'},409)
  }
  if(path==='/api/portal/jobs/offer'&&admin){
  if(typeof x.partner_id!=='string'||x.partner_id.length>80||!Number.isSafeInteger(x.revision)||x.revision<0)return reply({error:'Invalid offer'},400);

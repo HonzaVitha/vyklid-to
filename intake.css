@@ -13,3 +13,17 @@
 #photo-estimate h3{margin:0 0 8px}
 #photo-estimate .extras-button{margin:5px 8px 5px 0}
 #photo-estimate .extras-button:disabled{opacity:.55;cursor:not-allowed}
+
+.voucher-dialog{box-sizing:border-box;width:min(94vw,480px);max-height:90dvh;overflow:auto;border:1px solid #d5dacd;border-radius:16px;background:#fffdf8;color:#284b39;padding:24px;box-shadow:0 12px 36px #15271933}
+.voucher-dialog::backdrop{background:#1c302c88}
+.voucher-dialog h2{margin:0 0 12px;font-size:1.55rem}
+.voucher-dialog p{line-height:1.5}
+.voucher-form{display:grid;gap:12px}
+.voucher-form label:not(.voucher-check){display:grid;gap:6px}
+.voucher-form input[type=email]{box-sizing:border-box;width:100%;padding:12px;border:1px solid #aeb8a9;border-radius:8px;font:inherit}
+.voucher-form .voucher-check{display:flex;align-items:flex-start;gap:9px;font-size:0.93rem;line-height:1.45;flex-wrap:wrap}
+.voucher-check input{width:auto;min-width:16px;height:16px;margin-top:3px}
+.voucher-form small{font-size:.875rem;line-height:1.45}
+.voucher-open{margin:8px 0}
+.voucher-confirm{border:1px solid #9db19f;border-radius:8px;padding:12px;margin:10px 0}
+@media(max-width:600px){.voucher-dialog{margin:auto auto 0;width:100%;max-width:100%;max-height:86dvh;border-radius:16px 16px 0 0;padding:20px}}
