@@ -1,3 +1,4 @@
+import {CALCULATOR_HTML} from './calculator-html.mjs';
 import {activePricing} from './price-admin.mjs';
 import {publicSEO,seoControl,seoAssetRequest,seoAssetResponse} from './seo.mjs';
 import {marketingReady,deliverMarketing,marketingUnsubscribe} from './lead-marketing.mjs';
@@ -102,10 +103,13 @@ export default {
    return json(catalog);
   }
   if(!u.pathname.startsWith('/api/')){
-   const res=await env.ASSETS.fetch(seoAssetRequest(req,originalUrl,seoEnv)),headers=new Headers(res.headers);
+   const filename=({'/':'index.html','/index':'index.html','/index.html':'index.html','/stehovani':'stehovani.html','/stehovani.html':'stehovani.html','/en/':'en/index.html','/en':'en/index.html','/en/index':'en/index.html','/en/index.html':'en/index.html','/en/stehovani':'en/stehovani.html','/en/stehovani.html':'en/stehovani.html'})[u.pathname];
+   const bundled=filename&&['GET','HEAD'].includes(req.method)&&Object.hasOwn(CALCULATOR_HTML,filename);
+   const res=bundled?new Response(CALCULATOR_HTML[filename],{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}}):await env.ASSETS.fetch(seoAssetRequest(req,originalUrl,seoEnv));
+   const headers=new Headers(res.headers);
    headers.set('X-Robots-Tag','noindex');headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','strict-origin-when-cross-origin');headers.set('X-Frame-Options','DENY');headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
    headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://api.mapy.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
-   if(headers.get('Content-Type')?.includes('text/html'))headers.set('Cache-Control','no-cache');
+   if(headers.get('Content-Type')?.includes('text/html'))headers.set('Cache-Control',bundled?'no-store':'no-cache');
    return seoAssetResponse(res,headers,req,originalUrl,seoEnv);
   }
   if(!['/api/inquiries','/api/inquiry-session','/api/estimate','/api/photo-estimate','/api/address-suggest','/api/route','/api/metrics','/api/voucher/request','/api/voucher/confirm','/api/voucher/revoke'].includes(u.pathname))return json({error:'Nenalezeno.'},404);
@@ -254,6 +258,7 @@ export default {
   ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run();await deliverNotifications(env);if(behaviorReady(env)&&new Date(_event?.scheduledTime??Date.now()).getUTCMinutes()===0)try{await storeWeeklyReport(env.DB)}catch{console.error('weekly_behavior_report_failed')}if(env.PHOTOS_ENABLED==='true')await env.DB.prepare("DELETE FROM inquiry_photos WHERE inquiry_id IN (SELECT id FROM inquiries WHERE created_at<datetime('now','-30 days'))").run()})());
  }
 };
+
 
 
 

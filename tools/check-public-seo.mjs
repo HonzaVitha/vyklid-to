@@ -24,3 +24,19 @@ for(const host of SEO_HOSTS)for(const addr of sitemapUrls(host,env)){
 }
 assert.equal(seen.size,235);
 console.log('Verified 235 public canonical URLs and 226 regional service links');
+
+// The deployment must serve exact generated calculator pages without relying on
+// stale canonical-path HTML in the static asset manifest or CDN.
+const {default:worker}=await import('../backend/worker.mjs');
+for(const [url,marker] of [
+ ['https://vyklizeni.zvladnem.to/','id="carry"'],
+ ['https://stehovani.zvladnem.to/stehovani','name="rooms"'],
+ ['https://stehovani.zvladnem.to/stehovani?qa=1','name="rooms"'],
+ ['https://stehovani.zvladnem.to/en/stehovani','name="rooms"']
+]){
+ const r=await worker.fetch(new Request(url),{...env,ASSETS:{fetch:()=>{throw Error('Calculator fell back to mutable asset path');}}});
+ const html=await r.text();
+ assert.equal(r.status,200,url);assert.equal(r.headers.get('Cache-Control'),'no-store',url);
+ assert.ok(html.includes(marker)&&/assets\/modules-[a-f0-9]{20}\/intake\.js/.test(html),url);
+}
+console.log('Verified exact bundled calculator HTML and versioned modules.');
