@@ -1,3 +1,4 @@
+import {leadDashboard} from './lead-dashboard.mjs';
 import {marketingReady,isAutomaticCampaign,eligibleMarketingSQL} from './lead-marketing.mjs';
 import {campaigns,CONSENT_VERSION} from './lead-campaigns.mjs';
 
@@ -110,6 +111,7 @@ export async function marketingAdmin(req,env,actor){
  const url=new URL(req.url),path=url.pathname;
  try{
   if(req.method==='GET'){
+   if(path==='/api/portal/marketing/dashboard'){const days=url.searchParams.get('days')??'30',service=url.searchParams.get('service')??'all';if(!['7','30','90'].includes(days)||!['all','moving','clearance'].includes(service))return reply({error:'Invalid filters'},400);return reply(await leadDashboard(env,Number(days),service));}
    if(path==='/api/portal/marketing/contacts')return await listContacts(env.DB);
    if(path==='/api/portal/marketing/campaigns')return await listCampaigns(env);
    return reply({error:'Not found'},404);
