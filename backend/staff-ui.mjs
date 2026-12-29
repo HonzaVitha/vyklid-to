@@ -274,7 +274,8 @@ export const STAFF_JS=String.raw`(function browserApp(){
     const scope=parseScope(row),from=scope?.from_address||scope?.address||row.postcode||'—',to=scope?.to_address||'—';
     const route=scope&&[scope.address,scope.from_address,scope.to_address].filter(Boolean).join(' → ');
     const state=tab==='review'?'review':row.status||'new',stateLabel=tab==='review'?'Ke kontrole':labels[state]||state;
-    const priceText=tab==='jobs'?money(row.price_czk):Number.isFinite(row.estimate_min_czk)?row.estimate_min_czk.toLocaleString('cs-CZ')+'–'+money(row.estimate_max_czk):'—';
+    const manual=row.pricing_version==='manual-photo-v1';
+    const priceText=tab==='jobs'?money(row.price_czk):manual?'Dle fotografií':Number.isFinite(row.estimate_min_czk)?row.estimate_min_czk.toLocaleString('cs-CZ')+'–'+money(row.estimate_max_czk):'—';
     cell(priceText,'record-row-price');cell(from,'record-row-address record-row-from');cell(to,'record-row-address record-row-to');
     let offers=[];try{offers=JSON.parse(row.open_offers_json||'[]');if(!Array.isArray(offers))offers=[];}catch{}
     let supplier='';
@@ -297,6 +298,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
     el('h2',name,overview);
     el('p',(labels[row.service]||row.service)+' · '+stateLabel+(isTestRecord(row)?' · TEST':''),overview);
     el('p',(tab==='jobs'?'Dohodnutá cena: ':'Odhad: ')+priceText,overview);
+    if(manual&&tab!=='jobs')el('p','Čeká na individuální nacenění z fotografií',overview);
     if(route)el('p',route,overview);
     if(tab==='jobs'){
      el('p','Dodavatel: '+supplier,overview);

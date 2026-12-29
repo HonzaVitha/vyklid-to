@@ -56,6 +56,10 @@ Jan schválil převod pouze Zvládnem.to na nový účet Cloudflare (workers.dev
 
 Jan požádal o nacenění z fotografií pro obě služby. AI navrhuje pouze viditelný objem; cenu vždy počítá společný ceník z potvrzeného nebo ručně upraveného rozsahu, s údaji o přístupu a trase. Bez výslovného souhlasu fotografie analyzovat nelze. Neodesílat adresy, kontakty nebo poznámky do modelu. Zachovat ruční cestu, noindex a vypnutý ostrý příjem; skutečné aktivaci bindingu AI a přejímce patří samostatný krok podle README. Integrační test s maketou modelu a e-mailů není ověřením skutečné přesnosti ani doručení. Nezapisovat modelové odhady jako skutečná měření.
 
+27. 12. 2026: Jan požaduje více fotografií; nový limit je 10 na poptávku v obou službách. Přidávání po dávkách, AI zůstává vypnutá a její dosavadní limit dvou snímků se nerozšiřuje. Migrace 0105 vyžaduje samostatný souhlas a ověření dat před/po, neprovádět v ostré databázi ani bez schválení.
+
+27. 12. 2026 (pozdější rozhodnutí): pouze sběr fotografií 1–10 a individuální nacenění Jan + asistent. AI binding a flag zatím vypnuté. V obou službách volitelná samostatná cesta foto-poptávky bez ceny, množství a automatického odhadu; vyžaduje e-mail a alespoň jednu fotografii. Operátor obdrží přílohy; zákazník jen potvrzení bez nabídky. Nabídku připravit a odeslat až po Janově schválení.
+
 ## Podrobné měření (29. 12. 2026)
 V3 je samostatná volitelná verze first-party souhrnů s novým souhlasem; historická v2 se nemíchá s novými daty. Testy spouštět s `?qa=1` a TEST/REG v kontaktním formuláři. Report je neveřejný pouze pro admina, automatické doporučení pravidly, nikoli generativním modelem. Po přejímce migrace a zabezpečení administrace ověřit dvě reálné servisní UI cesty se souhlasem i odmítnutím, bez testovacích dat v živých souhrnech.
 
@@ -92,6 +96,5 @@ Poptávky i zakázky v `/staff` jsou skutečná tabulka: jeden 44px vysoký řá
 
 Administrace /staff#leads: chráněný přehled pro admina, čas Praha, 7/30/90 dní a filtry služeb. Výsledky skutečných voucherů bez TEST a bez zobrazení provizí, pouze čtecí přístup; oddělené počty TEST, rozlišení potvrzeného souhlasu a převzetí e-mailu poskytovatelem. Nasazení bez změn rolí, migrací nebo rozesílek.
 
-
-## 29. 12. 2026 – stěhování podle místností
-Jan požaduje odstranit volbu vybavenosti ze stěhování; 1 místnost = 1 hodina práce dvou pracovníků, patro/výtah na obou adresách upravuje pouze práci. Počet místností 1–20, nikoli slučování dispozic; samostatná kuchyň se počítá. Výchozí sazby v kandidátovi: dva pracovníci 1 200 Kč/h (Advitha), dodávka 18 Kč/km a velké auto 28 Kč/km (Advitha); zachována dosavadní základní sazba 1 000 Kč, minimum 2 500 Kč a orientační rozpětí 90–130 %. Bez výtahu +20 %/patro, s osobním výtahem +10 %/patro, s velkým výtahem 0 %, navýšení počítáno na polovinu práce na každé adrese. Orientační 8 m³/místnost jen pro odhad počtu jízd. Vše jsou ověřitelné kandidátní hodnoty pro navazující administraci ceníku, nikoli nové schválené obchodní sazby. Stejná logika klient/server, verze moving-rooms-v2, zachování historických poptávek, žádná aktivace AI, bez zásahu do vyklízení. Izolovaná přejímka před nasazením a koordinace s cenovou administrací; ceny vyklízení se nemění.
+## 29. 12. 2026 – výslovné schválení ruční foto-poptávky
+Jan schválil ostré nasazení 1–10 fotografií v obou službách až po aktuální soukromé záloze a izolované obnově. Pouze marker [live-photos-291226] a přesný main po CI, záloha a zkouška 0105 ještě před produkční migrací. Zachovat živé SEO, konfiguraci, souhlasy, portály a cron. V případě nejasností nebo selhání nepokračovat; žádná automatická obnova produkčních dat, žádný placený model. Přejímka 2 skutečné prohlížečové TEST poptávky s deseti syntetickými snímky na operátorovu vlastní schránku a evidence D1/mail; návrh ceny až ručně a po schválení Jana.

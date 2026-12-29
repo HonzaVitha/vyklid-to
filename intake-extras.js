@@ -24,27 +24,28 @@ async function compress(file){
   throw Error(tr('Fotografii se nepodařilo zmenšit.','The photo could not be compressed.'));
  }finally{image?.close?.();if(url)URL.revokeObjectURL(url);}
 }
-export function photoPicker(anchor,onChange,forEstimate=false){
+export function photoPicker(anchor,onChange,forEstimate=false,maxPhotos=2){
  const section=element('fieldset',null,'intake-extras'),legend=element('legend',tr('Fotografie (nepovinné)','Photos (optional)'));
- const label=element('label',tr('Přidat až 2 fotografie','Add up to 2 photos'));
+ const label=element('label',tr('Přidat fotografie (max. ','Add photos (max. ')+maxPhotos+')');
  const input=document.createElement('input');input.type='file';input.accept='image/jpeg,image/png,image/webp';input.multiple=true;input.setAttribute('aria-describedby','photo-guide');label.append(input);
  const guide=element('p',tr('JPG, PNG nebo WebP do 12 MB za kus. Obrázky zmenšíme a odstraníme původní metadata. Nepřikládejte doklady, obličeje ani citlivé údaje. Fotografie odešleme pouze s poptávkou provozovateli.','JPG, PNG or WebP up to 12 MB each. We resize images and remove original metadata. Do not include identity documents, faces or sensitive information. Photos are sent only with your enquiry to the operator.'),'small');guide.id='photo-guide';
  const message=element('p',null,'small');message.setAttribute('role','status');
  const previews=element('div',null,'photo-previews');let photos=[],busy=false,generation=0;
- function render(){previews.replaceChildren();photos.forEach((value,i)=>{const tile=element('div',null,'photo-tile'),img=document.createElement('img');img.src='data:image/jpeg;base64,'+value;img.alt=tr('Fotografie ','Photo ')+(i+1);tile.append(img,button(tr('Odebrat ','Remove ')+(i+1),()=>{photos.splice(i,1);render();onChange();}));previews.append(tile);});}
+ const counter=element('p',null,'small');counter.setAttribute('aria-live','polite');
+ function render(){counter.textContent=photos.length+' / '+maxPhotos+' '+tr('fotografií','photos');previews.replaceChildren();photos.forEach((value,i)=>{const tile=element('div',null,'photo-tile'),img=document.createElement('img');img.src='data:image/jpeg;base64,'+value;img.alt=tr('Fotografie ','Photo ')+(i+1);tile.append(img,button(tr('Odebrat ','Remove ')+(i+1),()=>{if(busy)return;photos.splice(i,1);render();onChange();}));previews.append(tile);});}
  const clear=button(tr('Odebrat všechny','Remove all'),()=>{generation++;busy=false;photos=[];input.value='';input.disabled=false;message.textContent='';render();onChange();});
  input.addEventListener('change',async()=>{
   const files=Array.from(input.files||[]);if(!files.length)return;
-  const current=++generation;photos=[];render();busy=true;input.disabled=true;message.textContent=tr('Připravuji fotografie…','Preparing photos…');onChange();
+  if(files.length+photos.length>maxPhotos){message.textContent=tr('Limit je ','The limit is ')+maxPhotos+tr(' fotografií. Odeberte některé snímky nebo vyberte méně nových.',' photos. Remove some photos or select fewer new ones.');input.value='';return;}
+  const current=++generation;busy=true;input.disabled=true;message.textContent=tr('Připravuji fotografie…','Preparing photos…');onChange();
   try{
-   if(files.length>2)throw Error(tr('Vyberte nejvýše dvě fotografie.','Select no more than two photos.'));
    const next=[];for(const file of files)next.push(await compress(file));if(current!==generation)return;
-   photos=next;message.textContent=tr('Fotografie jsou připravené.','Photos are ready.');render();
-  }catch(e){if(current===generation){photos=[];message.textContent=e.message||tr('Fotografie nelze přiložit.','Unable to attach photos.');}}
+   photos.push(...next);message.textContent=tr('Fotografie jsou připravené.','Photos are ready.');render();
+  }catch(e){if(current===generation){message.textContent=e.message||tr('Fotografie nelze přiložit.','Unable to attach photos.');}}
   finally{if(current===generation){busy=false;input.disabled=false;input.value='';onChange();}}
  });
  if(forEstimate)guide.textContent=tr('JPG, PNG nebo WebP do 12 MB za kus. Obrázky zmenšíme a odstraníme původní metadata. Nepřikládejte doklady, obličeje ani citlivé údaje. Pro analýzu potřebujeme váš samostatný souhlas.','JPG, PNG or WebP up to 12 MB each. We resize images and remove original metadata. Do not include identity documents, faces or sensitive information. Analysis requires your separate consent.');
- section.append(legend,guide,label,message,previews,clear);anchor.after(section);
+ section.append(legend,guide,label,counter,message,previews,clear);render();anchor.after(section);
  return {section,get photos(){return photos.slice()},get busy(){return busy},clear(){generation++;photos=[];busy=false;input.value='';section.remove();}};
 }
 async function request(path,data,signal){
@@ -130,7 +131,7 @@ export function photoEstimateTools(picker,service,apply,onChange){
  consentLabel.append(consent,document.createTextNode(tr(' Souhlasím s jednorázovým předáním fotografií službě Cloudflare Workers AI pro odhad rozsahu. Kontaktní údaje se nepředávají.',' I agree to send the photos to Cloudflare Workers AI once to estimate the scope. Contact details are not sent.')));
  const separate=document.createElement('input');separate.type='checkbox';separate.id='photo-separate';
  const separateLabel=element('label',null,'route-optin');
- separateLabel.append(separate,document.createTextNode(tr(' Každá fotografie zachycuje jiné věci; obsah se nepřekrývá.',' Each photo shows different items with no overlap.')));
+ separateLabel.append(separate,document.createTextNode(tr(' Každá fotografie zachycuje jiné věci; obsah se nepřekrývá. Pokud máte více snímků stejných věcí, použijte ruční kalkulačku a fotografie přiložte.',' Each photo shows different items with no overlap. If photos show the same items, use the standard calculator and attach them instead.')));
  const status=element('p',null,'small');status.id='photo-estimate-status';status.setAttribute('role','status');
  let current=null,applied=null,loading=false,generation=0,last='',controller=null;
  const analyze=button(tr('Odhadnout rozsah z fotek','Estimate the scope from photos'),run);analyze.id='photo-analyze';
@@ -145,8 +146,8 @@ export function photoEstimateTools(picker,service,apply,onChange){
  function sync(){
   const key=service()+'|'+picker.photos.join('|');
   if(key!==last){last=key;invalidate();separate.checked=false;}
-  separateLabel.hidden=picker.photos.length!==2;
-  analyze.disabled=loading||picker.busy||!picker.photos.length||!consent.checked||picker.photos.length===2&&!separate.checked;
+  separateLabel.hidden=picker.photos.length<=1;
+  analyze.disabled=loading||picker.busy||!picker.photos.length||!consent.checked||picker.photos.length>1&&!separate.checked;
   use.disabled=loading||!consent.checked;
  }
  function changed(){invalidate();sync();onChange();}
@@ -157,7 +158,7 @@ export function photoEstimateTools(picker,service,apply,onChange){
   const g=generation;controller=new AbortController();
   status.textContent=tr('Vyhodnocujeme fotografie…','Analysing photos…');
   try{
-   const activeController=controller;const timeout=setTimeout(()=>activeController.abort(),30000);
+   const activeController=controller;const timeout=setTimeout(()=>activeController.abort(),60000);
    let response;try{response=await fetch('/api/photo-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service:service(),photos:picker.photos,photo_ai_consent:true,separate_views:separate.checked}),signal:controller.signal});}finally{clearTimeout(timeout);}
    const data=await response.json();if(g!==generation)return;
    if(!response.ok||!data.suggestion||typeof data.signature!=='string'||!Number.isFinite(data.low_m3)||!Number.isFinite(data.high_m3))throw Error();

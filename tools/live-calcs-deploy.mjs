@@ -38,7 +38,7 @@ const fingerprint=map=>JSON.stringify([...map].map(([k,b])=>[k,b.type,b.type==='
 async function smoke(after,seo=false){
  for(const host of hosts){
   const res=await fetch(host+'/api/health',{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});const h=await res.json().catch(()=>null);
-  check(res.ok&&h?.status==='ok'&&h.inquiries_enabled===true&&h.photos_enabled===true&&h.route_enabled===false&&h.analytics_enabled===true&&h.intake_protection==='guard'&&h.analytics_policy==='2026-12-29-first-party-v3'&&h.photo_estimate_enabled===false&&h.vouchers_enabled===true&&Boolean(h.lead_campaigns_enabled)===after,'Health did not match expected existing feature state.');
+  check(res.ok&&h?.status==='ok'&&h.inquiries_enabled===true&&h.photos_enabled===true&&h.max_photos===10&&h.manual_photo_quote_enabled===true&&h.route_enabled===false&&h.analytics_enabled===true&&h.intake_protection==='guard'&&h.analytics_policy==='2026-12-29-first-party-v3'&&h.photo_estimate_enabled===false&&h.vouchers_enabled===true&&Boolean(h.lead_campaigns_enabled)===after,'Health did not match expected existing feature state.');
   const page=await fetch(host+'/',{redirect:'follow',cache:'no-store',signal:AbortSignal.timeout(15000)});
   check(page.ok&&(seo?/^index, follow$/i:/noindex/i).test(page.headers.get('x-robots-tag')||''),'Public index state incorrect.');
   if(seo){

@@ -5,7 +5,7 @@ import {STAFF_HTML,STAFF_JS} from '../backend/staff-ui.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const origin='https://staff-mobile-test.invalid';
 const inquiry={id:'TEST-mobile-1',status:'new',service:'moving',postcode:'37901',estimate_min_czk:3600,estimate_max_czk:5200,name:'TEST Mobilní záznam',email:'test-mobile-long-address-for-wrapping@example.invalid',phone:'+420000000000',scope_json:JSON.stringify({from_address:'TEST dlouhá adresa pro ověření rozložení',to_address:'TEST druhá adresa',km:20,photo_count:3}),note:'TEST – neprovádět zakázku',timing:'specific',preferred_date:'2099-01-15'};
-const other={...inquiry,id:'example-2',service:'flat',postcode:'11000',name:'Ukázková osoba',email:'example@example.invalid',scope_json:JSON.stringify({address:'Ukázková ulice',voucher:{percent:10}}),note:'Ukázkový záznam, nikdy neprovádět'};
+const other={...inquiry,id:'example-2',service:'flat',postcode:'11000',pricing_version:'manual-photo-v1',estimate_min_czk:null,estimate_max_czk:null,name:'Ukázková osoba',email:'example@example.invalid',scope_json:JSON.stringify({address:'Ukázková ulice',voucher:{percent:10},photo_count:10,quote_mode:'manual_photos'}),note:'Ukázkový záznam, nikdy neprovádět'};
 const job={...inquiry,status:'offered',price_czk:5000,fee_czk:500,revision:0,partner_id:null,open_offers_json:JSON.stringify([{id:'test-partner',company_name:'TEST dodavatel'}])};
 const partner={id:'test-partner',company_name:'TEST dodavatel',company_id:'00000000',status:'approved',contract_accepted_at:'2026-12-27'};
 const contacts={total:1,eligible:0,offset:0,limit:30,contacts:[{email:inquiry.email,services:'moving',sources:'popup',languages:'cs',status:'no_consent',is_test:true,consent:0,last_seen:'2026-12-29 17:00:00'}]};
@@ -43,6 +43,7 @@ try{
   const mobile=width<=700;
   await checkOverflow(page,'initial '+width);
   assert.equal(await page.locator('.record-card').count(),2);
+  const manualCard=page.locator('.record-card').nth(1);assert.equal(await manualCard.locator('.record-row-price').textContent(),'Dle fotografií');await manualCard.locator('.record-row-name').click();assert.ok(await manualCard.getByText('Čeká na individuální nacenění z fotografií',{exact:true}).isVisible());await manualCard.locator('.record-row-name').click();
   assert.equal(await page.locator('.record-badge.test').count(),1);
   assert.equal(await page.locator('table.record-table .record-row').count(),2);
   assert.deepEqual(await page.locator('table.record-table th').allTextContents(),['Jméno','Služba','Odhad ceny','Odkud / adresa','Kam','Změnit stav / detail','Stav','Štítky']);

@@ -50,6 +50,7 @@ async function scenario(i){
   if(!live){
    for(const [width,height] of [[320,568],[360,640],[390,844],[1280,720],[375,330]]){
     await p.setViewportSize({width,height});
+    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
     const dim=await dialog.evaluate(d=>{const x=d.querySelector('.voucher-dismiss'),r=x.getBoundingClientRect();return [d.scrollWidth-d.clientWidth,d.scrollHeight-d.clientHeight,r.top,r.right,r.height]});
     assert.ok(dim[0]<=2&&dim[2]>=0&&dim[3]<=width&&dim[4]>=44,JSON.stringify({width,height,dim}));
     if(height>=640)assert.ok(dim[1]<=2,JSON.stringify({width,height,dim}));
