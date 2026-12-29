@@ -55,3 +55,6 @@ Jan schválil převod pouze Zvládnem.to na nový účet Cloudflare (workers.dev
 ## Fotografické nacenění (27. 12. 2026)
 
 Jan požádal o nacenění z fotografií pro obě služby. AI navrhuje pouze viditelný objem; cenu vždy počítá společný ceník z potvrzeného nebo ručně upraveného rozsahu, s údaji o přístupu a trase. Bez výslovného souhlasu fotografie analyzovat nelze. Neodesílat adresy, kontakty nebo poznámky do modelu. Zachovat ruční cestu, noindex a vypnutý ostrý příjem; skutečné aktivaci bindingu AI a přejímce patří samostatný krok podle README. Integrační test s maketou modelu a e-mailů není ověřením skutečné přesnosti ani doručení. Nezapisovat modelové odhady jako skutečná měření.
+
+## Podrobné měření (29. 12. 2026)
+V3 je samostatná volitelná verze first-party souhrnů s novým souhlasem; historická v2 se nemíchá s novými daty. Testy spouštět s `?qa=1` a TEST/REG v kontaktním formuláři. Report je neveřejný pouze pro admina, automatické doporučení pravidly, nikoli generativním modelem. Po přejímce migrace a zabezpečení administrace ověřit dvě reálné servisní UI cesty se souhlasem i odmítnutím, bez testovacích dat v živých souhrnech.

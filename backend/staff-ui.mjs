@@ -18,7 +18,22 @@ function browserApp(){
  async function show(tab){
   active=tab;root.replaceChildren();status.textContent='Načítám…';
   const data=await api(tab);
-  if(tab==='operations'){const s=data.summary;el('h2','Kontrola provozu',root);el('aside','Karanténa: '+s.review_count+' · E-maily k prověření: '+s.mail_review+' · Zpožděné e-maily: '+s.mail_delayed,root);el('h2','Souhrny návštěvnosti a poptávek podle zdroje (30 dní)',root);table(data.sources,[['day','Den'],['source','Zdroj'],['event','Událost'],['service','Služba'],['total','Počet']]);}
+  if(tab==='operations'){const s=data.summary;el('h2','Kontrola provozu',root);el('aside','Karanténa: '+s.review_count+' · E-maily k prověření: '+s.mail_review+' · Zpožděné e-maily: '+s.mail_delayed,root);if(data.behavior_error)el('aside','Podrobné měření je povolené, ale přehled nelze načíst. Ověřte migraci a stav databáze.',root);else if(!data.behavior_enabled)el('p','Podrobnější měření není aktivní.',root);
+   if(data.behavior){
+    const r=data.behavior,fmt=n=>Number(n||0).toLocaleString('cs-CZ');
+    el('h2','Týdenní vyhodnocení · '+r.start+' až '+r.end+' (konec nezahrnut, Praha)',root);
+    el('p','Pouze výslovně povolené měření. Souhrny nejsou unikátní návštěvníci ani sledované relace; poměry jsou orientační. TEST režim je oddělen. Minulá v2 data nejsou srovnatelná.',root);
+    const events=[['page_view','Zobrazení'],['service_click','Výběr služby'],['estimate_start','Zahájení kalkulace'],['estimate_completed','Dokončení kalkulace'],['inquiry_start','Zahájení poptávky'],['submit_attempt','Pokusy o odeslání'],['generate_lead','Přijetí (se souhlasem)'],['validation_error','Validace'],['submit_error','Chyba odeslání'],['scroll_50','Posun 50 %'],['scroll_90','Posun 90 %'],['engaged_30','Aktivní stránka 30 s']];
+    table(events.map(([e,label])=>({label,now:fmt(r.total[e]),previous:fmt(r.previous[e]),qa:fmt(r.qa[e])})),[['label','Událost'],['now','Poslední celý týden'],['previous','Předchozí týden'],['qa','Pouze TEST']]);
+    el('h2','Skutečný provoz (nezávisle na souhlasu)',root);
+    table([['Přijaté poptávky',r.business.inquiries],['Vytvořené zakázky',r.business.jobs_created],['Dokončené zakázky',r.business.jobs_completed],['Evidovaná provize (Kč, nikoli inkaso)',r.business.commission_recorded]].map(([label,total])=>({label,total:fmt(total)})),[['label','Ukazatel'],['total','Počet / Kč']]);
+    el('h2','Co zlepšit',root);
+    for(const x of r.suggestions){const a=el('article',undefined,root);el('p',x.text,a);el('small',x.evidence,a);}
+    for(const [key,title] of [['service','Služba'],['source','Zdroj'],['region','Region poptávané služby (nikoli poloha návštěvníka)'],['screen','Šířka obrazovky (nikoli typ zařízení)']]){
+     el('h2',title,root);table(r[key].map(x=>({...x,[key]:labels[x[key]]||x[key]})),[[key,title],['page_view','Zobrazení'],['estimate_completed','Kalkulace'],['inquiry_start','Poptávky zahájeny'],['generate_lead','Přijetí'],['submit_error','Chyby odeslání']]);
+    }
+   }
+   el('h2','Starší souhrny v2 podle zdroje (30 dní, mohou obsahovat TEST)',root);table(data.sources,[['day','Den'],['source','Zdroj'],['event','Událost'],['service','Služba'],['total','Počet']]);}
   else if(tab==='partners'){table(data.partners,[['company_name','Dodavatel'],['company_id','IČO'],['status','Stav'],['contract_accepted_at','Smlouva']]);}
   else if(tab==='invoices'){el('p','Pouze evidence podkladů. Žádné automatické vystavování faktur ani převody peněz.',root);table(data.invoices.map(x=>({...x,fee_czk:money(x.fee_czk),status:labels[x.status]||x.status})),[['job_id','Zakázka'],['fee_czk','Provize'],['status','Stav'],['invoice_number','Číslo faktury']]);}
   else{

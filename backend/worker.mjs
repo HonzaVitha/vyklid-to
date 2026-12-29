@@ -4,6 +4,7 @@ import {normalizePhotos} from './photos.mjs';
 import {photoEstimateReady,photoRequest,analyzePhotos,verifyPhotoEstimate} from './photo-estimate.mjs';
 import {mapyReady,mapyRequest,fetchMapy} from './mapy.mjs';
 import {metricsReady,metricEvent,metricStatement,sourceMetricStatement,METRICS_POLICY} from './metrics.mjs';
+import {behaviorReady,BEHAVIOR_POLICY,behaviorEvent,behaviorStatement,storeWeeklyReport} from './behavior.mjs';
 import {estimate} from '../pricing.js';
 import {deliverNotifications} from './notifications.mjs';
 import {normalizePhone,postcodeError} from '../validation.js';
@@ -67,7 +68,7 @@ export default {
    if(req.method!=='GET'||!await identity(req,env))return json({error:'Přihlášení vyžadováno.'},401);
    return new Response(u.pathname.endsWith('.js')?STAFF_JS:STAFF_HTML,{headers:{'Content-Type':u.pathname.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
-  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,services:[...liveServices],photos_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:METRICS_POLICY});
+  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,services:[...liveServices],photos_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:behaviorReady(env)?BEHAVIOR_POLICY:METRICS_POLICY});
   if(u.pathname==='/agent-info.json'){
    const catalog=await (await env.ASSETS.fetch(req)).json();
    const enabled=ready(env);
@@ -138,12 +139,14 @@ export default {
   }
   if(u.pathname==='/api/metrics'){
    if(!metricsReady(env))return json({error:'Měření není aktivní.'},503);
-   const item=metricEvent(x);if(!item)return json({error:'Neplatná událost.'},400);
+   const detailed=behaviorReady(env);
+   const item=detailed?behaviorEvent(x):metricEvent(x);if(!item)return json({error:'Neplatná událost.'},400);
    try{
     const hour=Math.floor(Date.now()/3600000),ip=req.headers.get('CF-Connecting-IP')||'unknown';
     const bucket=await guardKey(env.INTAKE_GUARD_SECRET||env.TURNSTILE_SECRET,'metrics',ip+'|'+hour);
     if(!await limit(env.DB,'metrics:'+bucket,60)||!await limit(env.DB,'metrics:global:'+hour,1000))return json({accepted:false},429);
-    await env.DB.batch([metricStatement(env.DB,item.event,item.service),sourceMetricStatement(env.DB,item.event,item.service,x.analytics_source)]);return json({accepted:true});
+    if(detailed)await behaviorStatement(env.DB,item).run();
+     else await env.DB.batch([metricStatement(env.DB,item.event,item.service),sourceMetricStatement(env.DB,item.event,item.service,x.analytics_source)]);return json({accepted:true});
    }catch{return json({accepted:false},503)}
   }
   if(!ready(env))return json({error:'Příjem poptávek nyní není dostupný. Zkuste to prosím později.'},503);
@@ -205,15 +208,17 @@ export default {
    const saved=await env.DB.prepare('SELECT r.inquiry_id,r.payload_hash,i.spam_state FROM intake_requests r JOIN inquiries i ON i.id=r.inquiry_id WHERE r.request_key=?').bind(x.request_key).first();
    if(!saved||saved.payload_hash!==payloadHash)return json({error:'Údaje se změnily. Obnovte odeslání.'},409);
    // Only the newly inserted inquiry is a conversion; measurement failure never rejects it.
-   if(saved.inquiry_id===id&&saved.spam_state==='clear'&&metricsReady(env)&&x.analytics_consent===true&&x.analytics_policy===METRICS_POLICY){
-    try{await env.DB.batch([metricStatement(env.DB,'generate_lead',data.service,id),sourceMetricStatement(env.DB,'generate_lead',data.service,x.analytics_source,id)])}catch{console.error('aggregate_metric_failed')}
+   if(saved.inquiry_id===id&&saved.spam_state==='clear'&&metricsReady(env)&&x.analytics_consent===true){
+    try{if(behaviorReady(env)){const item=behaviorEvent(x,data);if(item)await behaviorStatement(env.DB,item).run();}
+    else if(x.analytics_policy===METRICS_POLICY)await env.DB.batch([metricStatement(env.DB,'generate_lead',data.service,id),sourceMetricStatement(env.DB,'generate_lead',data.service,x.analytics_source,id)]);
+    }catch{console.error('aggregate_metric_failed')}
    }
    if(ctx)ctx.waitUntil(deliverNotifications(env).catch(()=>console.error('notification_delivery_failed')));
    return json({accepted:true,inquiry_id:saved.inquiry_id,new_inquiry:saved.inquiry_id===id,review_pending:saved.spam_state!=='clear'},saved.inquiry_id===id?201:200);
   }catch{return json({error:'Přijetí poptávky se nepodařilo potvrdit. Zkuste odeslání znovu se stejnými údaji.'},503)}
  },
  async scheduled(_event,env,ctx){
-  ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run();await deliverNotifications(env);if(env.PHOTOS_ENABLED==='true')await env.DB.prepare("DELETE FROM inquiry_photos WHERE inquiry_id IN (SELECT id FROM inquiries WHERE created_at<datetime('now','-30 days'))").run()})());
+  ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run();await deliverNotifications(env);if(behaviorReady(env)&&new Date(_event?.scheduledTime??Date.now()).getUTCMinutes()===0)try{await storeWeeklyReport(env.DB)}catch{console.error('weekly_behavior_report_failed')}if(env.PHOTOS_ENABLED==='true')await env.DB.prepare("DELETE FROM inquiry_photos WHERE inquiry_id IN (SELECT id FROM inquiries WHERE created_at<datetime('now','-30 days'))").run()})());
  }
 };
 
