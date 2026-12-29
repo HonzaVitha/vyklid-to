@@ -20,7 +20,7 @@ export async function testRoad(p,list){
  await verify(142);
  await p.locator('.route-add').click();assert.equal(await km.inputValue(),'');
  await choose('.route-stop input','Panska Ceske Budejovice');await verify(176);
- await p.locator('.route-add').click();
+ await p.locator('.route-add').click();assert.equal(await stops.count(),2);
  await choose('.route-stop input','Husovo namesti Tabor');await verify(181);
  await p.locator('[name=vehicle]').selectOption('large');await verify(181,'large');
  await stops.last().locator('.route-remove').click();await verify(176,'large');

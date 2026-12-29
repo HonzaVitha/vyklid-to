@@ -62,7 +62,7 @@ function suggest(input,postal){
     for(const row of rows){
      const b=el('button','adr-choice',row.address);b.type='button';b.tabIndex=-1;b.id=list.id+'-'+list.children.length;b.setAttribute('role','option');
      b.onmousedown=e=>e.preventDefault();
-     b.onclick=()=>{close();input.value=row.address;chosen.set(input,row);input.dispatchEvent(new Event("chosen-address",{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));if(postal){postal.value=auto=row.zip;postal.closest('label').hidden=true;postal.dispatchEvent(new Event('input',{bubbles:true}))}input.focus()};
+     b.onclick=()=>{close();input.value=row.address;chosen.set(input,row);input.dispatchEvent(new Event("chosen-address",{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));if(postal){postal.value=auto=row.zip;postal.closest('label').hidden=true;postal.dispatchEvent(new Event('input',{bubbles:true}))}input.focus();input.blur()};
      list.append(b);
     }
     if(!rows.length)list.textContent=tr('Doplňte ulici i obec, případně adresu vepište ručně.','Include street and town or enter manually.');
