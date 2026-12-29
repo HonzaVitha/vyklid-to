@@ -27,3 +27,5 @@
 .voucher-open{margin:8px 0}
 .voucher-confirm{border:1px solid #9db19f;border-radius:8px;padding:12px;margin:10px 0}
 @media(max-width:600px){.voucher-dialog{margin:auto auto 0;width:100%;max-width:100%;max-height:86dvh;border-radius:16px 16px 0 0;padding:20px}}
+
+.photo-quote-toggle{background:#304d3f;color:#fff;border-color:#304d3f;margin:6px 0 10px}.photo-quote-toggle:hover{background:#253e31}.photo-quote-toggle:focus-visible{outline:2px solid #253e31;outline-offset:3px}

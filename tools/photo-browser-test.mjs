@@ -45,7 +45,7 @@ async function scenario(i){
   await p.goto(site+(en?'/en':'')+(moving?'/stehovani.html':'/'));
   const prompt=p.locator('.privacy-prompt');await prompt.getByRole('button',{name:en?'Essential only':'Pouze nezbytné',exact:true}).click();
   if(!moving)await p.locator('.option[data-type="'+service+'"]').click();
-  await p.locator('#manual-photo-mode').waitFor();
+  await p.locator('#manual-photo-mode').waitFor({state:'attached'});
   assert.equal(await p.locator('#photo-estimate').count(),0);
   assert.equal(await p.locator('#photo-estimate-unavailable').count(),0);
   await p.getByRole('button',{name:en?'Quote from photos':'Kalkulace s fotografií',exact:true}).click();
@@ -72,7 +72,7 @@ async function scenario(i){
   if(moving){
    assert.ok(await field('size').isHidden());
    await field('locality').selectOption('trebon');await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka Budějovice');assert.equal(await field('km').isVisible(),false);
-   await p.locator('#moving button.cta').first().click();await p.locator('#moving-live').waitFor();
+   await p.getByRole('button',{name:en?'Continue to enquiry':'Pokračovat k poptávce',exact:true}).click();await p.locator('#moving-live').waitFor();
    assert.match(await p.locator('#result').textContent(),/individuální nabídku pošleme e-mailem|individual quote by email/);
    await field('customer').fill('TEST PHOTO '+n);await field('postcode').fill('37901');
   }else{
