@@ -1,3 +1,4 @@
+import {vouchersReady,voucherApi,deliverVouchers,matchVoucher,eligibleVoucher,VOUCHER_ELIGIBLE_SQL} from './lead-vouchers.mjs';
 import {portal,identity} from './portal.mjs';
 import {STAFF_HTML,STAFF_JS} from './staff-ui.mjs';
 import {normalizePhotos} from './photos.mjs';
@@ -68,7 +69,7 @@ export default {
    if(req.method!=='GET'||!await identity(req,env))return json({error:'Přihlášení vyžadováno.'},401);
    return new Response(u.pathname.endsWith('.js')?STAFF_JS:STAFF_HTML,{headers:{'Content-Type':u.pathname.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
-  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,services:[...liveServices],photos_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:behaviorReady(env)?BEHAVIOR_POLICY:METRICS_POLICY});
+  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,vouchers_enabled:vouchersReady(env),services:[...liveServices],photos_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:behaviorReady(env)?BEHAVIOR_POLICY:METRICS_POLICY});
   if(u.pathname==='/agent-info.json'){
    const catalog=await (await env.ASSETS.fetch(req)).json();
    const enabled=ready(env);
@@ -90,7 +91,7 @@ export default {
    if(headers.get('Content-Type')?.includes('text/html'))headers.set('Cache-Control','no-cache');
    return new Response(res.body,{status:res.status,headers});
   }
-  if(!['/api/inquiries','/api/inquiry-session','/api/estimate','/api/photo-estimate','/api/address-suggest','/api/route','/api/metrics'].includes(u.pathname))return json({error:'Nenalezeno.'},404);
+  if(!['/api/inquiries','/api/inquiry-session','/api/estimate','/api/photo-estimate','/api/address-suggest','/api/route','/api/metrics','/api/voucher/request','/api/voucher/confirm','/api/voucher/revoke'].includes(u.pathname))return json({error:'Nenalezeno.'},404);
   if(req.method!=='POST')return json({error:'Použijte POST.'},405,{Allow:'POST'});
   if(req.headers.get('Origin')!==u.origin)return json({error:'Nepovolený původ požadavku.'},403);
   if(!req.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'Je vyžadován JSON.'},415);
@@ -102,6 +103,7 @@ export default {
    x=JSON.parse(await new Blob(chunks).text());
    if(!x||typeof x!=='object'||Array.isArray(x))throw Error();
   }catch{return json({error:'Neplatný požadavek.'},400)}
+  if(u.pathname.startsWith('/api/voucher/'))return voucherApi(req,env,ctx,x);
   if(u.pathname==='/api/inquiry-session'){
    if(!ready(env)||!guardReady(env))return json({error:'Příjem poptávek nyní není dostupný. Zkuste to prosím později.'},503);
    try{
@@ -155,6 +157,12 @@ export default {
   let data,photos;
   try{data=normalizeInquiry(x);photos=normalizePhotos(x.photos,photosReady(env));if(photos.length)data.scope.photo_count=photos.length;const analysis=await verifyPhotoEstimate(x.photo_estimate,data.service,photos,env);if(analysis)data.scope.photo_estimate=analysis;}catch(e){return json({error:e.message},400)}
   try{
+   let voucher=null;
+   if(x.voucher_code){
+    voucher=await matchVoucher(env,x.voucher_code,data.email,data.service);
+    if(!voucher)return json({error:x.language==='en'?'Invalid voucher or email. Remove the code to continue without it.':'Neplatný poukaz nebo e-mail. Kód můžete odstranit a pokračovat bez slevy.'},400);
+    data.scope.voucher={id:voucher.id,percent:10};
+   }
    // Changing the UI language must not create another job or invalidate an otherwise identical retry.
    const fingerprintData={...data,scope:{...data.scope}};delete fingerprintData.scope.language;
    if(photos.length)fingerprintData.photo_hashes=await Promise.all(photos.map(hash));
@@ -162,6 +170,7 @@ export default {
    // A retry after a lost response returns the existing record even if its proof/session was consumed.
    const previous=await env.DB.prepare('SELECT r.inquiry_id,r.payload_hash,i.spam_state FROM intake_requests r JOIN inquiries i ON i.id=r.inquiry_id WHERE r.request_key=?').bind(x.request_key).first();
    if(previous){if(previous.payload_hash!==payloadHash)return json({error:'Údaje se změnily. Obnovte odeslání.'},409);return json({accepted:true,inquiry_id:previous.inquiry_id,new_inquiry:false,review_pending:previous.spam_state!=='clear'})}
+   if(voucher&&!await eligibleVoucher(env,voucher.id))return json({error:x.language==='en'?'Voucher expired or already used.':'Poukaz vypršel nebo již byl využit.'},409);
    const ip=req.headers.get('CF-Connecting-IP')||'unknown',hour=Math.floor(Date.now()/3600000);
    const own=protectionMode(env)==='guard';
    let tokenHash=null,reasons=[],now=Date.now();
@@ -195,11 +204,14 @@ export default {
    const spamState=reasons.length?'review':'clear';
    const gate=own?' AND EXISTS(SELECT 1 FROM intake_guard_sessions WHERE token_hash=? AND request_key=?)':'';
    const bindings=own?[tokenHash,x.request_key]:[];
+   const voucherGate=voucher?' AND EXISTS(SELECT 1 FROM lead_email_contacts l WHERE l.id=? AND '+VOUCHER_ELIGIBLE_SQL+')':'';
+   const voucherBindings=voucher?[voucher.id]:[];
    const id=crypto.randomUUID();
    // Inquiry + deduplication alias + both notifications form one atomic D1 transaction.
    await env.DB.batch([
     ...(own?[env.DB.prepare('UPDATE intake_guard_sessions SET request_key=? WHERE token_hash=? AND host=? AND expires_ms>=? AND request_key IS NULL').bind(x.request_key,tokenHash,u.hostname,now)]:[]),
-    env.DB.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,email,timing,preferred_date,note,attribution_json,marketing_consent,payload_hash,fingerprint,privacy_version,spam_state,spam_reasons) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM inquiries WHERE fingerprint=? AND created_at>=datetime('now','-15 minutes'))" + gate + " ON CONFLICT(request_key) DO NOTHING").bind(id,x.request_key,data.service,data.postcode,JSON.stringify(data.scope),data.quote.min_czk,data.quote.max_czk,data.quote.pricing_version,data.name,data.phone,data.email||null,data.timing,data.date,data.note||null,'{}',payloadHash,payloadHash,PRIVACY_VERSION,spamState,JSON.stringify(reasons),payloadHash,...bindings),
+    env.DB.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,email,timing,preferred_date,note,attribution_json,marketing_consent,payload_hash,fingerprint,privacy_version,spam_state,spam_reasons) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM inquiries WHERE fingerprint=? AND created_at>=datetime('now','-15 minutes'))" + gate + voucherGate + " ON CONFLICT(request_key) DO NOTHING").bind(id,x.request_key,data.service,data.postcode,JSON.stringify(data.scope),data.quote.min_czk,data.quote.max_czk,data.quote.pricing_version,data.name,data.phone,data.email||null,data.timing,data.date,data.note||null,'{}',payloadHash,payloadHash,PRIVACY_VERSION,spamState,JSON.stringify(reasons),payloadHash,...bindings,...voucherBindings),
+    ...(voucher?[env.DB.prepare("UPDATE lead_email_contacts SET verified_at=COALESCE(verified_at,CURRENT_TIMESTAMP),voucher_redeemed_at=CURRENT_TIMESTAMP,voucher_inquiry_id=? WHERE id=? AND EXISTS(SELECT 1 FROM inquiries WHERE id=?)").bind(id,voucher.id,id)]:[]),
     env.DB.prepare("INSERT INTO intake_requests(request_key,inquiry_id,payload_hash) SELECT ?,id,? FROM inquiries WHERE (request_key=? OR (fingerprint=? AND created_at>=datetime('now','-15 minutes')))" + gate + " ORDER BY created_at DESC LIMIT 1 ON CONFLICT(request_key) DO NOTHING").bind(x.request_key,payloadHash,x.request_key,payloadHash,...bindings),
     env.DB.prepare("INSERT INTO notification_outbox(inquiry_id,kind) SELECT r.inquiry_id,'operator' FROM intake_requests r JOIN inquiries i ON i.id=r.inquiry_id WHERE r.request_key=? AND i.spam_state='clear' ON CONFLICT(inquiry_id,kind) DO NOTHING").bind(x.request_key),
     env.DB.prepare("INSERT INTO notification_outbox(inquiry_id,kind) SELECT r.inquiry_id,'customer' FROM intake_requests r JOIN inquiries i ON i.id=r.inquiry_id WHERE r.request_key=? AND i.spam_state='clear' AND i.email IS NOT NULL AND i.email<>'' ON CONFLICT(inquiry_id,kind) DO NOTHING").bind(x.request_key),
@@ -219,7 +231,7 @@ export default {
  },
  async scheduled(_event,env,ctx){
   // Dedicated analytics trigger must not activate unrelated legacy cleanup or mail retries.
-  if(_event?.cron==='0 * * * *'){if(behaviorReady(env))ctx.waitUntil(storeWeeklyReport(env.DB));return;}
+  if(_event?.cron==='0 * * * *'){if(behaviorReady(env))ctx.waitUntil(storeWeeklyReport(env.DB));if(vouchersReady(env))ctx.waitUntil((async()=>{await deliverVouchers(env);await env.DB.prepare("DELETE FROM lead_email_contacts WHERE verified_at IS NULL AND voucher_inquiry_id IS NULL AND created_at<datetime('now','-30 days')").run()})());return;}
   ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run();await deliverNotifications(env);if(behaviorReady(env)&&new Date(_event?.scheduledTime??Date.now()).getUTCMinutes()===0)try{await storeWeeklyReport(env.DB)}catch{console.error('weekly_behavior_report_failed')}if(env.PHOTOS_ENABLED==='true')await env.DB.prepare("DELETE FROM inquiry_photos WHERE inquiry_id IN (SELECT id FROM inquiries WHERE created_at<datetime('now','-30 days'))").run()})());
  }
 };

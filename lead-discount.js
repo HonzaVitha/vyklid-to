@@ -1,0 +1,71 @@
+import {language} from './i18n.js';
+const en=language==='en',tr=(cs,eng)=>en?eng:cs;
+const node=(tag,text,attrs={})=>{const el=document.createElement(tag);if(text)el.textContent=text;for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el;};
+const post=async(path,data)=>{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error(String(r.status));return r.json();};
+export function initDiscount({moving,form,live,send}){
+ if(document.getElementById('voucher-code'))return document.getElementById('voucher-code');
+ const service=moving?'moving':'clearance',privacy=en?'/en/privacy.html':'/privacy.html';
+ const code=node('input','',{id:'voucher-code',name:'voucher_code',type:'text',maxlength:'70',autocomplete:'off',spellcheck:'false'});
+ const label=node('label',tr('Slevový kód (nepovinný)','Voucher code (optional)'));label.append(code);
+ const hint=node('small',tr('Platný poukaz odečteme ze skutečné dohodnuté ceny.','A valid voucher is deducted from the ordinary agreed price.'));
+ label.append(hint);
+ const emailField=form.querySelector('input[type=email]');
+ emailField.closest('label').after(label);
+ const button=node('button',tr('Získat 10% slevu e-mailem','Get 10% off by email'),{type:'button',class:'extras-button voucher-open'});
+ const anchor=moving?form.querySelector('button[type=button].cta')||send:document.getElementById('next');
+ // An inline alternative stays accessible even if the timed invitation is dismissed.
+ anchor.after(button);
+ const dialog=node('dialog','',{class:'voucher-dialog','aria-labelledby':'voucher-title'});
+ const title=node('h2',moving?tr('Stěhujete se? Ušetřete 10 %.','Moving? Save 10%.'):tr('Potřebujete vyklidit? Ušetřete 10 %.','Clearing a property? Save 10%.'),{id:'voucher-title'});
+ const desc=node('p',tr('Získejte jednorázový poukaz na první způsobilou zakázku. Platí 14 dní od vystavení, bez závazku.','Get a one-time voucher for your first eligible job. Valid for 14 days from issue, without commitment.'));
+ const f=node('form','',{class:'voucher-form'}),email=node('input','',{type:'email',required:'',maxlength:'254',autocomplete:'email',id:'voucher-email'}),emailLabel=node('label',tr('E-mail','Email'));emailLabel.append(email);
+ const hp=node('input','',{name:'website',type:'text',tabindex:'-1',autocomplete:'off',hidden:'','aria-hidden':'true'});
+ const checkbox=(txt,required=false)=>{const l=node('label','',{class:'voucher-check'}),i=node('input','',{type:'checkbox'});i.required=required;l.append(i,document.createTextNode(txt));return [l,i];};
+ const [privacyLabel,ack]=checkbox(tr('Seznámil/a jsem se s informacemi o zpracování údajů.','I have read the privacy information.'),true);
+ privacyLabel.append(' ',node('a',tr('Informace o soukromí','Privacy information'),{href:privacy,target:'_blank',rel:'noopener'}));
+ const [consentLabel,consent]=checkbox(tr('Chci dostávat tipy a obchodní sdělení Zvládnem.to k této službě (nejvýše 4 během 14 dní). Souhlas mohu kdykoli odvolat.','I want up to four marketing emails from Zvládnem.to about this service over 14 days. I can withdraw consent at any time.'));
+ const conditions=node('small',tr('10 % ze skutečné běžné dohodnuté ceny; jeden poukaz na e-mail, bez kombinace, poptávku odešlete před koncem platnosti. Realizace může být později. Cena a termín se potvrzují individuálně. Souhlas s marketingem není podmínkou.','10% off the ordinary agreed price; one voucher per email, cannot be combined. Send the enquiry before expiry; the job may take place later. Price and availability are confirmed individually. Marketing consent is optional.'));
+ const submit=node('button',tr('Poslat poukaz','Send voucher'),{type:'submit',class:'cta'}),close=node('button',tr('Pokračovat bez slevy','Continue without discount'),{type:'button',class:'extras-button'}),status=node('p','',{role:'status','aria-live':'polite'});
+ f.append(emailLabel,hp,privacyLabel,consentLabel,conditions,submit,close,status);dialog.append(title,desc,f);document.body.append(dialog);
+ let source='popup',sessionPromise=null,shown=false,requested=false,busy=false;
+ const loadSession=()=>{sessionPromise=post('/api/inquiry-session',{}).then(s=>({token:s.token,at:Date.now()})).catch(()=>null);return sessionPromise;};
+ function open(reason){
+  if(dialog.open||document.querySelector('.privacy-dialog[open]'))return;
+  source=reason;shown=true;if(emailField.value&&!email.value)email.value=emailField.value;status.textContent='';dialog.showModal();
+  loadSession();
+ }
+ close.addEventListener('click',()=>dialog.close());
+ button.addEventListener('click',()=>open('calculator'));
+ f.addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;busy=true;submit.disabled=true;
+  status.textContent=tr('Odesíláme…','Sending…');
+  try{
+   let session=await(sessionPromise||loadSession());if(!session)session=await loadSession();
+   if(!session)throw Error();
+   await new Promise(resolve=>setTimeout(resolve,Math.max(0,2200-(Date.now()-session.at))));
+   await post('/api/voucher/request',{email:email.value,service,language,source,privacy_ack:ack.checked,marketing_consent:consent.checked,website:hp.value,guard_token:session.token,qa:new URLSearchParams(location.search).get('qa')==='1'});
+   requested=true;status.textContent=tr('Pokud je adresa způsobilá, poukaz odešleme. Zkontrolujte schránku i spam. Kód využijete v poptávce.','If your address is eligible, we will send your voucher. Check your inbox and spam folder. Use the code in your enquiry.');
+   close.textContent=tr('Zavřít','Close');
+  }catch{status.textContent=tr('Nepodařilo se potvrdit odeslání. Zkuste to později.','We could not confirm submission. Please try again later.');loadSession();}
+  finally{busy=false;submit.disabled=requested;}
+ });
+ // Possession of the emailed code is the proof; do not activate it on a GET or auto-click.
+ const fromMail=location.hash.match(/^#voucher=(ZV-[0-9a-f]{32}-[0-9a-f]{32})$/i);
+ if(fromMail){
+  code.value=fromMail[1];history.replaceState(null,'',location.pathname+location.search);
+  shown=true;
+  const panel=node('section','',{class:'voucher-confirm'});
+  panel.append(node('h3',tr('Váš poukaz na 10 %','Your 10% voucher')));
+  const [confirmLabel,confirmMarketing]=checkbox(tr('Potvrzuji, že chci obchodní sdělení, pokud jsem si je vyžádal/a.','I confirm marketing emails if I requested them.'));
+  const confirm=node('button',tr('Potvrdit poukaz','Confirm voucher'),{type:'button',class:'cta'}),revoke=node('button',tr('Odvolat marketingový souhlas','Withdraw marketing consent'),{type:'button',class:'extras-button'}),notice=node('p','',{role:'status'});
+  const action=async(path)=>{confirm.disabled=revoke.disabled=true;try{const r=await post(path,{code:code.value,service,marketing_confirm:confirmMarketing.checked});notice.textContent=r.revoked?tr('Marketingový souhlas odvolán. Poukaz zůstává platný podle podmínek.','Marketing consent withdrawn. Voucher remains subject to its terms.'):tr('Poukaz potvrzen. Zadejte stejný e-mail v poptávce. Platnost do ','Voucher confirmed. Use the same email for your enquiry. Expires ')+new Date(r.expires_at).toLocaleString(en?'en-GB':'cs-CZ',{timeZone:'Europe/Prague'});}catch{notice.textContent=tr('Poukaz nelze potvrdit. Zkontrolujte platnost nebo kontaktujte nás.','Voucher could not be confirmed. Check expiry or contact us.');}finally{confirm.disabled=revoke.disabled=false;}};
+  confirm.addEventListener('click',()=>action('/api/voucher/confirm'));revoke.addEventListener('click',()=>action('/api/voucher/revoke'));
+  panel.append(confirmLabel,confirm,revoke,notice);button.after(panel);
+ }
+ // No analytics identifiers, persistent marketing cookies or exit-tracking.
+ const started=Date.now();const tick=setInterval(()=>{
+  if(shown||Date.now()-started>90000){clearInterval(tick);return;}
+  if(Date.now()-started>=15000&&document.visibilityState==='visible'&&!document.querySelector('dialog[open],.privacy-prompt')&&!form.contains(document.activeElement)&&!(moving?!live.hidden:form.style.display==='block'))open('popup');
+ },1000);
+ return code;
+}

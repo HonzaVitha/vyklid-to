@@ -1,3 +1,4 @@
+import {initDiscount} from './lead-discount.js';
 import {translate as t,language,numberLocale} from './i18n.js';
 import {estimate} from './pricing.js';
 import {emitEvent as event,emitDetailedEvent,analyticsConsent} from './consent.js';
@@ -201,7 +202,7 @@ async function initialize(){
   const privacy=new URL(cfg.privacy_url,location.origin);
   if(privacy.origin!==location.origin)throw Error();
   if(cfg.intake_protection==='turnstile')await loadVerificationScript();
-  config=cfg;widgetElement.hidden=cfg.intake_protection==='guard';
+  config=cfg;if(cfg.vouchers_enabled===true)initDiscount({moving,form,live,send});widgetElement.hidden=cfg.intake_protection==='guard';
   if(cfg.photos_enabled===true&&!photoControl)photoControl=photoPicker(field('note').closest('label'),updateSend);
   if(cfg.route_enabled===true&&!routeControl){routeTools(form,moving);routeControl=true;}
   privacyLink.href=language==='en'?new URL('/en/privacy.html',location.origin).href:privacy.href;consent.required=true;
@@ -268,6 +269,7 @@ async function submit(e){
  if(!token){event('submit_error',currentService());status(t('Počkejte prosím na dokončení ověření proti spamu.'),'error');return;}
  if(!consent.checked){event('validation_error',currentService());status(t('Potvrďte seznámení s informacemi o zpracování údajů.'),'error');consent.focus();return;}
  const payload={...scope(),language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:value('note'),timing:moving?['asap','week','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked').value,privacy_ack:true,privacy_version:config.privacy_version,website:form.elements.website.value};
+ const code=document.getElementById('voucher-code')?.value.trim();if(code)payload.voucher_code=code;
  if(config.photos_enabled===true&&photoControl?.photos.length){payload.photos=photoControl.photos;if(photoAnalysis?.applied)payload.photo_estimate=photoAnalysis.applied;}
  Object.assign(payload,analyticsConsent());
  payload.date=payload.timing==='specific'?value('date'):null;

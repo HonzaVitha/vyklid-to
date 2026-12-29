@@ -527,6 +527,157 @@
           }
         }
       }
+    },
+    "/api/portal/marketing/contacts": {
+      "get": {
+        "operationId": "marketingContacts",
+        "summary": "List deduplicated email contacts (paged, no automatic consent)",
+        "description": "Required role admin only. No sending or consent grant. POST requires a same-origin JSON request.",
+        "x-required-role": "admin",
+        "x-action-risk": "read",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Migration or temporary backend unavailable"
+          }
+        }
+      }
+    },
+    "/api/portal/marketing/contacts/search": {
+      "post": {
+        "operationId": "marketingContactsSearch",
+        "summary": "Filter or paginate contacts using a JSON body (not a URL query)",
+        "description": "Required role admin only. No sending or consent grant. POST requires a same-origin JSON request.",
+        "x-required-role": "admin",
+        "x-action-risk": "read",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Migration or temporary backend unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/portal/marketing/contacts/suppress": {
+      "post": {
+        "operationId": "marketingContactsSuppress",
+        "summary": "Suppress marketing to an existing email, without affecting inquiry notifications",
+        "description": "Required role admin only. No sending or consent grant. POST requires a same-origin JSON request.",
+        "x-required-role": "admin",
+        "x-action-risk": "write",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Migration or temporary backend unavailable"
+          },
+          "409": {
+            "description": "Conflict or stale revision"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/portal/marketing/campaigns": {
+      "get": {
+        "operationId": "marketingCampaigns",
+        "summary": "List draft campaign templates and eligible planning audiences",
+        "description": "Required role admin only. No sending or consent grant. POST requires a same-origin JSON request.",
+        "x-required-role": "admin",
+        "x-action-risk": "read",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Migration or temporary backend unavailable"
+          }
+        }
+      }
+    },
+    "/api/portal/marketing/campaigns/save": {
+      "post": {
+        "operationId": "marketingCampaignsSave",
+        "summary": "Create or update a revision-guarded campaign draft; does not activate or send",
+        "description": "Required role admin only. No sending or consent grant. POST requires a same-origin JSON request.",
+        "x-required-role": "admin",
+        "x-action-risk": "write",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Migration or temporary backend unavailable"
+          },
+          "409": {
+            "description": "Conflict or stale revision"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

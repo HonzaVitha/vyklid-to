@@ -1,6 +1,6 @@
 // Protected HTML and script are served by the Worker only after verifying Access identity.
 export const STAFF_HTML=`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Zakázky | Zvládnem.to</title><style>
-:root{font:16px system-ui;color:#192f27;background:#f6f5ed}*{box-sizing:border-box}body{margin:0}header{background:#173e32;color:white;padding:1rem max(1rem,calc((100vw - 1060px)/2));font-size:1.2rem;font-weight:700}main{max-width:1060px;margin:auto;padding:1rem}h1{font-size:1.6rem}h2{font-size:1.2rem}nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}article{background:white;border:1px solid #d5ddd1;border-radius:12px;padding:1rem;margin:.75rem 0;overflow-wrap:anywhere}button,input,select,textarea{font:inherit;border:1px solid #79988b;border-radius:7px;padding:.65rem;max-width:100%}button{background:#215d47;color:white;cursor:pointer}button:disabled{opacity:.5}button.secondary{color:#215d47;background:white}label{display:block;margin:.5rem 0}input,select,textarea{display:block;width:100%;margin-top:.25rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}p{line-height:1.5}#status{min-height:1.5rem}small{color:#526a5f}aside{background:#fff4d7;padding:.75rem;border-radius:8px}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;padding:.45rem;border-bottom:1px solid #ddd}section{overflow:auto}button:focus-visible{outline:3px solid #bb8b21}</style></head>
+:root{font:16px system-ui;color:#192f27;background:#f6f5ed}*{box-sizing:border-box}body{margin:0}header{background:#173e32;color:white;padding:1rem max(1rem,calc((100vw - 1060px)/2));font-size:1.2rem;font-weight:700}main{max-width:1060px;margin:auto;padding:1rem}h1{font-size:1.6rem}h2{font-size:1.2rem}nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}article{background:white;border:1px solid #d5ddd1;border-radius:12px;padding:1rem;margin:.75rem 0;overflow-wrap:anywhere}button,input,select,textarea{font:inherit;border:1px solid #79988b;border-radius:7px;padding:.65rem;max-width:100%}button{background:#215d47;color:white;cursor:pointer}button:disabled{opacity:.5}button.secondary{color:#215d47;background:white}label{display:block;margin:.5rem 0}input,select,textarea{display:block;width:100%;margin-top:.25rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}p{line-height:1.5}#status{min-height:1.5rem}small{color:#526a5f}aside{background:#fff4d7;padding:.75rem;border-radius:8px}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;padding:.45rem;border-bottom:1px solid #ddd}section{overflow:auto}button:focus-visible{outline:3px solid #bb8b21}article button{margin:.25rem .25rem .25rem 0}article p{margin:.5rem 0}td p{margin:0 0 .25rem}textarea{resize:vertical}td button{white-space:normal}</style></head>
 <body><header>Zvládnem.to · Zakázky</header><main><h1 id="title">Přehled</h1><p id="status" role="status">Ověřuji přihlášení…</p><nav id="nav" aria-label="Sekce"></nav><section id="content"></section></main><script src="/staff.js" defer></script></body></html>`;
 function browserApp(){
  'use strict';
@@ -15,10 +15,92 @@ function browserApp(){
  function field(parent,label,kind='text'){const l=el('label',label,parent),i=el(kind==='textarea'?'textarea':'input',undefined,l);if(kind!=='textarea')i.type=kind;i.required=true;return i;}
  function detail(parent,row){el('p',[row.name,row.phone,row.email].filter(Boolean).join(' · '),parent);if(row.scope_json){try{const s=JSON.parse(row.scope_json);el('p',[s.address,s.from_address,s.to_address].filter(Boolean).join(' → '),parent);el('pre',JSON.stringify(s,null,2),parent);}catch{el('p','Rozsah nelze načíst.',parent);}}if(row.note)el('p',row.note,parent);}
  function table(rows,fields){const t=el('table',undefined,root),head=el('tr',undefined,el('thead',undefined,t));fields.forEach(([_,title])=>el('th',title,head));const body=el('tbody',undefined,t);for(const row of rows){const tr=el('tr',undefined,body);for(const [k] of fields)el('td',row[k]??'—',tr);}}
+ const contactStatus={eligible:'Způsobilý pro pilot',converted:'Podaná poptávka – zastavit připomínky',suppressed:'Zakázaná rozesílka',review:'Karanténa',unverified:'Neověřený e-mail',no_consent:'Mimo aktivní segment / bez souhlasu'};
+ const serviceName={moving:'Stěhování',clearance:'Vyklízení'},sourceName={popup:'Pop-up',calculator:'Kalkulačka',inquiry:'Poptávka'};
+ const stateName={draft:'Koncept',ready:'Připraveno k přejímce',paused:'Pozastaveno'};
+ const pragueDate=s=>{if(!s)return '—';const d=new Date(s.includes('T')?s:s.replace(' ','T')+'Z');return Number.isNaN(+d)?s:new Intl.DateTimeFormat('cs-CZ',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Prague'}).format(d);};
+ function selectField(parent,label,options,selected){const l=el('label',label,parent),i=el('select',undefined,l);for(const [v,t] of options){const o=el('option',t,i);o.value=v;}i.value=selected;return i;}
+ let contactFilters={search:'',service:'all',status:'all',offset:0};
+ async function showContacts(data){
+  const toolbar=el('article',undefined,root);el('h2','Adresář kontaktů',toolbar);
+  if(data.vouchers){const v=data.vouchers;el('aside','Poukazy (bez TEST): žádosti '+v.requested+' · potvrzeno poskytovatelem '+v.sent+' · ověřeno '+v.verified+' · uplatněno '+v.redeemed+' · e-maily ke kontrole '+v.delivery_review,toolbar);}
+  el('p','E-maily z přijatých poptávek a žádostí o poukaz; stejná adresa je uvedena jednou. Souhlas s poptávkou není marketingový souhlas.',toolbar);
+  const search=field(toolbar,'Hledat e-mail','search');search.required=false;search.value=contactFilters.search;search.maxLength=254;
+  const service=selectField(toolbar,'Služba',[['all','Všechny'],...Object.entries(serviceName)],contactFilters.service);
+  const state=selectField(toolbar,'Stav',[['all','Všechny'],...Object.entries(contactStatus)],contactFilters.status);
+  button(toolbar,'Vyhledat',async()=>{contactFilters={search:search.value,service:service.value,status:state.value,offset:0};await show('marketing/contacts');});
+  el('p',data.total+' kontaktů ve výběru · '+data.eligible+' způsobilých pro pilot',root);
+  if(!data.total)el('p','Žádné kontakty v tomto výběru.',root);
+  const t=el('table',undefined,root),head=el('tr',undefined,el('thead',undefined,t));for(const title of ['E-mail','Služba / zdroj','Souhlas a stav','Poslední aktivita','Akce'])el('th',title,head);
+  const tbody=el('tbody',undefined,t);
+  for(const row of data.contacts){
+   const tr=el('tr',undefined,tbody);
+   el('td',row.email,tr);
+   const detail=el('td',undefined,tr);
+   el('p',row.services.split(',').map(s=>serviceName[s]||s).join(', '),detail);
+   el('small',row.sources.split(',').map(s=>sourceName[s]||s).join(', ')+(row.languages?' · '+row.languages.toUpperCase():''),detail);
+   const statusCell=el('td',undefined,tr);
+   el('p',contactStatus[row.status]||row.status,statusCell);
+   if(row.is_test)el('small','TEST – nezahrnuto do kampaní',statusCell);
+   el('small',row.consent?'Potvrzený marketingový souhlas alespoň pro jednu službu':row.revoked?'Odvolaný souhlas':'Marketingový souhlas nedoložen',statusCell);
+   el('td',pragueDate(row.last_seen),tr);const action=el('td',undefined,tr);
+   if(row.status!=='suppressed')button(action,'Nezasílat marketing',async()=>{if(!confirm('Trvale zablokovat marketing pro tento e-mail? Transakční potvrzení poptávky zůstane funkční.'))return;await api('marketing/contacts/suppress',{email:row.email,reason:'manual'});await show(active);});
+   else el('small','Blokováno: '+({manual:'ručně',unsubscribe:'odhlášení',bounce:'nedostupná adresa',complaint:'stížnost'}[row.suppression_reason]||row.suppression_reason),action);
+  }
+  const pager=el('nav',undefined,root);
+  if(data.offset>0)button(pager,'Předchozí',async()=>{contactFilters.offset=Math.max(0,data.offset-data.limit);await show(active);});
+  el('small',data.total?(data.offset+1)+'–'+Math.min(data.offset+data.limit,data.total)+' z '+data.total:'0 z 0',pager);
+  if(data.offset+data.limit<data.total)button(pager,'Další',async()=>{contactFilters.offset=data.offset+data.limit;await show(active);});
+ }
+ function campaignEditor(parent,campaign){
+  const c=el('article',undefined,parent);el('h2',campaign.title||'Nová kampaň',c);
+  if(campaign.id){el('small',stateName[campaign.state]+' · '+serviceName[campaign.service]+' · '+campaign.language.toUpperCase()+' · '+campaign.eligible_contacts+' způsobilých kontaktů · aktualizace '+pragueDate(campaign.updated_at),c);}
+  const title=field(c,'Název kampaně');title.value=campaign.title;title.maxLength=100;
+  const service=selectField(c,'Služba',Object.entries(serviceName),campaign.service),language=selectField(c,'Jazyk',[['cs','Čeština'],['en','Angličtina']],campaign.language);
+  service.disabled=language.disabled=!!campaign.id;
+  const stepsRoot=el('section',undefined,c),steps=[];
+  function addStep(m){
+   if(steps.length>=5)return;
+   const box=el('article',undefined,stepsRoot);
+   const day=field(box,'Den od získání kontaktu (0–13)','number');day.min=0;day.max=13;day.step=1;day.value=m.day;
+   const subject=field(box,'Předmět');subject.value=m.subject;subject.maxLength=160;
+   const preheader=field(box,'Krátký náhled předmětu');preheader.value=m.preheader;preheader.maxLength=220;
+   const body=field(box,'Text e-mailu (odstavce oddělené prázdným řádkem)','textarea');body.value=m.body.join('\n\n');body.rows=6;body.maxLength=12000;
+   const cta=field(box,'Text tlačítka');cta.value=m.cta;cta.maxLength=100;
+   const record={day,subject,preheader,body,cta};steps.push(record);
+   const preview=el('section',undefined,box);
+   button(box,'Náhled',async()=>{preview.replaceChildren();el('h2',subject.value,preview);el('small',preheader.value,preview);for(const p of body.value.split(/\n\s*\n/))el('p',p,preview);el('p','Tlačítko: '+cta.value,preview);el('small','Odkaz, poukaz a odhlášení doplní schválený odesílací systém. Náhled nic neodesílá.',preview);});
+   button(box,'Odebrat krok',async()=>{if(steps.length<=1)throw Error('Kampaň musí mít alespoň jeden krok.');steps.splice(steps.indexOf(record),1);box.remove();});
+  }
+  campaign.steps.forEach(addStep);
+  button(c,'Přidat e-mail',async()=>{if(steps.length>=5)throw Error('Pilot má nejvýše pět e-mailů.');addStep({day:'',subject:'',preheader:'',body:[''],cta:''});});
+  async function save(state){
+   const inputs=[title,...steps.flatMap(s=>Object.values(s))];
+   if(inputs.some(i=>!i.checkValidity()||!i.value.trim()))throw Error('Vyplňte všechny povinné údaje.');
+   const content=steps.map(s=>({day:Number(s.day.value),subject:s.subject.value,preheader:s.preheader.value,body:s.body.value.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean),cta:s.cta.value}));
+   if(new Set(content.map(s=>s.day)).size!==content.length||content.filter(s=>s.day>0).length>4)throw Error('Každý den musí být jedinečný; nejvýše čtyři připomínky.');
+   if(state==='ready'&&!confirm('Označit texty jako připravené k přejímce? Žádný e-mail se neodešle.'))return;
+   await api('marketing/campaigns/save',{id:campaign.id,revision:campaign.revision,title:title.value,service:service.value,language:language.value,state,steps:content});await show(active);
+  }
+  button(c,'Uložit koncept',()=>save('draft'));
+  if(campaign.id){button(c,'Označit připravenou',()=>save('ready'));button(c,'Pozastavit',()=>save('paused'));}
+ }
+ function showCampaigns(data){
+  el('aside','Odesílání je vypnuté. Spravujete koncepty, obsah a načasování; označení „připraveno“ nic neodesílá. Skutečné doručení a výsledky se zobrazí až po integraci a přejímce.',root);
+  const list=el('section',undefined,root),edit=el('section',undefined,root);
+  button(list,'Nový koncept',async()=>{edit.replaceChildren();campaignEditor(edit,{title:'',service:'moving',language:'cs',state:'draft',revision:0,steps:[{day:0,subject:'',preheader:'',body:[''],cta:''}]});edit.scrollIntoView({block:'start'});});
+  for(const c of data.campaigns){
+   const item=el('article',undefined,list);el('h2',c.title,item);
+   el('small',stateName[c.state]+' · '+serviceName[c.service]+' · '+c.language.toUpperCase()+' · '+c.steps.length+' e-mailů · '+c.eligible_contacts+' způsobilých kontaktů',item);
+   button(item,'Upravit / náhled',async()=>{edit.replaceChildren();campaignEditor(edit,c);edit.scrollIntoView({block:'start'});});
+  }
+ }
  async function show(tab){
   active=tab;root.replaceChildren();status.textContent='Načítám…';
-  const data=await api(tab);
-  if(tab==='operations'){const s=data.summary;el('h2','Kontrola provozu',root);el('aside','Karanténa: '+s.review_count+' · E-maily k prověření: '+s.mail_review+' · Zpožděné e-maily: '+s.mail_delayed,root);if(data.behavior_error)el('aside','Podrobné měření je povolené, ale přehled nelze načíst. Ověřte migraci a stav databáze.',root);else if(!data.behavior_enabled)el('p','Podrobnější měření není aktivní.',root);
+  const data=tab==='marketing/contacts'?await api('marketing/contacts/search',contactFilters):await api(tab);
+  if(tab==='marketing/contacts'){await showContacts(data);}
+  else if(tab==='marketing/campaigns'){showCampaigns(data);}
+  else if(tab==='operations'){const s=data.summary;el('h2','Kontrola provozu',root);el('aside','Karanténa: '+s.review_count+' · E-maily k prověření: '+s.mail_review+' · Zpožděné e-maily: '+s.mail_delayed,root);if(data.behavior_error)el('aside','Podrobné měření je povolené, ale přehled nelze načíst. Ověřte migraci a stav databáze.',root);else if(!data.behavior_enabled)el('p','Podrobnější měření není aktivní.',root);
    if(data.behavior){
     const r=data.behavior,fmt=n=>Number(n||0).toLocaleString('cs-CZ');
     el('h2','Týdenní vyhodnocení · '+r.start+' až '+r.end+' (konec nezahrnut, Praha)',root);
@@ -53,7 +135,8 @@ function browserApp(){
      for(const [decision,label] of [['clear','Ověřeno – uvolnit e-maily'],['rejected','Odmítnout jako spam']])button(c,label,async()=>{if(evidence.value.trim().length<5)throw Error('Zadejte důvod kontroly.');if(!confirm(label+'?'))return;await api('review/decide',{id:row.id,decision,evidence:evidence.value});await show(active);});
     }
     if(tab==='inquiries'){
-     const price=field(c,'Dohodnutá cena (Kč)','number'),fee=field(c,'Dohodnutá provize (Kč)','number');price.min=1;fee.min=0;price.step=fee.step=1;
+     const discount=JSON.parse(row.scope_json||'{}').voucher?.percent===10;if(discount)el('aside','Platný poukaz: 10 %. Zadejte běžnou cenu před slevou; systém uloží 90 % jako konečnou cenu.',c);
+     const price=field(c,discount?'Běžná dohodnutá cena před slevou (Kč)':'Dohodnutá cena (Kč)','number'),fee=field(c,'Dohodnutá provize (Kč)','number');price.min=1;fee.min=0;price.step=fee.step=1;
      button(c,'Vytvořit zakázku',async()=>{if(!price.value||!fee.value||!price.checkValidity()||!fee.checkValidity())throw Error('Vyplňte cenu i provizi.');await api('jobs/create',{id:row.id,price_czk:Number(price.value),fee_czk:Number(fee.value)});await show('jobs');});
     }
     if(tab==='jobs'){
@@ -77,7 +160,7 @@ function browserApp(){
  async function start(){try{
   ({role}=await api('me'));$('title').textContent=role==='admin'?'Administrace':'Moje zakázky';
   if(role==='admin')partners=(await api('partners')).partners;
-  const tabs=role==='admin'?[['inquiries','Poptávky'],['review','Karanténa'],['jobs','Zakázky'],['partners','Dodavatelé'],['invoices','Provize'],['operations','Provoz a měření']]:[['jobs','Zakázky'],['invoices','Provize']];
+  const tabs=role==='admin'?[['inquiries','Poptávky'],['review','Karanténa'],['jobs','Zakázky'],['partners','Dodavatelé'],['invoices','Provize'],['operations','Provoz a měření'],['marketing/contacts','E-mailové kontakty'],['marketing/campaigns','E-mailové kampaně']]:[['jobs','Zakázky'],['invoices','Provize']];
   for(const [id,title] of tabs)button(nav,title,()=>show(id));await show(role==='admin'&&location.hash==='#operations'?'operations':tabs[0][0]);
  }catch(e){status.textContent=e.message;root.replaceChildren();}}
  start();
