@@ -98,7 +98,7 @@ function scope(){
 }
 function allowedService(){const id=moving?'moving':document.querySelector('.option.active').dataset.type;return config?.services.includes(id);}
 const manualPhotoActive=()=>manualPhotoCheck?.checked===true;
-function updateSend(){send.disabled=manualPhotoActive()&&!photoControl?.photos.length||busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid||!getPriceList();if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
+function updateSend(){send.disabled=form.dataset.routing==='pending'||manualPhotoActive()&&!photoControl?.photos.length||busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid||!getPriceList();if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
 
 if(moving){
  const movingShareFields=['rooms','vehicle','km','floor0','lift0','floor1','lift1'];
@@ -179,10 +179,15 @@ if(moving){
  const openInquiry=()=>{live.hidden=false;contactNames.forEach(name=>field(name).disabled=false);['customer','phone','postcode','privacy'].forEach(name=>field(name).required=true);ensureWidget();event('inquiry_start','moving');};
  onConfigReady=()=>{if(!result.hidden&&quoteValid&&!sharedMovingUrl&&live.hidden)openInquiry();};
  const scopeNames=new Set(['rooms','vehicle','km','floor0','lift0','floor1','lift1','extras']);
- const refreshQuote=e=>{if(!result.hidden&&scopeNames.has(e.target.name)&&!complete){renderQuote();refreshPricing();}};
+ const refreshQuote=e=>{
+  if(e.target.name==='km'){
+   calculateButton.disabled=form.dataset.routing==='pending';updateSend();
+   if(calculateButton.disabled){if(!result.hidden)result.textContent=language==='en'?'Calculating route…':'Počítám trasu…';return;}
+  }
+  if(!result.hidden&&scopeNames.has(e.target.name)&&!complete){renderQuote();refreshPricing();}};
  form.addEventListener('input',refreshQuote);form.addEventListener('change',refreshQuote);
  const calculate=async e=>{
-  e.preventDefault();if(!manualPhotoActive())event('estimate_start','moving');
+  e.preventDefault();if(form.dataset.routing==='pending')return;if(!manualPhotoActive())event('estimate_start','moving');
   if(![...form.querySelectorAll('.route-stop input')].every(i=>i.reportValidity())||!['from','to'].every(name=>field(name).reportValidity())||!['km','date'].every(name=>field(name).reportValidity())){event('validation_error','moving');return;}
   await refreshPricing();result.hidden=false;if(!renderQuote()){event('validation_error','moving');return;}
   if(!manualPhotoActive())event('estimate_completed','moving');if(config)openInquiry();
@@ -334,7 +339,7 @@ async function stableKey(payload){
 }
 async function submit(e){
  e.preventDefault();
- if(busy||photoControl?.busy||photoAnalysis?.busy||complete)return;
+ if(form.dataset.routing==='pending'||busy||photoControl?.busy||photoAnalysis?.busy||complete)return;
  if(!config||!allowedService()||!getPriceList()){updateSend();return;}
  validatePhone();validatePostcode();
  event('submit_attempt',currentService());

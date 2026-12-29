@@ -1,3 +1,4 @@
+import {testRoad} from './road-check.mjs';
 import {validatePricing,readStoredPricing,estimate} from '../pricing.js';
 import {isDeepStrictEqual} from 'node:util';
 // Calculator release only. Preserve existing pricing revisions and runtime configuration.
@@ -96,7 +97,7 @@ async function verifyPublic(list){
  for(const [host,page,marker] of [[hosts[1],'/','id="carry"'],[hosts[2],'/stehovani','name="rooms"']]){
   const r=await get(host+page),html=await r.text();
   check(r.ok&&html.includes(marker)&&html.includes(dir.slice(1)+'intake.js')&&!html.includes('Lokalita nakládky (nepovinné)'),'Public calculator HTML not current '+host+' status='+r.status+' scope='+html.includes(marker)+' module='+html.includes(dir.slice(1)+'intake.js')+' obsolete='+html.includes('Lokalita nakládky (nepovinné)'));
-  for(const name of ['pricing.js','intake.js','address-book.js','lead-discount.js','calculator.js']){
+  for(const name of ['pricing.js','intake.js','address-book.js','road-worker.js','lead-discount.js','calculator.js']){
    const js=await get(host+dir+name),actual=Buffer.from(await js.arrayBuffer()),expected=readFileSync(resolve(path,versions[0],name));
    check(js.ok&&actual.equals(expected),'Versioned module differs '+host+dir+name);
   }
@@ -146,6 +147,7 @@ async function verifyPublic(list){
     await page.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
     const wanted=expected.min_czk+'–'+expected.max_czk;
     await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:15000});
+    if(x===quoteCases[1].x)await testRoad(page,list);
     check(errors.length===0,'Live browser calculator error.');
     console.log('Live TEST '+x.service+' '+(x.vehicle||'')+' '+(x.to?.lift??'')+': '+wanted+' Kč; server and browser agree, no inquiry.');
    }finally{await page.close();}
@@ -206,5 +208,3 @@ try{
  }
  process.exitCode=1;
 }finally{if(created)rmSync(config,{force:true});}
-
-
