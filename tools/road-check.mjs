@@ -25,4 +25,22 @@ export async function testRoad(p,list){
  await p.locator('[name=vehicle]').selectOption('large');await verify(181,'large');
  await stops.last().locator('.route-remove').click();await verify(176,'large');
  await stops.first().locator('.route-remove').click();await verify(142,'large');
+ const vehicle=p.locator('[name=vehicle]'),rooms=p.locator('[name=rooms]');
+ await vehicle.selectOption('auto');
+ for(const count of [1,2,5,2]){
+  await rooms.selectOption(String(count));
+  const m=list.config.moving,volume=count*m.roomVolume;
+  const small=Math.ceil(volume/m.smallCapacity),big=Math.ceil(volume/m.largeCapacity);
+  const delta=small*m.smallKm-big*m.largeKm;
+  const chosen=delta>0||delta===0&&big<small?'large':'van';
+  const info=p.locator('.vehicle-plan');
+  assert.equal(await info.getAttribute('data-vehicle'),chosen);
+  assert.equal(await info.getAttribute('data-trips'),String(chosen==='large'?big:small));
+  const q=estimate({service:'moving',rooms:count,vehicle:chosen,km:142,from:{floor:3,lift:0},to:{floor:0,lift:0}},list);
+  const wanted=q.min_czk+'–'+q.max_czk;
+  await p.waitForFunction(w=>document.querySelector('#result').textContent.replace(/\s/g,'').includes(w),wanted,{timeout:10000});
+  console.log('TEST auto '+count+' rooms '+await info.innerText()+' '+wanted+' Kč');
+ }
+ await p.locator('.route-add').click();await choose('.route-stop input','Panska Ceske Budejovice');
+ await verify(176,await p.locator('.vehicle-plan').getAttribute('data-vehicle'));
 }
