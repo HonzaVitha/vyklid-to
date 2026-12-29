@@ -676,5 +676,491 @@
     "id": "praha-zlicin",
     "group": "Praha • další městské části",
     "tip": "Na Zličíně nebo v Sobíně doplňte ulici a případné označení vjezdu do novostavby."
+  },
+  {
+    "id": "praha-letna",
+    "name": "Praha – Letná",
+    "group": "Praha • místní názvy",
+    "tip": "U Letenské pláně domluvte místo předání u konkrétního domu, ne pouze u parku."
+  },
+  {
+    "id": "praha-barrandov",
+    "name": "Praha – Barrandov",
+    "group": "Praha • místní názvy",
+    "tip": "Na sídlišti Barrandov odlište pěší vstup do domu od příjezdu k jeho zadnímu vchodu."
+  },
+  {
+    "id": "praha-luziny",
+    "name": "Praha – Lužiny",
+    "group": "Praha • místní názvy",
+    "tip": "Na Lužinách označte konkrétní vchod v bloku a rozlište pěší trasu od místa pro dodávku."
+  },
+  {
+    "id": "praha-pankrac",
+    "name": "Praha – Pankrác",
+    "group": "Praha • místní názvy",
+    "tip": "Při přesunu kanceláře na Pankráci si u recepce ověřte přesný vjezd pro zásobování a rezervaci výtahu."
+  },
+  {
+    "id": "praha-bohnice",
+    "name": "Praha – Bohnice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Ústavní a Bohnická pomohou upřesnit příjezd. K názvu čtvrti Bohnice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-branik",
+    "name": "Praha – Braník",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Branická a U dubu pomohou upřesnit příjezd. K názvu čtvrti Braník doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-brevnov",
+    "name": "Praha – Břevnov",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Bělohorská a Hošťálkova pomohou upřesnit příjezd. K názvu čtvrti Břevnov doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-bubenec",
+    "name": "Praha – Bubeneč",
+    "group": "Praha • čtvrti",
+    "tip": "Bubeneč zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Terronská (Praha 6) a Jana Zajíce (Praha 7)."
+  },
+  {
+    "id": "praha-cerny-most",
+    "name": "Praha – Černý Most",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Bryksova a Bobkova pomohou upřesnit příjezd. K názvu čtvrti Černý Most doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-chodov",
+    "name": "Praha – Chodov",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Zakouřilova a Medkova pomohou upřesnit příjezd. K názvu čtvrti Chodov doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-cholupice",
+    "name": "Praha – Cholupice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Lhenická a Podchýšská pomohou upřesnit příjezd. K názvu čtvrti Cholupice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-cimice",
+    "name": "Praha – Čimice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Vehlovická a Fořtova pomohou upřesnit příjezd. K názvu čtvrti Čimice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-dejvice",
+    "name": "Praha – Dejvice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice V Šáreckém údolí a Nad Šárkou pomohou upřesnit příjezd. K názvu čtvrti Dejvice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-haje",
+    "name": "Praha – Háje",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Nad úpadem a V Hájích pomohou upřesnit příjezd. K názvu čtvrti Háje doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-hajek-u-uhrinevsi",
+    "name": "Praha – Hájek u Uhříněvsi",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Pod Markétou a Do podkovy pomohou upřesnit příjezd. K názvu čtvrti Hájek u Uhříněvsi doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-hloubetin",
+    "name": "Praha – Hloubětín",
+    "group": "Praha • čtvrti",
+    "tip": "Hloubětín zasahuje do více městských částí. Pro příjezd rozlišujte například adresy V chaloupkách (Praha 14) a Jahodnická (Praha 9)."
+  },
+  {
+    "id": "praha-hlubocepy",
+    "name": "Praha – Hlubočepy",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Slivenecká a Pod Žvahovem pomohou upřesnit příjezd. K názvu čtvrti Hlubočepy doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-hodkovicky",
+    "name": "Praha – Hodkovičky",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Na lysinách a Klánova pomohou upřesnit příjezd. K názvu čtvrti Hodkovičky doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-holesovice",
+    "name": "Praha – Holešovice",
+    "group": "Praha • čtvrti",
+    "tip": "Holešovice zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Milady Horákové (Praha 7) a U plovárny (Praha 1)."
+  },
+  {
+    "id": "praha-holyne",
+    "name": "Praha – Holyně",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice K dobré vodě a U smolnic pomohou upřesnit příjezd. K názvu čtvrti Holyně doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-horni-mecholupy",
+    "name": "Praha – Horní Měcholupy",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice U Golfu a U hostivařského nádraží pomohou upřesnit příjezd. K názvu čtvrti Horní Měcholupy doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-horni-pocernice",
+    "name": "Praha – Horní Počernice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Náchodská a Běchorská pomohou upřesnit příjezd. K názvu čtvrti Horní Počernice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-hostavice",
+    "name": "Praha – Hostavice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice U Hostavického potoka a Jansova pomohou upřesnit příjezd. K názvu čtvrti Hostavice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-hostivar",
+    "name": "Praha – Hostivař",
+    "group": "Praha • čtvrti",
+    "tip": "Hostivař zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Hornoměcholupská (Praha 15) a K Hrušovu (Praha-Štěrboholy)."
+  },
+  {
+    "id": "praha-hradcany",
+    "name": "Praha – Hradčany",
+    "group": "Praha • čtvrti",
+    "tip": "Hradčany zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Zlatá ulička u Daliborky (Praha 1) a Na valech (Praha 6)."
+  },
+  {
+    "id": "praha-hrdlorezy",
+    "name": "Praha – Hrdlořezy",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Českobrodská a Hrdlořezská pomohou upřesnit příjezd. K názvu čtvrti Hrdlořezy doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-jinonice",
+    "name": "Praha – Jinonice",
+    "group": "Praha • čtvrti",
+    "tip": "Jinonice zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Butovická (Praha 5) a V Nové Vsi (Praha 13)."
+  },
+  {
+    "id": "praha-josefov",
+    "name": "Praha – Josefov",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Maiselova a Široká pomohou upřesnit příjezd. K názvu čtvrti Josefov doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-kamyk",
+    "name": "Praha – Kamýk",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Cholupická a Písnická pomohou upřesnit příjezd. K názvu čtvrti Kamýk doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-karlin",
+    "name": "Praha – Karlín",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Sokolovská a Křižíkova pomohou upřesnit příjezd. K názvu čtvrti Karlín doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-kbely",
+    "name": "Praha – Kbely",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Mladoboleslavská a Toužimská pomohou upřesnit příjezd. K názvu čtvrti Kbely doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-kobylisy",
+    "name": "Praha – Kobylisy",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Klapkova a Přemyšlenská pomohou upřesnit příjezd. K názvu čtvrti Kobylisy doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-komorany",
+    "name": "Praha – Komořany",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Palmetová a Za sídlištěm pomohou upřesnit příjezd. K názvu čtvrti Komořany doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-kosire",
+    "name": "Praha – Košíře",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Plzeňská a Štěpánkova pomohou upřesnit příjezd. K názvu čtvrti Košíře doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-krc",
+    "name": "Praha – Krč",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Antala Staška a Nad pískovnou pomohou upřesnit příjezd. K názvu čtvrti Krč doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-kyje",
+    "name": "Praha – Kyje",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Tálínská a Vodňanská pomohou upřesnit příjezd. K názvu čtvrti Kyje doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-lahovice",
+    "name": "Praha – Lahovice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Na staré a Strakonická pomohou upřesnit příjezd. K názvu čtvrti Lahovice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-letnany",
+    "name": "Praha – Letňany",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Beranových a Vamberská pomohou upřesnit příjezd. K názvu čtvrti Letňany doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-lhotka",
+    "name": "Praha – Lhotka",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice K Novému dvoru a Na Větrově pomohou upřesnit příjezd. K názvu čtvrti Lhotka doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-liben",
+    "name": "Praha – Libeň",
+    "group": "Praha • čtvrti",
+    "tip": "V Libni najdete adresy v Praze 8 i v Praze 9. U domu s více vstupy vyznačte, ze které ulice vede cesta k výtahu."
+  },
+  {
+    "id": "praha-liboc",
+    "name": "Praha – Liboc",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Libocká a Jenečská pomohou upřesnit příjezd. K názvu čtvrti Liboc doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-lipany",
+    "name": "Praha – Lipany",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Do kopečka a Do potoků pomohou upřesnit příjezd. K názvu čtvrti Lipany doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-mala-chuchle",
+    "name": "Praha – Malá Chuchle",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Zbraslavská a V lázních pomohou upřesnit příjezd. K názvu čtvrti Malá Chuchle doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-mala-strana",
+    "name": "Praha – Malá Strana",
+    "group": "Praha • čtvrti",
+    "tip": "Malá Strana zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Nerudova (Praha 1) a Újezd (Praha 5)."
+  },
+  {
+    "id": "praha-malesice",
+    "name": "Praha – Malešice",
+    "group": "Praha • čtvrti",
+    "tip": "Malešice zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Pod Táborem (Praha 9) a Počernická (Praha 10)."
+  },
+  {
+    "id": "praha-michle",
+    "name": "Praha – Michle",
+    "group": "Praha • čtvrti",
+    "tip": "Michle zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Michelská (Praha 4) a Na křivce (Praha 10)."
+  },
+  {
+    "id": "praha-miskovice",
+    "name": "Praha – Miškovice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Bendlova a Polabská pomohou upřesnit příjezd. K názvu čtvrti Miškovice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-modrany",
+    "name": "Praha – Modřany",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Chuchelská a K dolům pomohou upřesnit příjezd. K názvu čtvrti Modřany doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-motol",
+    "name": "Praha – Motol",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Pod Homolkou a Kudrnova pomohou upřesnit příjezd. K názvu čtvrti Motol doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-nove-mesto",
+    "name": "Praha – Nové Město",
+    "group": "Praha • čtvrti",
+    "tip": "Nové Město zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Václavské náměstí (Praha 1) a Sokolská (Praha 2)."
+  },
+  {
+    "id": "praha-nusle",
+    "name": "Praha – Nusle",
+    "group": "Praha • čtvrti",
+    "tip": "Nusle zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Jaromírova (Praha 2) a Na Pankráci (Praha 4)."
+  },
+  {
+    "id": "praha-pisnice",
+    "name": "Praha – Písnice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Libušská a Ke kašně pomohou upřesnit příjezd. K názvu čtvrti Písnice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-pitkovice",
+    "name": "Praha – Pitkovice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Chorošová a Křemenáčová pomohou upřesnit příjezd. K názvu čtvrti Pitkovice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-podoli",
+    "name": "Praha – Podolí",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Podolská a Jeremenkova pomohou upřesnit příjezd. K názvu čtvrti Podolí doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-prosek",
+    "name": "Praha – Prosek",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Prosecká a Nad Krocínkou pomohou upřesnit příjezd. K názvu čtvrti Prosek doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-radlice",
+    "name": "Praha – Radlice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Na Farkáně III a Na Farkáně IV pomohou upřesnit příjezd. K názvu čtvrti Radlice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-radotin",
+    "name": "Praha – Radotín",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Strážovská a Na Viničkách pomohou upřesnit příjezd. K názvu čtvrti Radotín doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-repy",
+    "name": "Praha – Řepy",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Španielova a Čistovická pomohou upřesnit příjezd. K názvu čtvrti Řepy doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-ruzyne",
+    "name": "Praha – Ruzyně",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Stochovská a Drnovská pomohou upřesnit příjezd. K názvu čtvrti Ruzyně doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-sedlec",
+    "name": "Praha – Sedlec",
+    "group": "Praha • čtvrti",
+    "tip": "Sedlec zasahuje do více městských částí. Pro příjezd rozlišujte například adresy V Sedlci (Praha 6) a U Nového Suchdola (Praha-Suchdol)."
+  },
+  {
+    "id": "praha-smichov",
+    "name": "Praha – Smíchov",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Na Hřebenkách a Zdíkovská pomohou upřesnit příjezd. K názvu čtvrti Smíchov doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-sobin",
+    "name": "Praha – Sobín",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Hostivická a Slavičínská pomohou upřesnit příjezd. K názvu čtvrti Sobín doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-stare-mesto",
+    "name": "Praha – Staré Město",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Dlouhá a Karlova pomohou upřesnit příjezd. K názvu čtvrti Staré Město doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-stodulky",
+    "name": "Praha – Stodůlky",
+    "group": "Praha • čtvrti",
+    "tip": "Stodůlky zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Pod viaduktem (Praha 13) a Průhonek (Praha-Řeporyje)."
+  },
+  {
+    "id": "praha-strasnice",
+    "name": "Praha – Strašnice",
+    "group": "Praha • čtvrti",
+    "tip": "Strašnice zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Dvouletky (Praha 10) a Zvěřinova (Praha 3)."
+  },
+  {
+    "id": "praha-stresovice",
+    "name": "Praha – Střešovice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Cukrovarnická a Na Ořechovce pomohou upřesnit příjezd. K názvu čtvrti Střešovice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-strizkov",
+    "name": "Praha – Střížkov",
+    "group": "Praha • čtvrti",
+    "tip": "Střížkov zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Střížkovská (Praha 8) a Chrastavská (Praha 9)."
+  },
+  {
+    "id": "praha-tocna",
+    "name": "Praha – Točná",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Na Stráňkách a Starý lis pomohou upřesnit příjezd. K názvu čtvrti Točná doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-trebonice",
+    "name": "Praha – Třebonice",
+    "group": "Praha • čtvrti",
+    "tip": "Třebonice zasahuje do více městských částí. Pro příjezd rozlišujte například adresy K Řeporyjím (Praha 13) a U Zličína (Praha-Zličín)."
+  },
+  {
+    "id": "praha-treboradice",
+    "name": "Praha – Třeboradice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Schoellerova a Jirsákova pomohou upřesnit příjezd. K názvu čtvrti Třeboradice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-uhrineves",
+    "name": "Praha – Uhříněves",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Přátelství a Františka Diviše pomohou upřesnit příjezd. K názvu čtvrti Uhříněves doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-ujezd-nad-lesy",
+    "name": "Praha – Újezd nad Lesy",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Novosibřinská a Staroújezdská pomohou upřesnit příjezd. K názvu čtvrti Újezd nad Lesy doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-veleslavin",
+    "name": "Praha – Veleslavín",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Pod novým lesem a Na okraji pomohou upřesnit příjezd. K názvu čtvrti Veleslavín doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-vinohrady",
+    "name": "Praha – Vinohrady",
+    "group": "Praha • čtvrti",
+    "tip": "U vinohradských domů s průjezdem do dvora upřesněte jeho výšku i šířku. Vchod do bytu může být ve druhém traktu za dvorem."
+  },
+  {
+    "id": "praha-vokovice",
+    "name": "Praha – Vokovice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Kladenská a Na dlouhém lánu pomohou upřesnit příjezd. K názvu čtvrti Vokovice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-vrsovice",
+    "name": "Praha – Vršovice",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Vršovická a Ruská pomohou upřesnit příjezd. K názvu čtvrti Vršovice doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-vysehrad",
+    "name": "Praha – Vyšehrad",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Vratislavova a Neklanova pomohou upřesnit příjezd. K názvu čtvrti Vyšehrad doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-vysocany",
+    "name": "Praha – Vysočany",
+    "group": "Praha • čtvrti",
+    "tip": "Vysočany zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Na Balkáně (Praha 3) a Odlehlá (Praha 9)."
+  },
+  {
+    "id": "praha-zabehlice",
+    "name": "Praha – Záběhlice",
+    "group": "Praha • čtvrti",
+    "tip": "Záběhlice zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Hlavní (Praha 4) a Záběhlická (Praha 10)."
+  },
+  {
+    "id": "praha-zadni-kopanina",
+    "name": "Praha – Zadní Kopanina",
+    "group": "Praha • čtvrti",
+    "tip": "Ulice Chaloupky a U skopců pomohou upřesnit příjezd. K názvu čtvrti Zadní Kopanina doplňte číslo domu a vchod."
+  },
+  {
+    "id": "praha-zizkov",
+    "name": "Praha – Žižkov",
+    "group": "Praha • čtvrti",
+    "tip": "Žižkov zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Hartigova (Praha 3) a Vinohradská (Praha 10)."
   }
 ]

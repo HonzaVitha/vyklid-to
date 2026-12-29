@@ -49,7 +49,7 @@ async function smoke(after,seo=false,compact=false){
    check(robots.includes('Sitemap: '+host+'/sitemap.xml'),'Missing sitemap');
    const xml=await (await fetch(host+'/sitemap.xml')).text();
    const urls=[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
-   check(urls.length===(host===hosts[0]?5:115),'Unexpected sitemap size');
+   check(new Set(urls).size===urls.length&&(host===hosts[0]?urls.length===5:compact?urls.length===196:[115,196].includes(urls.length)),'Unexpected sitemap size');
    for(let i=0;i<urls.length;i+=5)await Promise.all(urls.slice(i,i+5).map(async url=>{
     check(url.startsWith(host+'/'),'Unexpected origin');
     const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(15000)}),body=await r.text();
@@ -186,4 +186,5 @@ try{
  }
  process.exitCode=1;
 }finally{if(created)rmSync(config,{force:true});}
+
 
