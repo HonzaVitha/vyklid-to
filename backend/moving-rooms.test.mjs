@@ -4,7 +4,7 @@ import {estimate,MOVING_ROOM_RATES,roomMovingEstimate} from '../pricing.js';
 
 const ground={floor:0,lift:0};
 const job={service:'moving',rooms:3,vehicle:'van',km:0,from:ground,to:ground};
-const exact={...MOVING_ROOM_RATES,baseFee:0,minimum:0,lowerFactor:1,upperFactor:1,roomVolume:1};
+const exact={...MOVING_ROOM_RATES,crewHourly:1200,vanKm:18,largeKm:28,baseFee:0,minimum:0,lowerFactor:1,upperFactor:1,roomVolume:1};
 const quote=(changes={})=>roomMovingEstimate({...job,...changes},exact).min_czk;
 
 test('TEST: one room equals one hour of a two person crew, independent of furnishing',()=>{
@@ -33,8 +33,9 @@ test('TEST: validates count, access and vehicle and preserves historical format'
   assert.throws(()=>estimate({...job,...bad}));
  }
  assert.equal(estimate({service:'moving',size:2,fill:1,km:0,from:ground,to:ground}).pricing_version,'moving-v1');
- assert.equal(estimate(job).pricing_version,'moving-rooms-v2');
+ assert.equal(estimate(job).pricing_version,'moving-rooms-v3');
 });
 test('TEST: displayed examples match standard moving calculator',()=>{
  assert.deepEqual([1,2,3].map(rooms=>{const q=estimate({...job,rooms,km:20});return [q.min_czk,q.max_czk]}),[[2500,3200],[3600,5100],[4300,6200]]);
 });
+

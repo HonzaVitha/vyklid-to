@@ -1,4 +1,5 @@
 import {mkdir,copyFile,cp,readFile,writeFile,rm,lstat,readdir} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {buildEnglish} from './english.mjs';
@@ -38,3 +39,27 @@ console.log('Public assets built from explicit allowlist.');
 
 import {buildAreas} from './build-areas.mjs';
 await buildAreas(out);
+
+
+// Publish a content-addressed module graph. New HTML must never pick up an older
+// calculator or price schema from an edge/browser cache. Keep original paths for
+// legacy links while every generated page loads one consistent revision.
+const modules=(await readdir(out)).filter(name=>name.endsWith('.js')).sort();
+const digest=createHash('sha256');
+for(const name of modules)digest.update(name+'\0').update(await readFile(new URL(name,out))).update('\0');
+const revision='assets/modules-'+digest.digest('hex').slice(0,20)+'/';
+await mkdir(new URL(revision,out),{recursive:true});
+for(const name of modules)await copyFile(new URL(name,out),new URL(revision+name,out));
+const names=new Set(modules);
+async function versionScripts(dir){
+ for(const entry of await readdir(dir,{withFileTypes:true})){
+  const file=new URL(entry.name+(entry.isDirectory()?'/':''),dir);
+  if(entry.isDirectory()){if(entry.name!=='assets')await versionScripts(file);continue;}
+  if(!entry.name.endsWith('.html'))continue;
+  const source=await readFile(file,'utf8');
+  const html=source.replace(/(<script\b[^>]*?\bsrc=["'])([./]*)([a-z0-9-]+\.js)(["'])/gi,(match,start,prefix,name,end)=>names.has(name)?start+prefix+revision+name+end:match);
+  if(html!==source)await writeFile(file,html);
+ }
+}
+await versionScripts(out);
+console.log('Versioned public JavaScript module graph: '+revision);

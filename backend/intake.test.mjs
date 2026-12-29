@@ -104,7 +104,7 @@ test('optional email creates only operator notification; moving accepts unknown 
  const db=database();t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
  const x=payload({service:'moving',rooms:2,vehicle:'large',km:null,from:{floor:2,lift:0,carry:1},to:{floor:0,lift:2,carry:0},from_address:'TEST Třeboň',to_address:'TEST Praha',email:'',extras:['Balení věcí']});
  const response=await worker.fetch(request(x),environment(db));assert.equal(response.status,201);assert.equal(count(db,'notification_outbox'),1);
- const row=db.sql.prepare('SELECT * FROM inquiries').get();assert.ok(row.estimate_min_czk>0);assert.match(row.scope_json,/from_address/);assert.equal(JSON.parse(row.scope_json).rooms,2);assert.equal(row.pricing_version,'moving-rooms-v2');
+ const row=db.sql.prepare('SELECT * FROM inquiries').get();assert.ok(row.estimate_min_czk>0);assert.match(row.scope_json,/from_address/);assert.equal(JSON.parse(row.scope_json).rooms,2);assert.equal(row.pricing_version,'moving-rooms-v3');
 });
 test('origin, body limits, honeypot and Turnstile host/action reject unwanted submissions',async t=>{
  const db=database();t.after(()=>db.sql.close());const env=environment(db);
@@ -698,3 +698,4 @@ test('TEST: both services – 0/1/10/11, invalid image, oversize, consent, no au
   t.mock.restoreAll();
  }
 });
+

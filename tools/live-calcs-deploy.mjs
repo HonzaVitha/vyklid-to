@@ -1,8 +1,9 @@
-import {validatePricing,DEFAULT_PRICE_LIST} from '../pricing.js';
+import {validatePricing,readStoredPricing,estimate} from '../pricing.js';
 import {isDeepStrictEqual} from 'node:util';
-// Public SEO release only. Keep existing runtime configuration.
+// Calculator release only. Preserve existing pricing revisions and runtime configuration.
 import {spawnSync} from 'node:child_process';
-import {writeFileSync,rmSync,readdirSync} from 'node:fs';
+import {writeFileSync,rmSync,readdirSync,readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {activeVersion,checkDatabase,TARGET} from './preprod-deploy.mjs';
@@ -64,8 +65,53 @@ async function smoke(after,seo=false){
  check([302,303,307,401,403].includes(dash.status),'Unauthenticated dashboard endpoint is unexpectedly accessible.');await dash.body?.cancel();
 }
 const retrySmoke=async (after,seo=false)=>{for(let i=0;i<8;i++){try{await smoke(after,seo);return;}catch(err){if(i===7)throw err;await new Promise(r=>setTimeout(r,5000));}}};
+const quoteCases=[
+ {host:hosts[1],x:{service:'flat',size:15,fill:1,floor:3,elevator:'none',carry:2},path:'/?qa=1&service=flat&size=15&fill=1&floor=3&lift=none&carry=2',selector:'#price'},
+ {host:hosts[2],x:{service:'moving',rooms:2,vehicle:'van',km:20,from:{floor:3,lift:0},to:{floor:0,lift:0}},path:'/stehovani?qa=1&rooms=2&vehicle=van&km=20&f0=5&l0=0&f1=2&l1=0#rozsah',selector:'#result'},
+ {host:hosts[2],x:{service:'moving',rooms:3,vehicle:'large',km:20,from:{floor:0,lift:0},to:{floor:2,lift:1}},path:'/stehovani?qa=1&rooms=3&vehicle=large&km=20&f0=2&l0=0&f1=4&l1=1#rozsah',selector:'#result'},
+ {host:hosts[2],x:{service:'moving',rooms:3,vehicle:'large',km:20,from:{floor:0,lift:0},to:{floor:2,lift:2}},path:'/stehovani?qa=1&rooms=3&vehicle=large&km=20&f0=2&l0=0&f1=4&l1=2#rozsah',selector:'#result'}
+];
+const get=(url,options={})=>fetch(url,{cache:'no-store',signal:AbortSignal.timeout(20000),...options});
+const liveRevision=async()=>Number((await sql('SELECT COALESCE(MAX(revision),0) AS revision FROM price_lists'))[0]?.revision);
+async function getList(host,legacy=false){
+ const r=await get(host+'/api/pricing',{redirect:'error'});check(r.ok&&/no-store/i.test(r.headers.get('cache-control')||'')&&!['HIT','STALE','UPDATING','EXPIRED','REVALIDATED'].includes((r.headers.get('cf-cache-status')||'').toUpperCase())&&Number(r.headers.get('age')||0)===0,'Public pricing response not fresh.');
+ const list=await r.json();check(Number.isSafeInteger(list.revision)&&list.revision>=0,'Invalid pricing revision.');
+ return {revision:list.revision,config:legacy?readStoredPricing(list.config):validatePricing(list.config)};
+}
+async function verifyPublic(list){
+ const path=resolve(root,'backend/public/assets');
+ const versions=readdirSync(path).filter(n=>/^modules-[a-f0-9]{20}$/.test(n));check(versions.length===1,'Missing generated module graph.');
+ const dir='/assets/'+versions[0]+'/';
+ for(const [host,page,marker] of [[hosts[1],'/','id="carry"'],[hosts[2],'/stehovani','name="rooms"']]){
+  const r=await get(host+page),html=await r.text();
+  check(r.ok&&html.includes(marker)&&html.includes(dir.slice(1)+'intake.js')&&!html.includes('Lokalita nakládky (nepovinné)'),'Public calculator HTML not current '+host);
+  for(const name of ['pricing.js','intake.js','lead-discount.js','calculator.js']){
+   const js=await get(host+dir+name),actual=Buffer.from(await js.arrayBuffer()),expected=readFileSync(resolve(path,versions[0],name));
+   check(js.ok&&actual.equals(expected),'Versioned module differs '+host+dir+name);
+  }
+ }
+ for(const host of hosts)check(isDeepStrictEqual(await getList(host),list),'Live pricing differs from pre-deploy revision.');
+ const privateRes=await get(hosts[0]+'/api/portal/pricing',{redirect:'manual'});check([302,303,307,401,403].includes(privateRes.status),'Pricing admin must be protected.');await privateRes.body?.cancel();
+ const {chromium}=createRequire(import.meta.url)('playwright'),browser=await chromium.launch({headless:true});
+ try {
+  for(const {host,x,path,selector} of quoteCases){
+   const apiResponse=await get(host+'/api/estimate',{method:'POST',redirect:'error',headers:{Origin:host,'Content-Type':'application/json'},body:JSON.stringify(x)});
+   const expected=estimate(x,list),quote=await apiResponse.json();check(apiResponse.ok&&isDeepStrictEqual(quote,expected),'Live server quote differs from current pricing.');
+   const page=await browser.newPage({locale:'cs-CZ',timezoneId:'Europe/Prague',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+   const errors=[];page.on('pageerror',err=>errors.push(err.message));
+   try{
+    await page.goto(host+path,{waitUntil:'domcontentloaded'});
+    await page.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
+    const wanted=expected.min_czk+'–'+expected.max_czk;
+    await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:15000});
+    check(errors.length===0,'Live browser calculator error.');
+    console.log('Live TEST '+x.service+' '+(x.vehicle||'')+' '+(x.to?.lift??'')+': '+wanted+' Kč; server and browser agree, no inquiry.');
+   }finally{await page.close();}
+  }
+ }finally{await browser.close();}
+}
 const config=resolve(root,'backend/wrangler.live-calcs.jsonc');
-let created=false,attempted=false,after=null,before=null;
+let created=false,attempted=false,after=null,before=null,priorList=null;
 try{
  await smoke(true,true);
  const sub=await api('/workers/subdomain');check(sub?.subdomain==='vithahonza','Wrong Cloudflare account.');
@@ -77,7 +123,9 @@ try{
  const cron=await api(schedules);check(Array.isArray(cron.schedules)&&cron.schedules.length===1&&cron.schedules[0].cron==='0 * * * *','Unexpected existing cron; stop.');
  const files=readdirSync(resolve(root,'backend/migrations')).filter(n=>n.endsWith('.sql')).sort(),applied=(await sql('SELECT name FROM d1_migrations ORDER BY id')).map(r=>r.name);
  check(files.every(n=>applied.includes(n))&&applied.every(n=>files.includes(n)),'Pending or unrecognized migration; no deployment.');
- check(applied.includes('0104_lead_marketing_delivery.sql'),'Required prior deployment not finished.');
+ check(applied.includes('0104_lead_marketing_delivery.sql')&&applied.includes('0106_price_lists.sql'),'Required prior deployment not finished.');
+ priorList=await getList(hosts[0],true);
+ check(await liveRevision()===priorList.revision,'Concurrent pricing revision before deployment.');
  console.log('Verified exact existing live account, three domains, single Worker and D1. Prior Worker '+before+'. Existing protection and secrets retained.');
  writeFileSync(config,JSON.stringify({name:TARGET,main:'worker.mjs',compatibility_date:'2026-12-10',workers_dev:true,preview_urls:false,keep_vars:true,assets:{directory:'./public',binding:'ASSETS',run_worker_first:true},d1_databases:[{binding:'DB',database_name:TARGET,database_id:DB_ID,migrations_dir:'migrations'}],triggers:{crons:['0 * * * *']}}),{flag:'wx',mode:0o600});created=true;
  const env={...e,CLOUDFLARE_ACCOUNT_ID:DESTINATION,CLOUDFLARE_API_TOKEN:token,WRANGLER_SEND_METRICS:'false'};
@@ -93,15 +141,8 @@ try{
  const next=await api('/workers/workers/'+worker.id+'/versions/'+after);check(next.id===after,'Wrong new version.');
  const nextMap=bindingMap(next.bindings);check(fingerprint(original)===fingerprint(nextMap)&&nextMap.get('LEAD_CAMPAIGNS_ENABLED')?.text==='true','Unexpected binding change after deploy.');
  await retrySmoke(true,true);
- for(const host of hosts){
-  const res=await fetch(host+'/api/pricing',{cache:'no-store',redirect:'error'});check(res.ok&&/no-store/i.test(res.headers.get('cache-control')||'')&&!['HIT','STALE','UPDATING','EXPIRED','REVALIDATED'].includes((res.headers.get('cf-cache-status')||'').toUpperCase())&&Number(res.headers.get('age')||0)===0,'Missing live pricing or cache protection '+res.status);
-  const list=await res.json();validatePricing(list.config);
-  check(Number.isSafeInteger(list.revision)&&list.revision>=0&&(list.revision>0||isDeepStrictEqual(list,DEFAULT_PRICE_LIST)),'Price list differs from expected revision');
- }
- for(const [url,needle] of [[hosts[1]+'/','id="carry"'],[hosts[2]+'/stehovani','name="rooms"'],[hosts[1]+'/lead-discount.js','voucher-dismiss'],[hosts[2]+'/pricing.js','moving-rooms-v2']]){
-  const r=await fetch(url,{cache:'no-store'}),html=await r.text();
-  check(r.ok&&html.includes(needle)&&!html.includes('Lokalita nakládky (nepovinné)'),'Calculator asset not current '+url);
- }
+ await verifyPublic(priorList);
+ check(await liveRevision()===priorList.revision,'Pricing revision changed during verification.');
  check(await active()===after,'Concurrent Worker change prior to completion.');
 
  const enabled=await api(schedules);check(enabled.schedules?.length===1&&enabled.schedules[0].cron==='0 * * * *','Dedicated weekly-report trigger not verified.');
@@ -112,6 +153,7 @@ try{
   try{
    const current=await active();
    if(after&&current===after&&after!==before){
+    check(priorList&&await liveRevision()===priorList.revision,'Pricing changed since deployment; do not roll back incompatible schema. Manual review required.');
     await api(deployments,'POST',{strategy:'percentage',versions:[{version_id:before,percentage:100}]});
     check(await active()===before,'Rollback not verified.');await retrySmoke(true,true);
     console.error('Restored and verified previous Worker. No database migration or restore.');
@@ -120,3 +162,4 @@ try{
  }
  process.exitCode=1;
 }finally{if(created)rmSync(config,{force:true});}
+

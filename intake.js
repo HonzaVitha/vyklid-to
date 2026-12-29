@@ -192,6 +192,7 @@ if(moving){
  };
  calculateButton.addEventListener('click',calculate);
  onPricingReady=()=>{if(!result.hidden&&!complete){renderQuote();onConfigReady();}const rows=document.querySelectorAll('.price-example .price-range strong'),list=getPriceList();
+ const help=document.getElementById('room-time');if(help)help.textContent=list?(language==='en'?list.config.moving.roomHours.toLocaleString(numberLocale)+' h of work per room by two workers on the ground floor.':'Počítáme '+list.config.moving.roomHours.toLocaleString(numberLocale)+' h práce dvou pracovníků na místnost v přízemí.') : '';
  if(list){const m=list.config.moving;field('vehicle').options[0].textContent=(language==='en'?'Van':'Dodávka')+' ('+m.smallCapacity+' m³)';field('vehicle').options[1].textContent=(language==='en'?'Large truck':'Velké auto')+' ('+m.largeCapacity+' m³)';}rows.forEach((row,i)=>{if(!list){row.textContent='—';return;}const q=estimate({service:'moving',rooms:i+1,vehicle:'van',km:20,from:{floor:0,lift:0},to:{floor:0,lift:0}},list);row.textContent=q.min_czk.toLocaleString(numberLocale)+'–'+q.max_czk.toLocaleString(numberLocale)+t(' Kč');});};
  openingShared();
  form.onsubmit=e=>{e.preventDefault();if(config&&!live.hidden)submit(e);else calculate(e);};
@@ -233,7 +234,7 @@ async function initialize(){
    photoControl=photoPicker(anchor,photoChanged,true,2);
    const selectedService=()=>moving?'moving':document.querySelector('.option.active').dataset.type;
    photoAnalysis=photoEstimateTools(photoControl,selectedService,suggestion=>{
-    if(moving){field('rooms').value=String(Math.max(1,Math.min(20,Math.ceil(suggestion.volume_m3/8))));}
+    if(moving){field('rooms').value=String(Math.max(1,Math.min(20,Math.ceil(suggestion.volume_m3/(getPriceList()?.config.moving.roomVolume||8)))));}
     else{field('volume').value=String(suggestion.size);field('fill').value=String(suggestion.fill);}
     field(moving?'rooms':'volume').dispatchEvent(new Event('change',{bubbles:true}));
    },updateSend);
@@ -360,3 +361,4 @@ if(moving)send.addEventListener('click',submit);else form.addEventListener('subm
 initialize();
 watchPricing(()=>{onPricingReady();updateSend();});
 onPricingReady();
+

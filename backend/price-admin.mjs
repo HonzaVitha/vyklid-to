@@ -1,11 +1,11 @@
-import {DEFAULT_PRICE_LIST,validatePricing} from '../pricing.js';
+import {DEFAULT_PRICE_LIST,validatePricing,readStoredPricing} from '../pricing.js';
 
 export async function activePricing(db){
  if(!db)return DEFAULT_PRICE_LIST;
  const row=await db.prepare('SELECT revision,config_json FROM price_lists ORDER BY revision DESC LIMIT 1').first();
  if(!row)return DEFAULT_PRICE_LIST;
  if(!Number.isSafeInteger(row.revision)||row.revision<1)throw Error('Invalid stored revision');
- return {revision:row.revision,config:validatePricing(JSON.parse(row.config_json))};
+ return {revision:row.revision,config:readStoredPricing(JSON.parse(row.config_json))};
 }
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'}});
 export async function pricingAdmin(req,env,actor){
@@ -25,3 +25,4 @@ export async function pricingAdmin(req,env,actor){
   return reply({revision:x.revision+1,config:x.config},201);
  }catch{return reply({error:'Ceník se nepodařilo uložit.'},503);}
 }
+

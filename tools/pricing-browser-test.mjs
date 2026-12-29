@@ -62,9 +62,37 @@ try{
   catch(e){console.error('TEST after save',selector,wanted,await page.locator(selector).textContent(),errors);throw e;}
  }
  assert.equal(sql.prepare('SELECT count(*) n FROM price_lists').get().n,1);
+ // The actual admin editor must expose the new room parameters (no obsolete moving furnishing/volume categories).
+ assert.equal(await admin.getByLabel('Čas na jednu místnost (h)',{exact:true}).inputValue(),'1');
+ assert.equal(await admin.getByLabel('Odhad objemu na jednu místnost (m³)',{exact:true}).inputValue(),'8');
+ assert.equal(await admin.getByRole('heading',{name:'Stěhování · zaplnění',exact:true}).count(),0);
+ const access=admin.locator('article').filter({has:admin.getByRole('heading',{name:'Stěhování · příplatky za každé patro a rozpětí',exact:true})});
+ assert.equal(await access.getByLabel('Bez výtahu za patro (% navíc)',{exact:true}).inputValue(),'20');
+ assert.equal(await access.getByLabel('Osobní výtah za patro (% navíc)',{exact:true}).inputValue(),'10');
+ assert.equal(await access.getByLabel('Velký výtah za patro (% navíc)',{exact:true}).inputValue(),'0');
+ await admin.getByLabel('Práce dvou pracovníků (Kč/h)',{exact:true}).fill('1000');
+ await admin.getByLabel('Čas na jednu místnost (h)',{exact:true}).fill('1.5');
+ await admin.getByLabel('Odhad objemu na jednu místnost (m³)',{exact:true}).fill('6');
+ await access.getByLabel('Bez výtahu za patro (% navíc)',{exact:true}).fill('30');
+ await access.getByLabel('Osobní výtah za patro (% navíc)',{exact:true}).fill('12');
+ await access.getByLabel('Velký výtah za patro (% navíc)',{exact:true}).fill('2');
+ await small.locator('#moving [name="floor0"]').selectOption('3');
+ await large.locator('#moving [name="floor1"]').selectOption('4');
+ await large.locator('#moving [name="lift1"]').selectOption({index:1});
+ admin.once('dialog',d=>d.accept());await admin.getByRole('button',{name:'Uložit a použít ceník'}).click();
+ await admin.getByText('Verze 2 · Změny',{exact:false}).waitFor();
+ for(const p of [small,large,clear])await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ for(const [page,selector,wanted] of [[small,'#result','5800–8300'],[large,'#result','7400–10700'],[clear,'#price','14600–20300']]){
+  await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:20000});
+ }
+ await small.waitForFunction(()=>document.querySelector('#room-time')?.textContent.includes('1,5 h'));
+ await large.locator('#moving [name="lift1"]').selectOption({index:2});
+ await large.waitForFunction(()=>document.querySelector('#result')?.textContent.replace(/\s/g,'').includes('6600–9500'));
+ assert.equal(sql.prepare('SELECT count(*) n FROM price_lists').get().n,2);
  await admin.setViewportSize({width:1280,height:850});await admin.reload();
  await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).waitFor();
  assert.equal(await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).inputValue(),'40');
  assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'desktop admin overflow');assert.deepEqual(errors,[]);
- console.log('PASS TEST pricing: admin mobile/desktop save, public clearance and moving small/large rates updated on open tabs, revision persisted.');
+ console.log('PASS TEST pricing: admin mobile/desktop save, both calculators updated on open tabs, room time, crew, volume and all floor/lift rates tested, both revisions persisted.');
 }finally{await browser.close();await new Promise(r=>server.close(r));sql.close()}
+
