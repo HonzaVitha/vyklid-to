@@ -18,12 +18,12 @@ test('TEST: both endpoints, floors and lift change only the relevant half of wor
  assert.equal(quote({to:{floor:3,lift:0}}),4700);
  assert.equal(quote({from:{floor:3,lift:0},to:{floor:3,lift:0}}),5800);
  assert.equal(quote({from:{floor:3,lift:1}}),4200);
- assert.equal(quote({from:{floor:3,lift:2}}),3600);
+ assert.equal(quote({from:{floor:3,lift:2}}),4200);
  assert.equal(quote({from:{floor:-2,lift:0}}),4400);
 });
 test('TEST: car and distance separately affect transport and unknown route is labelled',()=>{
- assert.equal(quote({km:20}),4400);
- assert.equal(quote({km:20,vehicle:'large'}),4800);
+ assert.equal(quote({km:20}),4800);
+ assert.equal(quote({km:20,vehicle:'large'}),5200);
  assert.equal(estimate({...job,km:null}).transport_excluded,true);
  assert.equal(estimate({...job,km:0}).transport_excluded,undefined);
  assert.ok(estimate({...job,km:20,rooms:3,vehicle:'large'}).min_czk<estimate({...job,km:20,rooms:3,vehicle:'van'}).min_czk);
@@ -33,9 +33,8 @@ test('TEST: validates count, access and vehicle and preserves historical format'
   assert.throws(()=>estimate({...job,...bad}));
  }
  assert.equal(estimate({service:'moving',size:2,fill:1,km:0,from:ground,to:ground}).pricing_version,'moving-v1');
- assert.equal(estimate(job).pricing_version,'moving-rooms-v3');
+ assert.equal(estimate(job).pricing_version,'moving-rooms-v4');
 });
 test('TEST: displayed examples match standard moving calculator',()=>{
- assert.deepEqual([1,2,3].map(rooms=>{const q=estimate({...job,rooms,km:20});return [q.min_czk,q.max_czk]}),[[2500,3200],[3600,5100],[4300,6200]]);
+ assert.deepEqual([1,2,3].map(rooms=>{const q=estimate({...job,rooms,km:20});return [q.min_czk,q.max_czk]}),[[3000,4300],[5100,7300],[6100,8800]]);
 });
-

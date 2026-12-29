@@ -15,8 +15,8 @@ const admin={role:'admin',subject:'TEST-admin'},partner={role:'partner',subject:
 const req=(path,body,origin='https://test.example')=>new Request('https://test.example'+path,body===undefined?{}:{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
 const moving=size=>({service:'moving',size,fill:1,km:20,from:{floor:0,lift:0},to:{floor:0,lift:0}});
 const clearance={service:'flat',size:15,fill:1,floor:0,elevator:'none',carry:0};
-test('TEST: defaults preserve both old calculators and their historical version',()=>{
- assert.deepEqual(estimate(moving(2)),{min_czk:3600,max_czk:5200,currency:'CZK',pricing_version:'moving-v1',binding:false,vat_status:'unconfirmed',availability:'unverified'});
+test('TEST: current default prices and legacy input format',()=>{
+ assert.deepEqual(estimate(moving(2)),{min_czk:4900,max_czk:7100,currency:'CZK',pricing_version:'moving-v1',binding:false,vat_status:'unconfirmed',availability:'unverified'});
  assert.deepEqual([estimate(clearance).min_czk,estimate(clearance).max_czk],[9000,12600]);
  assert.equal(validatePricing(DEFAULT_PRICING),DEFAULT_PRICING);
 });
@@ -39,8 +39,8 @@ test('TEST: permission, origin, validation, audit, revision conflicts, public es
  for(const scope of [moving(1),moving(3),clearance]){
   const res=await worker.fetch(req('/api/estimate',scope),env);assert.equal(res.status,200);assert.deepEqual(await res.json(),estimate(scope,latest));assert.ok(estimate(scope,latest).min_czk>estimate(scope).min_czk);
  }
- assert.equal(estimate(moving(1),latest).min_czk,3400);
- assert.equal(estimate(moving(3),latest).min_czk,5800);
+ assert.equal(estimate(moving(1),latest).min_czk,4400);
+ assert.equal(estimate(moving(3),latest).min_czk,7500);
  assert.equal(estimate(clearance,latest).min_czk,14600);
  assert.equal((await portal(req('/api/portal/pricing',{revision:0,config:DEFAULT_PRICING}),env,admin)).status,409);
  config.clearance.volumes.flat[2]=30;
@@ -84,7 +84,7 @@ test('TEST: old audited revisions upgraded only on read, new room prices writabl
   const res=await worker.fetch(req('/api/estimate',x),env);assert.equal(res.status,200);assert.deepEqual(await res.json(),estimate(x,list));
  }
  assert.ok(estimate(scope,list).min_czk>before.min_czk);
- assert.equal(estimate(scope,list).pricing_version,'moving-rooms-v3-r2');
+ assert.equal(estimate(scope,list).pricing_version,'moving-rooms-v4-r2');
  assert.equal(DB.sql.prepare('SELECT config_json FROM price_lists WHERE revision=1').get().config_json,json);
  assert.equal(DB.sql.prepare('SELECT count(*) n FROM price_lists').get().n,2);
 });

@@ -84,6 +84,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
    if(Number.isInteger(scope.rooms)){el('p','Počet místností: '+scope.rooms,panel);el('p','Vozidlo: '+(scope.vehicle==='large'?'Velké auto':'Dodávka'),panel);}
    else if(sizes[scope.size])el('p','Velikost: '+sizes[scope.size],panel);
    if(scope.fill!==undefined)el('p','Vybavení: '+(['Část vybavení','Běžně zařízeno','Hodně vybaveno'][scope.fill]||scope.fill),panel);
+   if(scope.minutes)el('p','Odhad jízdy jedním směrem: '+scope.minutes+' min',panel);
    access('Nakládka',scope.from);access('Vykládka',scope.to);
    if(scope.extras?.length)el('p','Doplňky: '+scope.extras.join(', '),panel);
   }else if(scope){
@@ -242,8 +243,8 @@ export const STAFF_JS=String.raw`(function browserApp(){
   const rows=(g,obj,fields)=>fields.forEach(([key,label,unit])=>add(g,obj,key,label,unit));
   const array=(g,values,labels,unit)=>labels.forEach((label,i)=>add(g,values,i,label,unit));
   const m=draft.moving,c=draft.clearance;
-  rows(section('Stěhování · práce dvou pracovníků'),m,[['base','Základní poplatek','Kč'],['hourly','Práce dvou pracovníků','Kč/h'],['minimum','Minimální cena','Kč'],['roomHours','Čas na jednu místnost','h'],['roomVolume','Odhad objemu na jednu místnost','m³']]);
-  rows(section('Stěhování · malý a velký vůz'),m,[['smallCapacity','Kapacita dodávky','m³'],['smallKm','Dodávka','Kč/km'],['largeCapacity','Kapacita velkého auta','m³'],['largeKm','Velké auto','Kč/km'],['roundTrip','Násobek trasy tam a zpět','×']]);
+  rows(section('Stěhování · práce dvou pracovníků'),m,[['base','Nájezd','Kč'],['hourly','Práce dvou pracovníků','Kč/h'],['minimum','Minimální cena','Kč'],['roomHours','Čas na jednu místnost','h'],['roomVolume','Odhad objemu na jednu místnost','m³']]);
+  rows(section('Stěhování · malý a velký vůz'),m,[['helperHourly','Druhý pracovník za jízdy tam i zpět','Kč/h'],['smallCapacity','Kapacita dodávky','m³'],['smallKm','Dodávka','Kč/km'],['largeCapacity','Kapacita velkého auta','m³'],['largeKm','Velké auto','Kč/km'],['roundTrip','Násobek trasy tam a zpět','×']]);
   rows(section('Stěhování · příplatky za každé patro a rozpětí'),m,[['roomStairs','Bez výtahu za patro','% navíc'],['roomSmallLift','Osobní výtah za patro','% navíc'],['roomLargeLift','Velký výtah za patro','% navíc'],['low','Dolní hranice odhadu','%'],['high','Horní hranice odhadu','%']]);
   rows(section('Vyklízení · práce a základ'),c,[['base','Základní poplatek','Kč'],['rate','Cena za objem','Kč/m³'],['minimum','Minimální cena','Kč'],['laborShare','Podíl práce pro příplatky','%']]);
   for(const [key,title,labels] of [

@@ -123,7 +123,8 @@ export function addresses(form,moving){
  if(note)note.textContent=tr('Vyberte adresy z nabídky. Délku trasy po ČR odhadneme bez aktuálních uzavírek a omezení pro nákladní auta. Bez kilometrů je cena bez dopravy.','Choose suggested addresses. Czech road distances exclude live closures and truck restrictions. Without a distance, transport is excluded.');
  let seq=0,worker,timer;
  const prompt=tr('Pro výpočet kilometrů vyberte všechny adresy z nabídky.','Select each address from the list to calculate distance.');
- function report(distance,message,state){
+ function report(distance,message,state,minutes){
+  if(minutes==null)delete km.dataset.minutes;else km.dataset.minutes=String(minutes);
   clearTimeout(timer);
   notice.dataset.state=state;
   notice.textContent=message;
@@ -158,7 +159,7 @@ export function addresses(form,moving){
     if(data.id!==id||seq!==id)return;
     if(data.failed)return fail(id);
     const detail=data.legs.length>1?' ('+data.legs.map(m=>(m/1000).toLocaleString(language==='en'?'en':'cs',{maximumFractionDigits:1})).join(' + ')+' km)':'';
-    report(data.km,tr('Trasa jedním směrem přibližně ','Estimated one-way route ')+data.km+' km'+detail,'ready');
+    report(data.km,tr('Trasa jedním směrem přibližně ','Estimated one-way route ')+data.km+' km'+detail+' · '+data.minutes+' min','ready',data.minutes);
    };
    worker.postMessage({id,points});
   }).catch(()=>fail(id));
@@ -168,7 +169,7 @@ export function addresses(form,moving){
  });
  form.addEventListener('chosen-address',recalc);
  km.addEventListener('input',e=>{
-  if(!e.isTrusted)return;
+  if(!e.isTrusted)return;delete km.dataset.minutes;
   seq++;clearTimeout(timer);form.dataset.routing=notice.dataset.state='manual';
   notice.textContent=km.value?tr('Ručně zadaná vzdálenost','Manual distance'):prompt;
  });

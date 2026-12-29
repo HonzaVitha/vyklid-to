@@ -4,9 +4,9 @@
 const sizeIds={item:[1,2.5,4,8],flat:[7,10,15,20,26,34],house:[15,24,36,48],cellar:[3,6,12,20],clean:[30,60,90,150],garden:[50,150,300,600],green:[1,3,6,12],rubble:[.5,1,2,4]};
 const fillIds=[.35,.65,1,1.5,2];
 const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x)}return x;};
-const roomDefaults=freeze({roomHours:1,roomVolume:8,roomStairs:20,roomSmallLift:10,roomLargeLift:0});
+const roomDefaults=freeze({roomHours:1,roomVolume:8,roomStairs:20,roomSmallLift:10,roomLargeLift:10});
 export const DEFAULT_PRICING=freeze({
- moving:{base:1000,hourly:850,minimum:2500,smallCapacity:14,largeCapacity:32,smallKm:15,largeKm:15,roundTrip:2,productivity:5,minHours:2,volumes:[2,8,14,22,32,40,16],fill:[55,100,150],stairs:20,smallLift:20,largeLift:5,low:90,high:130,...roomDefaults},
+ moving:{base:1000,hourly:1200,helperHourly:500,minimum:2500,smallCapacity:14,largeCapacity:32,smallKm:17,largeKm:25,roundTrip:2,productivity:5,minHours:2,volumes:[2,8,14,22,32,40,16],fill:[55,100,150],stairs:20,smallLift:20,largeLift:5,low:90,high:130,...roomDefaults},
  clearance:{base:1200,rate:590,minimum:2000,volumes:{item:[1,2.5,4,8],flat:[7,10,15,20,26,34],house:[15,24,36,48],cellar:[3,6,12,20]},fill:[35,65,100,150,200],stairs:25,smallLift:20,largeLift:5,laborShare:50,carry:[0,10,25,50],low:90,high:125}
 });
 export const DEFAULT_PRICE_LIST=freeze({revision:0,config:DEFAULT_PRICING});
@@ -23,7 +23,7 @@ export function validatePricing(config){
  shape(config,DEFAULT_PRICING);
  const {moving:m,clearance:c}=config;
  const inRange=(v,a,b)=>v>=a&&v<=b;
- if(![m.base,m.hourly,m.minimum,c.base,c.rate,c.minimum].every(v=>inRange(v,0,100000))||![m.smallKm,m.largeKm].every(v=>inRange(v,0,1000))||m.hourly===0||c.rate===0||!inRange(m.smallCapacity,1,100)||!inRange(m.largeCapacity,m.smallCapacity,200)||!inRange(m.roundTrip,1,4)||!inRange(m.productivity,.1,100)||!inRange(m.minHours,.1,24))fail('Zkontrolujte ceny, kapacity vozů a pracovní sazby.');
+ if(![m.base,m.hourly,m.helperHourly,m.minimum,c.base,c.rate,c.minimum].every(v=>inRange(v,0,100000))||![m.smallKm,m.largeKm].every(v=>inRange(v,0,1000))||m.hourly===0||c.rate===0||!inRange(m.smallCapacity,1,100)||!inRange(m.largeCapacity,m.smallCapacity,200)||!inRange(m.roundTrip,1,4)||!inRange(m.productivity,.1,100)||!inRange(m.minHours,.1,24))fail('Zkontrolujte ceny, kapacity vozů a pracovní sazby.');
  if(![...m.volumes,...Object.values(c.volumes).flat()].every(v=>inRange(v,.1,200))||![...m.fill,...c.fill].every(v=>inRange(v,1,500)))fail('Neplatný objem nebo zaplněnost.');
  if(![m.stairs,m.smallLift,m.largeLift,c.stairs,c.smallLift,c.largeLift,...c.carry].every(v=>inRange(v,0,500))||!inRange(c.laborShare,0,100)||![m.low,c.low].every(v=>inRange(v,1,100))||![m.high,c.high].every(v=>inRange(v,100,300)))fail('Neplatné procento nebo cenové rozpětí.');
  if(!inRange(m.roomHours,.1,24)||!inRange(m.roomVolume,.1,200)||![m.roomStairs,m.roomSmallLift,m.roomLargeLift].every(v=>inRange(v,0,500)))fail('Zkontrolujte hodiny, objem místnosti a příplatky za patro.');
@@ -33,15 +33,16 @@ export function validatePricing(config){
 // Old audited JSON revisions are projected to the new room fields on read only.
  // Never rewrite a historical config or estimate. A partial new schema is invalid.
 export function readStoredPricing(config){
+ if(config?.moving&&!Object.hasOwn(config.moving,'helperHourly'))config={...config,moving:{...config.moving,helperHourly:0}};
  const m=config?.moving;
  if(m&&typeof m==='object'&&!Object.keys(roomDefaults).some(k=>Object.hasOwn(m,k))){
-  return validatePricing({...config,moving:{...m,...roomDefaults,roomVolume:m.volumes?.[1],roomStairs:m.stairs}});
+  return validatePricing({...config,moving:{...m,...roomDefaults,roomLargeLift:0,roomVolume:m.volumes?.[1],roomStairs:m.stairs}});
  }
  return validatePricing(config);
 }
 const version=(service,revision)=>service+(revision===0?'':'-r'+revision);
 const roomRates=m=>({
- hoursPerRoom:m.roomHours,crewSize:2,crewHourly:m.hourly,baseFee:m.base,minimum:m.minimum,
+ hoursPerRoom:m.roomHours,crewSize:2,crewHourly:m.hourly,helperHourly:m.helperHourly,baseFee:m.base,minimum:m.minimum,
  noLiftPerFloor:m.roomStairs/100,passengerLiftPerFloor:m.roomSmallLift/100,largeLiftPerFloor:m.roomLargeLift/100,
  roomVolume:m.roomVolume,vanCapacity:m.smallCapacity,largeCapacity:m.largeCapacity,vanKm:m.smallKm,largeKm:m.largeKm,
  roundTrip:m.roundTrip,lowerFactor:m.low/100,upperFactor:m.high/100
@@ -49,19 +50,26 @@ const roomRates=m=>({
 export const MOVING_ROOM_RATES=freeze(roomRates(DEFAULT_PRICING.moving));
 // All other charges are independent of vehicle. Compare unrounded transport
 // before the shared minimum and rounding, using one km until the route is known.
-function transportPlan(volume,km,r,vehicle){
+export function driveMinutes(km,minutes){
+ if(km==null||km===0)return 0;
+ if(minutes==null)return Math.ceil(km*60/50);
+ if(!Number.isSafeInteger(minutes)||minutes<1||minutes>9000||minutes<Math.floor((km-1)*60/150))fail('Neplatná doba jízdy.');
+ return minutes;
+}
+function transportPlan(volume,km,r,vehicle,minutes){
  const large=vehicle==='large',capacity=large?r.largeCapacity:r.vanCapacity;
  const trips=Math.ceil(Number((volume/capacity).toPrecision(14)));
  const rate=large?r.largeKm:r.vanKm;
- return {volume,vehicle,trips,transport:(km??1)*(r.roundTrip??2)*trips*rate};
+ const travel=driveMinutes(km,minutes)*(r.helperHourly??0)/60;
+ return {volume,vehicle,trips,transport:((km??1)*rate+travel)*(r.roundTrip??2)*trips};
 }
-export function vehiclePlan(rooms,km,list,mode='auto'){
+export function vehiclePlan(rooms,km,list,mode='auto',minutes){
  const r=roomRates(list.config.moving);
- return chooseVehicle(rooms*r.roomVolume,km,r,mode);
+ return chooseVehicle(rooms*r.roomVolume,km,r,mode,minutes);
 }
-function chooseVehicle(volume,km,r,mode){
- if(mode==='van'||mode==='large')return transportPlan(volume,km,r,mode);
- const van=transportPlan(volume,km,r,'van'),large=transportPlan(volume,km,r,'large');
+function chooseVehicle(volume,km,r,mode,minutes){
+ if(mode==='van'||mode==='large')return transportPlan(volume,km,r,mode,minutes);
+ const van=transportPlan(volume,km,r,'van',minutes),large=transportPlan(volume,km,r,'large',minutes);
  const difference=large.transport-van.transport;
  return Math.abs(difference)<1e-8?(large.trips<van.trips?large:van):difference<0?large:van;
 }
@@ -77,7 +85,7 @@ export function clearancePlan(x,list=DEFAULT_PRICE_LIST){
  const {moving,clearance}=list.config;
  if(x.quote_mode==='manual_photos'||!Object.hasOwn(clearance.volumes,x.service))return null;
  const volume=clearanceVolume(x,clearance);
- const {vehicle,trips}=chooseVehicle(volume,1,roomRates(moving),'auto');
+ const {vehicle,trips}=chooseVehicle(volume,1,{...roomRates(moving),helperHourly:0},'auto');
  return {vehicle,trips,volume:Number(volume.toPrecision(14))};
 }
 export function roomMovingEstimate(x,r=MOVING_ROOM_RATES){
@@ -93,10 +101,10 @@ export function roomMovingEstimate(x,r=MOVING_ROOM_RATES){
  // changes only its half of the crew time, not the travel or fixed fee.
  const laborHours=x.rooms*r.hoursPerRoom*(1+(fromSurcharge+toSurcharge)/2);
  const labor=laborHours*r.crewHourly;
- const transport=x.km===null?0:transportPlan(x.rooms*r.roomVolume,x.km,r,x.vehicle).transport;
+ const transport=x.km===null?0:transportPlan(x.rooms*r.roomVolume,x.km,r,x.vehicle,x.minutes).transport;
  const base=r.baseFee+labor+transport;
  const round=n=>Math.ceil(n/100)*100;
- return {min_czk:round(Math.max(r.minimum,base*r.lowerFactor)),max_czk:round(Math.max(r.minimum,base*r.upperFactor)),currency:'CZK',pricing_version:'moving-rooms-v3',binding:false,vat_status:'unconfirmed',availability:'unverified',...(x.km===null?{transport_excluded:true}:{})};
+ return {min_czk:round(Math.max(r.minimum,base*r.lowerFactor)),max_czk:round(Math.max(r.minimum,base*r.upperFactor)),currency:'CZK',pricing_version:'moving-rooms-v4',binding:false,vat_status:'unconfirmed',availability:'unverified',...(x.km===null?{transport_excluded:true}:{})};
 }
 function movingEstimate(x,m){
  if(!Number.isInteger(x.size)||!m.volumes[x.size]||!Number.isInteger(x.fill)||!m.fill[x.fill]||!Number.isFinite(x.km)||x.km<0||x.km>1500)fail('Neplatný rozsah nebo vzdálenost');
@@ -104,7 +112,7 @@ function movingEstimate(x,m){
  const trips=Math.ceil(volume/(small?m.smallCapacity:m.largeCapacity));
  const access=a=>{if(!a||!Number.isInteger(a.floor)||a.floor< -2||a.floor>10||![0,1,2].includes(a.lift))fail('Neplatný přístup');return a.floor===0?1:a.lift===2?1+m.largeLift/100:a.lift===1?1+m.smallLift/100:1+m.stairs/100*Math.abs(a.floor)};
  const labor=Math.max(m.minHours,volume/m.productivity)*((access(x.from)+access(x.to))/2);
- const transport=(small?m.smallKm:m.largeKm)*m.roundTrip*x.km*trips;
+ const transport=((small?m.smallKm:m.largeKm)*x.km+driveMinutes(x.km,x.minutes)*m.helperHourly/60)*m.roundTrip*trips;
  const base=m.base+transport+labor*m.hourly;
  const round=n=>Math.ceil(Math.max(m.minimum,n)/100)*100;
  return {min:round(base*(m.low/100)),max:round(base*(m.high/100))};
@@ -114,7 +122,7 @@ export function estimate(x,list=DEFAULT_PRICE_LIST){
  if(x?.service==='moving'){
   if(Object.hasOwn(x,'rooms')){
    const q=roomMovingEstimate(x,roomRates(m));
-   return {...q,pricing_version:version('moving-rooms-v3',list.revision)};
+   return {...q,pricing_version:version('moving-rooms-v4',list.revision)};
   }
   if(!x.from||!x.to)fail('Invalid moving scope');
   const q=movingEstimate(x.km===null?{...x,km:0}:x,m);

@@ -1,7 +1,7 @@
 import {addresses,stopNote} from "./address-book.js";
 import {initDiscount} from './lead-discount.js';
 import {translate as t,language,numberLocale} from './i18n.js';
-import {vehiclePlan,estimate,getPriceList,watchPricing,refreshPricing} from './pricing.js';
+import {driveMinutes,vehiclePlan,estimate,getPriceList,watchPricing,refreshPricing} from './pricing.js';
 import {emitEvent as event,emitDetailedEvent,analyticsConsent} from './consent.js';
 import {photoPicker,photoEstimateTools,routeTools} from './intake-extras.js';
 import {verificationFailure,verificationOptions} from './turnstile-ui.js';
@@ -91,11 +91,12 @@ if(language==='en'){
 
 // Optional measurement is gated by consent.js; no vendor is active in preproduction.
 
+function duration(){return field('km').dataset.minutes?Number(field('km').dataset.minutes):undefined}
 function selectedPlan(list){
- return vehiclePlan(Number(value('rooms')),value('km')===''?null:Number(value('km')),list,value('vehicle'));
+ return vehiclePlan(Number(value('rooms')),value('km')===''?null:Number(value('km')),list,value('vehicle'),duration());
 }
 function scope(){
- if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',rooms:Number(value('rooms')),vehicle:selectedPlan(getPriceList()).vehicle,km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:'',extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
+ if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',rooms:Number(value('rooms')),vehicle:selectedPlan(getPriceList()).vehicle,minutes:duration(),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:'',extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
  const service=document.querySelector('.option.active').dataset.type;
  return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:false,locality:value('locality'),address:value('address')};
 }
@@ -118,6 +119,13 @@ if(moving){
   const unit=en?(trips===1?'trip':'trips'):(trips===1?'jízda':trips<5?'jízdy':'jízd');
   summary.dataset.vehicle=chosen;summary.dataset.trips=String(trips);
   summary.textContent=name+' · '+volume.toLocaleString(numberLocale)+' m³ · '+trips+' '+unit;
+  const km=Number(value('km')),m=list.config.moving;
+  if(km>0&&km<=1500){
+   const mins=driveMinutes(km,duration())*m.roundTrip*trips;
+   const rate=chosen==='large'?m.largeKm:m.smallKm;
+   summary.textContent+=(en?' · Vehicle with driver ':' · Auto s řidičem ')+rate+' Kč/km'+(en?' · Second worker on the road ':' · Druhý pracovník na cestě ')+Math.floor(mins/60)+' h '+Math.round(mins%60)+' min ('+m.helperHourly+' Kč/h) · '+Math.round(mins*m.helperHourly/60).toLocaleString(numberLocale)+' Kč'+(en?' (all journeys including return)':' (všechny jízdy včetně návratu)');
+   if(duration()==null)summary.textContent+=en?' · estimate at 50 km/h':' · odhad při 50 km/h';
+  }
  }
  const movingShareFields=['rooms','vehicle','km','floor0','lift0','floor1','lift1'];
  const movingShareParams={rooms:'rooms',vehicle:'vehicle',km:'km',floor0:'f0',lift0:'l0',floor1:'f1',lift1:'l1'};
@@ -144,6 +152,9 @@ if(moving){
    }else{const validation=document.createElement('input');validation.type='number';validation.min=input.min;validation.max=input.max;validation.step=input.step;validation.value=candidate;if(!validation.validity.valid)return false;pending.push([input,candidate]);}
   }
   if(params.get('km'))field('km').closest('details').open=true;
+  if(params.has('minutes')&&Number(params.get('km'))>0){
+   try{field('km').dataset.minutes=String(driveMinutes(Number(params.get('km')),Number(params.get('minutes'))))}catch{return false}
+  }
   for(const [input,candidate] of pending){if(input.tagName==='SELECT'&&typeof candidate==='number')input.selectedIndex=candidate;else input.value=candidate;}
   const allowedExtras=new Set([...form.querySelectorAll('input[name="extras"]')].map(input=>input.value));
   const extras=new Set((params.get('extras')||'').split(',').filter(extra=>allowedExtras.has(extra)));
@@ -160,6 +171,7 @@ if(moving){
   const url=new URL(location.href);url.search='';url.hash='rozsah';
   for(const name of movingShareFields){const input=field(name),current=input.tagName==='SELECT'&&!['rooms','vehicle'].includes(name)?String(input.selectedIndex):value(name),param=movingShareParams[name];if(current!=='')url.searchParams.set(param,current);}
   const extras=[...form.querySelectorAll('input[name="extras"]:checked')].map(input=>input.value);
+  if(duration()!=null)url.searchParams.set('minutes',String(duration()));
   if(company.checked)url.searchParams.set('firma','1');
   if(extras.length)url.searchParams.set('extras',extras.join(','));
 
