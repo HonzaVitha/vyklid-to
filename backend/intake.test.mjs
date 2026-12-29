@@ -440,7 +440,8 @@ test('actual Access JWT verification gates private staff pages and server roles;
  db.sql.prepare("INSERT INTO portal_users(subject,role) VALUES (?,'admin')").run('TEST-subject');
  const keys=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
  const jwk=await crypto.subtle.exportKey('jwk',keys.publicKey);jwk.kid='TEST-key';
- t.mock.method(globalThis,'fetch',async(url)=>{assert.equal(url,'https://test-access-team.cloudflareaccess.com/cdn-cgi/access/certs');return Response.json({keys:[jwk]});});
+ let certStatus=200,certNetworkError=false;
+ t.mock.method(globalThis,'fetch',async(url,options)=>{assert.equal(url,'https://test-access-team.cloudflareaccess.com/cdn-cgi/access/certs');assert.equal(options?.redirect,'manual','Compatible with the deployed 2026-12-10 Workers runtime; never follow redirects');if(certNetworkError)throw new TypeError('TEST network failure');if(certStatus!==200)return new Response(null,{status:certStatus,headers:{Location:'https://untrusted.example/certs'}});return Response.json({keys:[jwk]});});
  const encode=obj=>Buffer.from(JSON.stringify(obj)).toString('base64url');
  async function token(patch={}){const now=Math.floor(Date.now()/1000),body=encode({alg:'RS256',kid:jwk.kid})+'.'+encode({sub:'TEST-subject',iss:'https://test-access-team.cloudflareaccess.com',aud:['test-audience'],iat:now,exp:now+60,...patch});return body+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(body))).toString('base64url');}
  const good=await token();
@@ -449,6 +450,9 @@ test('actual Access JWT verification gates private staff pages and server roles;
  let phase;assert.equal(await identity(new Request('https://preprod.example/staff'),env,x=>{phase=x}),null);assert.equal(phase,'token-missing');
  assert.equal(await identity(req('/staff',await token({aud:['another-audience']})),env,x=>{phase=x}),null);assert.equal(phase,'claim-audience');
  assert.equal(await identity(req('/staff',await token({sub:'unmapped'})),env,x=>{phase=x}),null);assert.equal(phase,'role-missing');
+ phase=undefined;assert.equal((await identity(req('/staff',good),env,x=>{phase=x})).role,'admin');assert.equal(phase,undefined);
+ for(const status of [204,301,302,307,308,403,503]){certStatus=status;assert.equal(await identity(req('/staff',good),env,x=>{phase=x}),null);assert.equal(phase,'keys-fetch');}
+ certStatus=200;certNetworkError=true;assert.equal(await identity(req('/staff',good),env,x=>{phase=x}),null);assert.equal(phase,'keys-fetch');certNetworkError=false;
  phase=undefined;assert.equal((await identity(req('/staff',good),env,x=>{phase=x})).role,'admin');assert.equal(phase,undefined);
  const testMarker='a'.repeat(48),testHash=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(testMarker))).toString('hex'),until=Date.now()+60000;
  const probe=new Request('https://zvladnem.to/staff?auth_probe='+testMarker);

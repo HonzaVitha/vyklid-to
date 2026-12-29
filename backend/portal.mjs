@@ -43,7 +43,9 @@ export async function identity(req,env,onDeny){
  if(!Number.isFinite(claims.exp)||claims.exp<=now||!Number.isFinite(claims.iat)||claims.iat>now+60||(claims.nbf!==undefined&&(!Number.isFinite(claims.nbf)||claims.nbf>now)))return deny('claim-time');
  if(typeof claims.sub!=='string')return deny('claim-subject');
  stage='keys-fetch';
- const res=await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'error'});if(!res.ok)return deny(stage);
+ /* Workers with compatibility_date before 2026-12-22 do not support redirect:'error' without a flag.
+  * Use manual and reject every non-200 response, so redirects are still never followed. */
+ const res=await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'manual'});if(res.status!==200)return deny(stage);
  stage='keys-decode';const keys=await res.json();const jwk=keys.keys?.find(k=>k.kid===head.kid&&k.kty==='RSA');
  if(!jwk)return deny('keys-kid');
  stage='key-import';const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
