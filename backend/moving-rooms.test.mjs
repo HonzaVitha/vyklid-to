@@ -36,5 +36,5 @@ test('TEST: validates count, access and vehicle and preserves historical format'
  assert.equal(estimate(job).pricing_version,'moving-rooms-v4');
 });
 test('TEST: displayed examples match standard moving calculator',()=>{
- assert.deepEqual([1,2,3].map(rooms=>{const q=estimate({...job,rooms,km:20});return [q.min_czk,q.max_czk]}),[[3000,4300],[5100,7300],[6100,8800]]);
+ assert.deepEqual([1,2,3].map(rooms=>{const q=estimate({...job,rooms,km:20});return [q.min_czk,q.max_czk]}),[[3200,4600],[5400,7800],[6700,9600]]);
 });

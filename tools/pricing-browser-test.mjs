@@ -35,10 +35,12 @@ try{
  assert.equal(await admin.getByLabel('Dodávka (Kč/km)',{exact:true}).inputValue(),'17');
  assert.equal(await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).inputValue(),'25');
  assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile admin overflow');
+ assert.equal(await admin.getByLabel('Práce dvou pracovníků (Kč/h)',{exact:true}).inputValue(),'1400');
+ assert.equal(await admin.getByLabel('Práce dvou pracovníků při vyklízení (Kč/h)',{exact:true}).inputValue(),'1200');
  await small.goto(movingUrl(2));await large.goto(movingUrl(3));await clear.goto(origin+'/');
  await clear.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
  await clear.locator('.option[data-type=flat]').click();
- for(const [page,selector,wanted] of [[small,'#result','5100–7300'],[large,'#result','5400–7800'],[clear,'#price','10500–14600']]){
+ for(const [page,selector,wanted] of [[small,'#result','5400–7800'],[large,'#result','6000–8600'],[clear,'#price','10500–14600']]){
   try{await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:10000});}
   catch(e){console.error('TEST before save',selector,wanted,await page.locator(selector).textContent(),errors);throw e;}
  }
@@ -65,7 +67,7 @@ try{
  await admin.getByText('Verze 1 · Změny',{exact:false}).waitFor();
  // Open tabs refresh from the same server after focus, without reload or redeployment.
  for(const p of [small,large,clear])await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
- for(const [page,selector,wanted] of [[small,'#result','5600–8100'],[large,'#result','6000–8600'],[clear,'#price','18600–25800']]){
+ for(const [page,selector,wanted] of [[small,'#result','6000–8600'],[large,'#result','6500–9400'],[clear,'#price','18600–25800']]){
   try{await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:20000});}
   catch(e){console.error('TEST after save',selector,wanted,await page.locator(selector).textContent(),errors);throw e;}
  }
@@ -90,7 +92,7 @@ try{
  admin.once('dialog',d=>d.accept());await admin.getByRole('button',{name:'Uložit a použít ceník'}).click();
  await admin.getByText('Verze 2 · Změny',{exact:false}).waitFor();
  for(const p of [small,large,clear])await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
- for(const [page,selector,wanted] of [[small,'#result','6100–8800'],[large,'#result','7800–11200'],[clear,'#price','18000–25100']]){
+ for(const [page,selector,wanted] of [[small,'#result','6100–8800'],[large,'#result','7800–11200'],[clear,'#price','18600–25800']]){
   await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:20000});
  }
  await small.waitForFunction(()=>document.querySelector('#room-time')?.textContent.includes('1,5 h'));

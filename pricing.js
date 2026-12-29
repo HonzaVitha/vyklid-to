@@ -7,8 +7,8 @@ const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Obj
 const roomDefaults=freeze({roomHours:1,roomVolume:8,roomStairs:20,roomSmallLift:10,roomLargeLift:10});
 const haulDefaults=freeze({haulKm:10,haulMinutes:15,hours:{item:[.5,1,1,1.5],flat:[1,2,3,4,5,6],house:[2,4,6,7],cellar:[1,1.5,2,3]}});
 export const DEFAULT_PRICING=freeze({
- moving:{base:1000,hourly:1200,helperHourly:500,minimum:2500,smallCapacity:14,largeCapacity:32,smallKm:17,largeKm:25,roundTrip:2,productivity:5,minHours:2,volumes:[2,8,14,22,32,40,16],fill:[55,100,150],stairs:20,smallLift:20,largeLift:5,low:90,high:130,...roomDefaults},
- clearance:{...haulDefaults,targetAfterVoucher:699,base:1000,rate:250,minimum:2000,volumes:{item:[1,2.5,4,8],flat:[7,10,15,20,26,34],house:[15,24,36,48],cellar:[3,6,12,20]},fill:[35,65,100,150,200],stairs:25,smallLift:20,largeLift:5,laborShare:50,carry:[0,10,25,50],low:90,high:125}
+ moving:{base:1000,hourly:1400,helperHourly:500,minimum:2500,smallCapacity:14,largeCapacity:32,smallKm:17,largeKm:25,roundTrip:2,productivity:5,minHours:2,volumes:[2,8,14,22,32,40,16],fill:[55,100,150],stairs:20,smallLift:20,largeLift:5,low:90,high:130,...roomDefaults},
+ clearance:{...haulDefaults,hourly:1200,targetAfterVoucher:699,base:1000,rate:250,minimum:2000,volumes:{item:[1,2.5,4,8],flat:[7,10,15,20,26,34],house:[15,24,36,48],cellar:[3,6,12,20]},fill:[35,65,100,150,200],stairs:25,smallLift:20,largeLift:5,laborShare:50,carry:[0,10,25,50],low:90,high:125}
 });
 export const DEFAULT_PRICE_LIST=freeze({revision:0,config:DEFAULT_PRICING});
 const futureRates={clean:[800,55],garden:[1200,22],green:[1200,650],rubble:[1800,2200]};
@@ -24,7 +24,7 @@ export function validatePricing(config){
  shape(config,DEFAULT_PRICING);
  const {moving:m,clearance:c}=config;
  const inRange=(v,a,b)=>v>=a&&v<=b;
- if(![m.base,m.hourly,m.helperHourly,m.minimum,c.base,c.rate,c.minimum,c.targetAfterVoucher].every(v=>inRange(v,0,100000))||![m.smallKm,m.largeKm].every(v=>inRange(v,0,1000))||m.hourly===0||c.rate===0||!inRange(m.smallCapacity,1,100)||!inRange(m.largeCapacity,m.smallCapacity,200)||!inRange(m.roundTrip,1,4)||!inRange(m.productivity,.1,100)||!inRange(m.minHours,.1,24))fail('Zkontrolujte ceny, kapacity vozů a pracovní sazby.');
+ if(![m.base,m.hourly,m.helperHourly,m.minimum,c.hourly,c.base,c.rate,c.minimum,c.targetAfterVoucher].every(v=>inRange(v,0,100000))||![m.smallKm,m.largeKm].every(v=>inRange(v,0,1000))||m.hourly===0||c.hourly===0||c.rate===0||!inRange(m.smallCapacity,1,100)||!inRange(m.largeCapacity,m.smallCapacity,200)||!inRange(m.roundTrip,1,4)||!inRange(m.productivity,.1,100)||!inRange(m.minHours,.1,24))fail('Zkontrolujte ceny, kapacity vozů a pracovní sazby.');
  if(![...m.volumes,...Object.values(c.volumes).flat()].every(v=>inRange(v,.1,200))||![...m.fill,...c.fill].every(v=>inRange(v,1,500)))fail('Neplatný objem nebo zaplněnost.');
  if(![m.stairs,m.smallLift,m.largeLift,c.stairs,c.smallLift,c.largeLift,...c.carry].every(v=>inRange(v,0,500))||!inRange(c.laborShare,0,100)||![m.low,c.low].every(v=>inRange(v,1,100))||![m.high,c.high].every(v=>inRange(v,100,300)))fail('Neplatné procento nebo cenové rozpětí.');
  if(!inRange(m.roomHours,.1,24)||!inRange(m.roomVolume,.1,200)||![m.roomStairs,m.roomSmallLift,m.roomLargeLift].every(v=>inRange(v,0,500)))fail('Zkontrolujte hodiny, objem místnosti a příplatky za patro.');
@@ -36,6 +36,8 @@ export function validatePricing(config){
 // Old audited JSON revisions are projected to the new room fields on read only.
  // Never rewrite a historical config or estimate. A partial new schema is invalid.
 export function readStoredPricing(config){
+ // Historical lists used the moving crew rate for both services.
+ if(config?.clearance&&!Object.hasOwn(config.clearance,'hourly'))config={...config,clearance:{...config.clearance,hourly:config.moving?.hourly}};
  if(config?.clearance&&!Object.hasOwn(config.clearance,'targetAfterVoucher'))config={...config,clearance:{...config.clearance,targetAfterVoucher:0}};
  // The old bundled rate included work and transport. Never use it as disposal cost.
  if(config?.clearance&&!Object.keys(haulDefaults).some(k=>Object.hasOwn(config.clearance,k))){
@@ -102,7 +104,7 @@ export function clearanceBreakdown(x,list=DEFAULT_PRICE_LIST){
  const stairs=x.floor===0?0:x.elevator==='large'?c.largeLift:x.elevator==='small'?c.smallLift:c.stairs*Math.abs(x.floor);
  const factor=(1+stairs/100)*(1+c.carry[x.carry]/100);
  const money=n=>Math.round((n+Number.EPSILON)*100)/100;
- const labor=money(hours*m.hourly*(1+(factor-1)*c.laborShare/100));
+ const labor=money(hours*c.hourly*(1+(factor-1)*c.laborShare/100));
  const distance=c.haulKm*m.roundTrip*plan.trips,minutes=c.haulMinutes*m.roundTrip*plan.trips;
  const driver=money(distance*(plan.vehicle==='van'?m.smallKm:m.largeKm));
  const helper=money(minutes*m.helperHourly/60);
@@ -110,7 +112,7 @@ export function clearanceBreakdown(x,list=DEFAULT_PRICE_LIST){
  const components=money(c.base+labor+driver+helper+disposal);
  // Standard public rate. Only a redeemed voucher reduces the actual agreed price.
  const standard=['flat','house'].includes(x.service)?Math.round(plan.volume*c.targetAfterVoucher/.9):0;
- const access=money(labor-hours*m.hourly);
+ const access=money(labor-hours*c.hourly);
  const subtotal=Math.max(components,money(standard+access));
  const volumeAdjustment=money(subtotal-components);
  return {...plan,standard,components,access,volumeAdjustment,hours,distance,minutes,base:c.base,labor,driver,helper,disposal,rate:c.rate,subtotal,total:Math.max(c.minimum,subtotal)};

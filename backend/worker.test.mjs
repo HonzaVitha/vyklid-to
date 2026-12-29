@@ -4,7 +4,7 @@ assert.deepEqual([estimate(a).min_czk,estimate(a).max_czk],[10500,14600]);
 assert.ok(estimate({...a,floor:3}).min_czk>estimate(a).min_czk);
 assert.ok(estimate({...a,floor:3,elevator:'large'}).min_czk<estimate({...a,floor:3}).min_czk);
 const moving={service:'moving',size:2,fill:1,km:20,from:{floor:0,lift:0},to:{floor:0,lift:0}};
-assert.deepEqual([1,2,3].map(size=>{const q=estimate({...moving,size});return [q.min_czk,q.max_czk]}),[[4100,5900],[4900,7100],[7000,10000]]);
+assert.deepEqual([1,2,3].map(size=>{const q=estimate({...moving,size});return [q.min_czk,q.max_czk]}),[[4400,6400],[5400,7800],[7800,11200]]);
 assert.deepEqual(estimate({...moving,from:{...moving.from,carry:0},to:{...moving.to,carry:3}}),estimate(moving));
 assert.equal(estimate({...a,service:'item',size:1}).min_czk,2200);
 assert.throws(()=>estimate({...a,size:999}));assert.throws(()=>estimate({...a,fill:-1}));

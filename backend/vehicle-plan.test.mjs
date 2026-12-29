@@ -41,15 +41,15 @@ test('TEST clearance uses configured volume, fill, capacities and rates without 
 });
 test('TEST moving charges driver by km, second worker by minutes both ways per trip',()=>{
  const list=DEFAULT_PRICE_LIST,m=list.config.moving;
- assert.deepEqual([m.hourly,m.smallKm,m.largeKm,m.helperHourly,m.roomLargeLift],[1200,17,25,500,10]);
+ assert.deepEqual([m.hourly,m.smallKm,m.largeKm,m.helperHourly,m.roomLargeLift],[1400,17,25,500,10]);
  assert.equal(vehiclePlan(2,60,list,'van',60).transport,(60*17+500)*4);
  assert.equal(vehiclePlan(2,60,list,'large',60).transport,(60*25+500)*2);
  assert.equal(vehiclePlan(2,60,list,'auto',60).vehicle,'large');
  const a={floor:0,lift:0},x={service:'moving',rooms:1,vehicle:'van',km:60,minutes:60,from:a,to:a};
  const q=estimate(x,list);
- // 1000 + 1200 + 2 * (60*17 + 500) = 5240
- assert.deepEqual([q.min_czk,q.max_czk],[4800,6900]);
- assert.equal(estimate({...x,from:{floor:2,lift:2}},list).min_czk,4900);
+ // 1000 + 1400 + 2 * (60*17 + 500) = 5440
+ assert.deepEqual([q.min_czk,q.max_czk],[4900,7100]);
+ assert.equal(estimate({...x,from:{floor:2,lift:2}},list).min_czk,5100);
  assert.throws(()=>estimate({...x,minutes:-1},list));
  const changed=structuredClone(list);changed.config.moving.largeKm=36;
  assert.equal(vehiclePlan(2,60,changed,'auto',60).vehicle,'large');
@@ -68,4 +68,17 @@ test('TEST four agreed clearance examples and per-trip disposal model',()=>{
   assert.equal(p.volumeAdjustment+p.components,p.total);
   assert.deepEqual([p.volume,p.hours,p.labor,p.vehicle,p.trips,p.driver,p.helper,p.disposal,p.components],[volume,hours,1200*hours,vehicle,trips,driver,helper,250*volume,total]);
  }
+});
+test('TEST moving and clearance crew rates are independent even with stairs',()=>{
+ const list=structuredClone(DEFAULT_PRICE_LIST);
+ const x={service:'item',size:4,fill:1,floor:2,elevator:'none',carry:0};
+ const ground={floor:0,lift:0},job={service:'moving',rooms:2,vehicle:'large',km:0,from:ground,to:ground};
+ assert.equal(list.config.clearance.hourly,1200);
+ const before=clearanceBreakdown(x,list);
+ list.config.moving.hourly=1700;
+ assert.deepEqual(clearanceBreakdown(x,list),before);
+ const quote=estimate(job,list);
+ list.config.clearance.hourly=1300;
+ assert.deepEqual(estimate(job,list),quote);
+ assert.ok(clearanceBreakdown(x,list).labor>before.labor);
 });
