@@ -35,3 +35,5 @@ for(const link of document.querySelectorAll('[data-home-link]')){
 if(brandHost&&document.body?.dataset?.layout==='service-hub'){
  for(const link of document.querySelectorAll('[data-language-switch]'))link.href='https://zvladnem.to'+(english?'/':'/en/');
 }
+
+if(brandHost&&!new URL(location.href).searchParams.has('qa'))document.querySelector?.('body>.notice')?.remove();

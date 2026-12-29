@@ -28,7 +28,7 @@ test('English validation retains locality and explains mismatched Czech postcode
 
 test('moving estimate sharing has Czech and English controls and excludes personal addresses',()=>{
  const intake=readFileSync(new URL('../intake.js',import.meta.url),'utf8');
- assert.match(intake,/movingShareParams=\{size:'size',fill:'fill',km:'km',floor0:'f0',lift0:'l0',floor1:'f1',lift1:'l1'\}/);
+ assert.match(intake,/movingShareParams=\{rooms:'rooms',vehicle:'vehicle',km:'km',floor0:'f0',lift0:'l0',floor1:'f1',lift1:'l1'\}/);
  const moving=readFileSync(new URL('../stehovani.html',import.meta.url),'utf8');
  assert.doesNotMatch(moving,/name="carry[01]"|Vzdálenost k vozidlu/);
  assert.match(intake,/String\(input\.selectedIndex\)/);
@@ -61,7 +61,7 @@ test('clearance and moving have separate service pages and countrywide enquiry c
  const localities=readFileSync(new URL('../lokality.html',import.meta.url),'utf8');
  assert.doesNotMatch(localities,/lokalni\/(?:uklid|zahrady|odvoz)\//);
  assert.equal(englishPages.includes('odvoz.html'),false);
- assert.match(moving,/1\+kk[\s\S]*?3 000–4 300 Kč/);assert.match(moving,/2\+kk[\s\S]*?3 600–5 200 Kč/);assert.match(moving,/3\+kk[\s\S]*?4 900–7 000 Kč/);assert.match(moving,/po celé České republice/);assert.match(moving,/data-service-link="clearance"/);
+ assert.match(moving,/1\+kk[\s\S]*?2 500–3 200 Kč/);assert.match(moving,/2\+kk[\s\S]*?3 600–5 100 Kč/);assert.match(moving,/3\+kk[\s\S]*?4 300–6 200 Kč/);assert.match(moving,/po celé České republice/);assert.match(moving,/data-service-link="clearance"/);
  assert.doesNotMatch(calculator,/querySelector\('#combined'\)/);
  for(const page of ['index.html','stehovani.html']){const source=readFileSync(new URL('../'+page,import.meta.url),'utf8'),html=englishHtml(source,page);assert.match(html,/(?:Example clearance estimates|How much might a move cost\?)/);assert.doesNotMatch(html,/Příklady orientačních cen|Poptávky na vyklízení přijímáme z celé České republiky/);}
  assert.match(englishHtml(home,'index.html'),/We accept property clearance enquiries from across the Czech Republic/);
@@ -88,8 +88,9 @@ test('moving page is a compact calculator without the vehicle illustration',()=>
  const page=readFileSync(new URL('../stehovani.html',import.meta.url),'utf8'),en=englishHtml(page,'stehovani.html');
  assert.match(page,/data-layout="compact-moving"/);assert.doesNotMatch(page,/vehicle-scene|vehicles-title|vehicles-desc|<figure\b/);
  assert.match(page,/<h1>Spočítejte si cenu stěhování<\/h1>[\s\S]*?<form[^>]*id="moving"/);
- assert.match(page,/Co stěhujete\?[\s\S]*?name="size"[\s\S]*?Odkud a kam\?[\s\S]*?name="from"[\s\S]*?name="to"[\s\S]*?Kdy se stěhujete\?/);
- for(const field of ['size','fill','locality','from','to','km','floor0','lift0','floor1','lift1','extras','timing','date','customer','phone','email','postcode','note','privacy'])assert.ok(page.includes('name="'+field+'"'),field);
+ assert.match(page,/Co stěhujete\?[\s\S]*?name="rooms"[\s\S]*?Odkud a kam\?[\s\S]*?name="from"[\s\S]*?name="to"[\s\S]*?Kdy se stěhujete\?/);
+ for(const field of ['rooms','vehicle','from','to','km','floor0','lift0','floor1','lift1','extras','timing','date','customer','phone','email','postcode','note','privacy'])assert.ok(page.includes('name="'+field+'"'),field);
+ assert.doesNotMatch(page,/name="locality"|Lokalita nakládky|name="fill"|Jednotlivé kusy nábytku/);assert.match(en,/Number of rooms/);assert.match(en,/Van \(approx\. 18 m³\)/);
  assert.match(page,/<details class="optional-services">[\s\S]*?name="extras"/);
  assert.match(page,/<button class="cta primary-action" type="submit">/);
  assert.match(en,/Calculate your moving estimate/);assert.match(en,/What are you moving\?/);assert.match(en,/Where from and where to\?/);assert.match(en,/When are you moving\?/);assert.match(en,/Additional services \(optional\)/);
@@ -149,3 +150,4 @@ test('brand migration keeps customer navigation and locale on public and preview
   assert.doesNotMatch(cs+en,/Vyřešíme\.to|vyresime\.to/);
  }
 });
+

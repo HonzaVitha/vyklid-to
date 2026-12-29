@@ -81,7 +81,8 @@ export const STAFF_JS=String.raw`(function browserApp(){
   function access(label,a){if(!a)return;const floor=Number.isInteger(a.floor)?(a.floor===0?'přízemí':a.floor+'. patro'):null;const l=lift[a.lift],c=carry[a.carry];if(floor||l||c)el('p',label+': '+[floor,l,c&&'přenášení '+c].filter(Boolean).join(' · '),panel);}
   if(row.service==='moving'&&scope){
    const sizes=['Jednotlivý nábytek','1+kk / 1+1','2+kk / 2+1','3+kk / 3+1','4+kk a větší','Rodinný dům','Kancelář'];
-   if(sizes[scope.size])el('p','Velikost: '+sizes[scope.size],panel);
+   if(Number.isInteger(scope.rooms)){el('p','Počet místností: '+scope.rooms,panel);el('p','Vozidlo: '+(scope.vehicle==='large'?'Velké auto':'Dodávka'),panel);}
+   else if(sizes[scope.size])el('p','Velikost: '+sizes[scope.size],panel);
    if(scope.fill!==undefined)el('p','Vybavení: '+(['Část vybavení','Běžně zařízeno','Hodně vybaveno'][scope.fill]||scope.fill),panel);
    access('Nakládka',scope.from);access('Vykládka',scope.to);
    if(scope.extras?.length)el('p','Doplňky: '+scope.extras.join(', '),panel);

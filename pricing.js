@@ -29,6 +29,31 @@ export function validatePricing(config){
  return config;
 }
 const version=(service,revision)=>service+(revision===0?'':'-r'+revision);
+export const MOVING_ROOM_RATES=Object.freeze({
+ hoursPerRoom:1,crewSize:2,crewHourly:1200,baseFee:1000,minimum:2500,
+ noLiftPerFloor:.20,passengerLiftPerFloor:.10,largeLiftPerFloor:0,
+ roomVolume:8,vanCapacity:18,largeCapacity:44,vanKm:18,largeKm:28,
+ lowerFactor:.9,upperFactor:1.3
+});
+export function roomMovingEstimate(x,r=MOVING_ROOM_RATES){
+ if(!Number.isInteger(x.rooms)||x.rooms<1||x.rooms>20||!['van','large'].includes(x.vehicle)||
+    (x.km!==null&&(!Number.isFinite(x.km)||x.km<0||x.km>1500)))fail('Neplatný rozsah nebo vzdálenost');
+ const surcharge=a=>{
+  if(!a||!Number.isInteger(a.floor)||a.floor< -2||a.floor>10||![0,1,2].includes(a.lift))fail('Neplatný přístup');
+  const floors=Math.abs(a.floor);
+  return (a.lift&&r.liftOnce?Math.min(1,floors):floors)*[r.noLiftPerFloor,r.passengerLiftPerFloor,r.largeLiftPerFloor][a.lift];
+ };
+ const fromSurcharge=surcharge(x.from),toSurcharge=surcharge(x.to);
+ // One hour for a two-person crew covers both loading and unloading; each address
+ // changes only its half of the crew time, not the travel or fixed fee.
+ const laborHours=x.rooms*r.hoursPerRoom*(1+(fromSurcharge+toSurcharge)/2);
+ const labor=laborHours*r.crewHourly;
+ const large=x.vehicle==='large',trips=Math.ceil(x.rooms*r.roomVolume/(large?r.largeCapacity:r.vanCapacity));
+ const transport=x.km===null?0:x.km*(r.roundTrip??2)*trips*(large?r.largeKm:r.vanKm);
+ const base=r.baseFee+labor+transport;
+ const round=n=>Math.ceil(n/100)*100;
+ return {min_czk:round(Math.max(r.minimum,base*r.lowerFactor)),max_czk:round(Math.max(r.minimum,base*r.upperFactor)),currency:'CZK',pricing_version:'moving-rooms-v2',binding:false,vat_status:'unconfirmed',availability:'unverified',...(x.km===null?{transport_excluded:true}:{})};
+}
 function movingEstimate(x,m){
  if(!Number.isInteger(x.size)||!m.volumes[x.size]||!Number.isInteger(x.fill)||!m.fill[x.fill]||!Number.isFinite(x.km)||x.km<0||x.km>1500)fail('Neplatný rozsah nebo vzdálenost');
  const volume=m.volumes[x.size]*(m.fill[x.fill]/100),small=volume<=m.smallCapacity;
@@ -43,6 +68,10 @@ function movingEstimate(x,m){
 export function estimate(x,list=DEFAULT_PRICE_LIST){
  const {moving:m,clearance:c}=list.config;
  if(x?.service==='moving'){
+  if(Object.hasOwn(x,'rooms')){
+   const q=roomMovingEstimate(x,{...MOVING_ROOM_RATES,crewHourly:m.hourly,baseFee:m.base,minimum:m.minimum,vanKm:m.smallKm,largeKm:m.largeKm,vanCapacity:m.smallCapacity,largeCapacity:m.largeCapacity,roundTrip:m.roundTrip,noLiftPerFloor:m.stairs/100,passengerLiftPerFloor:m.smallLift/100,largeLiftPerFloor:m.largeLift/100,liftOnce:true,roomVolume:m.volumes[1],lowerFactor:m.low/100,upperFactor:m.high/100});
+   return {...q,pricing_version:version('moving-rooms-v2',list.revision)};
+  }
   if(!x.from||!x.to)fail('Invalid moving scope');
   const q=movingEstimate(x.km===null?{...x,km:0}:x,m);
   return {min_czk:q.min,max_czk:q.max,currency:'CZK',pricing_version:version('moving-v1',list.revision),binding:false,...(x.km===null?{transport_excluded:true}:{}),vat_status:'unconfirmed',availability:'unverified'};

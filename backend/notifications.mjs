@@ -10,7 +10,7 @@ export function inquirySummary(row,language='cs'){
  const s=JSON.parse(row.scope_json),manual=s.quote_mode==='manual_photos';
  const access=(label,a)=>`${label}: ${a.floor===0?'přízemí':a.floor+'. patro'}, ${lift[a.lift]}${Number.isInteger(a.carry)?', vzdálenost k vozidlu '+carry[a.carry]:''}`;
  const scope=row.service==='moving'?[
-  ...(manual?[]:['Rozsah: '+movingSizes[s.size],'Vybavení: '+['Jen část vybavení','Běžně vybavený prostor','Hodně vybavený prostor'][s.fill]]),
+  ...(manual?[]:Number.isInteger(s.rooms)?['Počet místností: '+s.rooms,'Vozidlo: '+(s.vehicle==='large'?'Velké auto':'Dodávka')]:['Rozsah: '+movingSizes[s.size],'Vybavení: '+['Jen část vybavení','Běžně vybavený prostor','Hodně vybavený prostor'][s.fill]]),
   'Nakládka: '+s.from_address,'Vykládka: '+s.to_address,
   'Vzdálenost: '+(s.km===null?(manual?'neznámá – upřesníme':'neznámá – odhad nezahrnuje dopravu'):s.km+' km'),
   access('Přístup při nakládce',s.from),access('Přístup při vykládce',s.to),
@@ -41,7 +41,7 @@ function englishSummary(row){
  const sizes={item:{1:'One smaller item',2.5:'Sofa / large wardrobe',4:'Several items of furniture',8:'Contents of a whole room'},flat:{7:'Studio / one room',10:'One or two main rooms',15:'Two or three main rooms',20:'Three or four main rooms',26:'Four or five main rooms',34:'Five or more main rooms'},house:{15:'1–2 rooms',24:'3–4 rooms',36:'5–6 rooms',48:'7 or more rooms'},cellar:{3:'Small cellar',6:'Larger cellar',12:'Garage',20:'Large attic / double garage'}};
  const extraNames={'Balení věcí':'Packing belongings','Demontáž a montáž nábytku':'Furniture disassembly and reassembly','Vyklízení nepotřebných věcí':'Clearance of unwanted items','Úklid původního bytu':'Cleaning the original flat'};
  const details=row.service==='moving'?[
-  ...(manual?[]:['Scope: '+['Individual items of furniture','Studio / one main room','Two main rooms','Three main rooms','Four or more main rooms','Family house','Office'][s.size],'Amount of furniture: '+['Only some of the furniture','Normally furnished','Heavily furnished'][s.fill]]),
+  ...(manual?[]:Number.isInteger(s.rooms)?['Number of rooms: '+s.rooms,'Vehicle: '+(s.vehicle==='large'?'Large truck':'Van')]:['Scope: '+['Individual items of furniture','Studio / one main room','Two main rooms','Three main rooms','Four or more main rooms','Family house','Office'][s.size],'Amount of furniture: '+['Only some of the furniture','Normally furnished','Heavily furnished'][s.fill]]),
   'Pickup address: '+s.from_address,'Delivery address: '+s.to_address,
   'Distance: '+(s.km===null?(manual?'unknown – to be confirmed':'unknown – estimate excludes transport'):s.km+' km'),
   access('Pickup access',s.from),access('Delivery access',s.to),
@@ -108,4 +108,5 @@ export async function deliverNotifications(env,fetcher=fetch){
   await env.DB.prepare("UPDATE notification_outbox SET last_error=?,ambiguous=MAX(ambiguous,?),next_attempt=datetime('now',?),first_attempt=CASE WHEN ambiguous=0 AND ?=0 THEN NULL ELSE first_attempt END WHERE inquiry_id=? AND kind=?").bind(error,ambiguous,'+'+delay+' minutes',ambiguous,row.inquiry_id,row.kind).run();
  }
 }
+
 

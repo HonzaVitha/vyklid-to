@@ -48,7 +48,7 @@ export function normalizeInquiry(x,priceList){
  const locationError=postcodeError(locality,x.postcode);
  if(locationError)throw Error(locationError);
  const scope=x.service==='moving'?{
-  size:x.size,fill:x.fill,km:x.km,
+  ...(Object.hasOwn(x,'rooms')?{rooms:x.rooms,vehicle:x.vehicle}:{size:x.size,fill:x.fill}),km:x.km,
   from:{floor:x.from?.floor,lift:x.from?.lift},
   to:{floor:x.to?.floor,lift:x.to?.lift},
   from_address:text(x.from_address,160,true),to_address:text(x.to_address,160,true),
@@ -62,7 +62,7 @@ export function normalizeInquiry(x,priceList){
  if(manual){
   const neutral={moving:0,item:1,flat:7,house:15,cellar:3};
   estimate({service:x.service,...scope,size:neutral[x.service],fill:1},priceList);
-  delete scope.size;delete scope.fill;scope.quote_mode='manual_photos';
+  delete scope.size;delete scope.fill;delete scope.rooms;delete scope.vehicle;scope.quote_mode='manual_photos';
   quote={min_czk:0,max_czk:0,pricing_version:'manual-photo-v1',binding:false,quote_pending:true};
  }else quote=estimate({service:x.service,...scope},priceList);
  // Presentation preference is persisted without changing the pricing or historical Czech records.

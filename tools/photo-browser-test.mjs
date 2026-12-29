@@ -70,8 +70,8 @@ async function scenario(i){
   }
   assert.ok(await field('email').evaluate(e=>e.required));
   if(moving){
-   assert.ok(await field('size').isHidden());
-   await field('locality').selectOption('trebon');await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka Budějovice');assert.equal(await field('km').isVisible(),false);
+   assert.ok(await field('rooms').isHidden());
+   assert.equal(await field('locality').count(),0);await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka Budějovice');assert.equal(await field('km').isVisible(),false);
    await p.getByRole('button',{name:en?'Continue to enquiry':'Pokračovat k poptávce',exact:true}).click();await p.locator('#moving-live').waitFor();
    assert.match(await p.locator('#result').textContent(),/individuální nabídku pošleme e-mailem|individual quote by email/);
    await field('customer').fill('TEST PHOTO '+n);await field('postcode').fill('37901');

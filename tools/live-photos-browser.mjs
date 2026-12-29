@@ -17,7 +17,7 @@ try{
   p.on('request',req=>{if(req.url()===site+'/api/metrics')metrics++;});
   try{
    const url=site+(moving?'/stehovani':'/')+'?qa=1';
-   const page=await p.goto(url,{waitUntil:'domcontentloaded'});assert.ok(page?.ok());assert.match(page.headers()['x-robots-tag']||'',/^index, follow$/i);
+   const page=await p.goto(url,{waitUntil:'domcontentloaded'});assert.ok(page?.ok());assert.match(page.headers()['x-robots-tag']||'',/^noindex$/i);
    stage='privacy';await p.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
    stage='photo mode';if(!moving)await p.locator('.option[data-type="flat"]').click();
    await p.getByRole('button',{name:'Kalkulace s fotografií',exact:true}).click();
@@ -30,8 +30,8 @@ try{
    await p.waitForFunction(()=>document.querySelectorAll('.photo-previews img').length===10);
    stage='contact form';
    if(moving){
-    assert.ok(await field('size').isHidden());
-    await field('locality').selectOption('trebon');await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka České Budějovice');
+    assert.ok(await field('rooms').isHidden());
+    assert.equal(await field('locality').count(),0);await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka České Budějovice');
     await p.getByRole('button',{name:'Pokračovat k poptávce',exact:true}).click();await p.locator('#moving-live').waitFor();
     assert.match(await p.locator('#result').textContent(),/individuální nabídku pošleme e-mailem/);
     await field('customer').fill(name);await field('postcode').fill('37901');
