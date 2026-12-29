@@ -37,7 +37,7 @@ test('TEST: both services use existing pricing scope, not AI-supplied prices; si
 test('TEST: Worker checks origin, flag, consent, rate budget and real model errors',async t=>{
  const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());
  sql.exec("CREATE TABLE intake_rate_limits(bucket TEXT PRIMARY KEY,count INTEGER,expires_at TEXT)");
- sql.exec(readFileSync(new URL('./migrations/0105_price_lists.sql',import.meta.url),'utf8'));
+ sql.exec(readFileSync(new URL('./migrations/0106_price_lists.sql',import.meta.url),'utf8'));
  const DB={prepare(q){return {first:async()=>sql.prepare(q).get(),bind(...args){return {first:async()=>sql.prepare(q).get(...args)}}}}};let calls=0;
  const e={...env,DB,AI:{run:async()=>{calls++;return fixture()}}};
  const req=(x,origin='https://test.example')=>new Request('https://test.example/api/photo-estimate',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify(x)});

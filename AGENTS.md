@@ -56,6 +56,10 @@ Jan schválil převod pouze Zvládnem.to na nový účet Cloudflare (workers.dev
 
 Jan požádal o nacenění z fotografií pro obě služby. AI navrhuje pouze viditelný objem; cenu vždy počítá společný ceník z potvrzeného nebo ručně upraveného rozsahu, s údaji o přístupu a trase. Bez výslovného souhlasu fotografie analyzovat nelze. Neodesílat adresy, kontakty nebo poznámky do modelu. Zachovat ruční cestu, noindex a vypnutý ostrý příjem; skutečné aktivaci bindingu AI a přejímce patří samostatný krok podle README. Integrační test s maketou modelu a e-mailů není ověřením skutečné přesnosti ani doručení. Nezapisovat modelové odhady jako skutečná měření.
 
+27. 12. 2026: Jan požaduje více fotografií; nový limit je 10 na poptávku v obou službách. Přidávání po dávkách, AI zůstává vypnutá a její dosavadní limit dvou snímků se nerozšiřuje. Migrace 0105 vyžaduje samostatný souhlas a ověření dat před/po, neprovádět v ostré databázi ani bez schválení.
+
+27. 12. 2026 (pozdější rozhodnutí): pouze sběr fotografií 1–10 a individuální nacenění Jan + asistent. AI binding a flag zatím vypnuté. V obou službách volitelná samostatná cesta foto-poptávky bez ceny, množství a automatického odhadu; vyžaduje e-mail a alespoň jednu fotografii. Operátor obdrží přílohy; zákazník jen potvrzení bez nabídky. Nabídku připravit a odeslat až po Janově schválení.
+
 ## Podrobné měření (29. 12. 2026)
 V3 je samostatná volitelná verze first-party souhrnů s novým souhlasem; historická v2 se nemíchá s novými daty. Testy spouštět s `?qa=1` a TEST/REG v kontaktním formuláři. Report je neveřejný pouze pro admina, automatické doporučení pravidly, nikoli generativním modelem. Po přejímce migrace a zabezpečení administrace ověřit dvě reálné servisní UI cesty se souhlasem i odmítnutím, bez testovacích dat v živých souhrnech.
 
@@ -92,8 +96,11 @@ Poptávky i zakázky v `/staff` jsou skutečná tabulka: jeden 44px vysoký řá
 
 Administrace /staff#leads: chráněný přehled pro admina, čas Praha, 7/30/90 dní a filtry služeb. Výsledky skutečných voucherů bez TEST a bez zobrazení provizí, pouze čtecí přístup; oddělené počty TEST, rozlišení potvrzeného souhlasu a převzetí e-mailu poskytovatelem. Nasazení bez změn rolí, migrací nebo rozesílek.
 
+## 29. 12. 2026 – výslovné schválení ruční foto-poptávky
+Jan schválil ostré nasazení 1–10 fotografií v obou službách až po aktuální soukromé záloze a izolované obnově. Pouze marker [live-photos-291226] a přesný main po CI, záloha a zkouška 0105 ještě před produkční migrací. Zachovat živé SEO, konfiguraci, souhlasy, portály a cron. V případě nejasností nebo selhání nepokračovat; žádná automatická obnova produkčních dat, žádný placený model. Přejímka 2 skutečné prohlížečové TEST poptávky s deseti syntetickými snímky na operátorovu vlastní schránku a evidence D1/mail; návrh ceny až ručně a po schválení Jana.
+
 
 ## 29. 12. 2026 – ceník v chráněné administraci
-Jan chce měnit všechny sazby obou kalkulaček v /staff#pricing včetně kapacity a Kč/km pro dodávku a velký vůz. Zachovat výchozí sazby (oba vozy 15 Kč/km), společný serverový a klientský model, stávající odhady a souhlasy; změna uložená adminem je nová auditovaná revize, veřejný čtecí endpoint neobsahuje identitu. Partner nesmí měnit sazby. Připravit aditivní migraci 0105 a izolované testy; ostré nasazení až po schválené migraci a CI. Žádné změny cen bez rozhodnutí Jana, žádné změny kampaní ani indexace.
+Jan chce měnit všechny sazby obou kalkulaček v /staff#pricing včetně kapacity a Kč/km pro dodávku a velký vůz. Zachovat výchozí sazby (oba vozy 15 Kč/km), společný serverový a klientský model, stávající odhady a souhlasy; změna uložená adminem je nová auditovaná revize, veřejný čtecí endpoint neobsahuje identitu. Partner nesmí měnit sazby. Připravit aditivní migraci 0106 a izolované testy; ostré nasazení až po schválené migraci a CI. Žádné změny cen bez rozhodnutí Jana, žádné změny kampaní ani indexace.
 
-Jan 29.12. výslovně schválil ostrou aditivní migraci 0105 a nasazení ceníku z PR #53 po plné CI, privátním exportu a ověřené izolované obnově. Marker [live-pricing-291226]. Nenasazovat odlišný model místností z PR #54; další úprava musí být přebázována na společný ceník a kompatibilní s uloženými revizemi. Výchozí sazby nyní beze změny. Produkční test bez experimentální změny sazeb či odeslání poptávky.
+Jan 29.12. výslovně schválil ostrou aditivní migraci 0106 a nasazení ceníku z PR #53 po plné CI, privátním exportu a ověřené izolované obnově. Marker [live-pricing-291226]. Nenasazovat odlišný model místností z PR #54; další úprava musí být přebázována na společný ceník a kompatibilní s uloženými revizemi. Výchozí sazby nyní beze změny. Produkční test bez experimentální změny sazeb či odeslání poptávky.

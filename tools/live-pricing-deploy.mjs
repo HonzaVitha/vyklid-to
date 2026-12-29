@@ -13,7 +13,7 @@ import {DESTINATION} from './preprod-migrate.mjs';
 import {DEFAULT_PRICE_LIST,estimate} from '../pricing.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const DB_ID='571ba8ec-da8a-41e7-af05-44c1a5750e11',migration='0105_price_lists.sql';
+const DB_ID='571ba8ec-da8a-41e7-af05-44c1a5750e11',migration='0106_price_lists.sql';
 const hosts=['https://zvladnem.to','https://vyklizeni.zvladnem.to','https://stehovani.zvladnem.to'];
 const e=process.env,token=e.CLOUDFLARE_MIGRATION_API_TOKEN;
 const check=(condition,message)=>{if(!condition)throw Error(message);};
@@ -110,8 +110,8 @@ try{
  checkDatabase(await api('/d1/database/'+DB_ID),DB_ID);
  const cron=await api(schedules);check(Array.isArray(cron.schedules)&&cron.schedules.length===1&&cron.schedules[0].cron==='0 * * * *','Unexpected existing cron.');
  const files=readdirSync(resolve(root,'backend/migrations')).filter(n=>n.endsWith('.sql')).sort(),applied=(await sql('SELECT name FROM d1_migrations ORDER BY id')).map(r=>r.name);
- check(files.filter(n=>!applied.includes(n)).join(',')===migration&&applied.every(n=>files.includes(n)),'Only the approved 0105 pricing migration may be pending.');
- check(applied.includes('0104_lead_marketing_delivery.sql'),'Prior migration missing.');
+ check(files.filter(n=>!applied.includes(n)).join(',')===migration&&applied.every(n=>files.includes(n)),'Only the approved 0106 pricing migration may be pending.');
+ check(applied.includes('0105_ten_private_photos.sql'),'Prior migration missing.');
  check((await sql("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name='price_lists'"))[0].n===0,'Price table already exists; stop for review.');
  writeFileSync(config,JSON.stringify({name:TARGET,main:'worker.mjs',compatibility_date:'2026-12-10',workers_dev:true,preview_urls:false,keep_vars:true,assets:{directory:'./public',binding:'ASSETS',run_worker_first:true},d1_databases:[{binding:'DB',database_name:TARGET,database_id:DB_ID,migrations_dir:'migrations'}],triggers:{crons:['0 * * * *']}}),{flag:'wx',mode:0o600});created=true;
  const env={...e,CLOUDFLARE_ACCOUNT_ID:DESTINATION,CLOUDFLARE_API_TOKEN:token,WRANGLER_SEND_METRICS:'false'};
@@ -138,7 +138,7 @@ try{
  checkMain();check(await active()===before,'Concurrent Worker change before migration.');
  const nowApplied=(await sql('SELECT name FROM d1_migrations ORDER BY id')).map(r=>r.name);
  check(JSON.stringify(nowApplied)===JSON.stringify(applied),'Concurrent database migration; stop.');
- cli('Additive migration 0105',['d1','migrations','apply','DB','--remote']);
+ cli('Additive migration 0106',['d1','migrations','apply','DB','--remote']);
  check((await sql('SELECT count(*) n FROM d1_migrations WHERE name=?',[migration]))[0].n===1,'Migration not registered.');
  check((await sql('SELECT count(*) n FROM price_lists'))[0].n===0,'Price list unexpectedly populated; stop.');
  checkMain();check(await active()===before,'Concurrent Worker change before deployment.');
