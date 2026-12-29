@@ -17,7 +17,7 @@ try{
   p.on('request',req=>{if(req.url()===site+'/api/metrics')metrics++;});
   try{
    const url=site+(moving?'/stehovani':'/')+'?qa=1';
-   const page=await p.goto(url,{waitUntil:'domcontentloaded'});assert.ok(page?.ok());assert.match(page.headers()['x-robots-tag']||'',/^index, follow$/i);
+   const page=await p.goto(url,{waitUntil:'domcontentloaded'});assert.ok(page?.ok());assert.match(page.headers()['x-robots-tag']||'',/^noindex$/i);
    stage='privacy';await p.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
    stage='photo mode';if(!moving)await p.locator('.option[data-type="flat"]').click();
    await p.getByRole('button',{name:'Kalkulace s fotografií',exact:true}).click();

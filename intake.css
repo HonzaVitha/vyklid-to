@@ -47,3 +47,5 @@
 .manual-km summary{cursor:pointer;font-weight:600;padding:10px 0}
 
 .photo-quote-toggle{background:#304d3f;color:#fff;border-color:#304d3f;margin:6px 0 10px}.photo-quote-toggle:hover{background:#253e31}.photo-quote-toggle:focus-visible{outline:2px solid #253e31;outline-offset:3px}
+
+.business{margin:0 0 15px}.business label{cursor:pointer;min-height:32px;display:flex;align-items:center;font-size:15px}.business p{margin:6px 0}.business input{accent-color:#08744b}

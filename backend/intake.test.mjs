@@ -657,6 +657,21 @@ test('TEST zero-fee workflow never creates commission, and TEST jobs cannot be o
  assert.equal(count(db,'notification_outbox'),0);
 });
 
+
+test('TEST: saving a new tariff reprices only new inquiries, not old receipts or idempotent retries',async t=>{
+ const db=database(),env=environment(db);t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ const x=payload();const first=await worker.fetch(request(x),env);assert.equal(first.status,201);const accepted=await first.json();
+ const before=db.sql.prepare('SELECT estimate_min_czk,estimate_max_czk,pricing_version FROM inquiries WHERE id=?').get(accepted.inquiry_id);
+ const {DEFAULT_PRICING}=await import('../pricing.js'),{portal}=await import('./portal.mjs');
+ const config=structuredClone(DEFAULT_PRICING);config.clearance.rate*=2;
+ const save=await portal(new Request('https://preprod.example/api/portal/pricing',{method:'POST',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},body:JSON.stringify({revision:0,config})}),env,{role:'admin',subject:'TEST-admin'});assert.equal(save.status,201);
+ const repeated=await worker.fetch(request({...x,turnstile_token:''}),env);assert.equal(repeated.status,200);assert.equal((await repeated.json()).inquiry_id,accepted.inquiry_id);
+ assert.deepEqual(db.sql.prepare('SELECT estimate_min_czk,estimate_max_czk,pricing_version FROM inquiries WHERE id=?').get(accepted.inquiry_id),before);
+ const second=await worker.fetch(request(payload({name:'TEST new tariff',email:'new-tariff@example.invalid',phone:'+420 000 000 002'})),env);assert.equal(second.status,201);
+ const saved=db.sql.prepare('SELECT estimate_min_czk,pricing_version FROM inquiries WHERE id=?').get((await second.json()).inquiry_id);assert.ok(saved.estimate_min_czk>before.estimate_min_czk);assert.equal(saved.pricing_version,'clearance-v5-r1');
+ assert.equal(count(db,'inquiries'),2);
+});
+
 test('TEST: both services – 0/1/10/11, invalid image, oversize, consent, no automatic price or AI',async t=>{
  const {TEST_JPEG}=await import('./test-photo-fixture.mjs');
  for(const service of ['moving','flat']){

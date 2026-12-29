@@ -1,3 +1,5 @@
+import {validatePricing,DEFAULT_PRICE_LIST} from '../pricing.js';
+import {isDeepStrictEqual} from 'node:util';
 // Public SEO release only. Keep existing runtime configuration.
 import {spawnSync} from 'node:child_process';
 import {writeFileSync,rmSync,readdirSync} from 'node:fs';
@@ -91,6 +93,11 @@ try{
  const next=await api('/workers/workers/'+worker.id+'/versions/'+after);check(next.id===after,'Wrong new version.');
  const nextMap=bindingMap(next.bindings);check(fingerprint(original)===fingerprint(nextMap)&&nextMap.get('LEAD_CAMPAIGNS_ENABLED')?.text==='true','Unexpected binding change after deploy.');
  await retrySmoke(true,true);
+ for(const host of hosts){
+  const res=await fetch(host+'/api/pricing',{cache:'no-store',redirect:'error'});check(res.ok&&/no-store/i.test(res.headers.get('cache-control')||''),'Missing live pricing or cache protection '+res.status);
+  const list=await res.json();validatePricing(list.config);
+  check(Number.isSafeInteger(list.revision)&&list.revision>=0&&(list.revision>0||isDeepStrictEqual(list,DEFAULT_PRICE_LIST)),'Price list differs from expected revision');
+ }
  for(const [url,needle] of [[hosts[1]+'/','id="carry"'],[hosts[2]+'/stehovani','name="rooms"'],[hosts[1]+'/lead-discount.js','voucher-dismiss'],[hosts[2]+'/pricing.js','moving-rooms-v2']]){
   const r=await fetch(url,{cache:'no-store'}),html=await r.text();
   check(r.ok&&html.includes(needle)&&!html.includes('Lokalita nakládky (nepovinné)'),'Calculator asset not current '+url);

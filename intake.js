@@ -1,6 +1,6 @@
 import {initDiscount} from './lead-discount.js';
 import {translate as t,language,numberLocale} from './i18n.js';
-import {estimate} from './pricing.js';
+import {estimate,getPriceList,watchPricing,refreshPricing} from './pricing.js';
 import {emitEvent as event,emitDetailedEvent,analyticsConsent} from './consent.js';
 import {photoPicker,photoEstimateTools,routeTools} from './intake-extras.js';
 import {verificationFailure,verificationOptions} from './turnstile-ui.js';
@@ -8,13 +8,22 @@ import {PHONE_PATTERN,normalizePhone,postcodeError} from './validation.js';
 
 const moving=!!document.getElementById('moving');
 const form=document.getElementById(moving?'moving':'result');
+const company=document.getElementById('company-job');
+const companyPrefix=()=>company.checked?(language==='en'?'Business enquiry – ':'Firemní zakázka – '):'';
+const syncBusiness=()=>{
+ document.getElementById('business-info').hidden=!company.checked;
+ const note=document.querySelector('textarea[name="note"],textarea#note');
+ note.maxLength=1000-companyPrefix().length;
+};
+company.checked=new URLSearchParams(location.search).get('firma')==='1';
+company.addEventListener('change',syncBusiness);syncBusiness();
 const currentService=()=>moving?'moving':document.querySelector('.option.active')?.dataset.type||'clearance';
 const send=moving?document.getElementById('moving-send'):form.querySelector('button[type=submit]');
 const receipt=document.getElementById(moving?'moving-receipt':'receipt');
 if(moving)form.querySelector('button[type=submit]').after(receipt);
 const live=document.getElementById(moving?'moving-live':'live-inquiry');
 const widgetElement=document.getElementById(moving?'moving-turnstile':'turnstile');
-let config=null,widget=null,busy=false,complete=false,proofReady=false,quoteValid=!moving,photoControl=null,photoAnalysis=null,routeControl=false,initializing=false,scriptPromise=null,guardToken=null,guardExpires=0,guardPromise=null,onConfigReady=()=>{},onManualPhotoMode=()=>{},manualPhotoCheck=null;
+let config=null,widget=null,busy=false,complete=false,proofReady=false,quoteValid=!moving,photoControl=null,photoAnalysis=null,routeControl=false,initializing=false,scriptPromise=null,guardToken=null,guardExpires=0,guardPromise=null,onConfigReady=()=>{},onManualPhotoMode=()=>{},manualPhotoCheck=null,onPricingReady=()=>{};
 send.disabled=true;send.classList.add('intake-send');
 receipt.classList.add('intake-status');
 const status=(message,state='info')=>{receipt.textContent=t(message);receipt.dataset.state=state;};
@@ -87,7 +96,7 @@ function scope(){
 }
 function allowedService(){const id=moving?'moving':document.querySelector('.option.active').dataset.type;return config?.services.includes(id);}
 const manualPhotoActive=()=>manualPhotoCheck?.checked===true;
-function updateSend(){send.disabled=manualPhotoActive()&&!photoControl?.photos.length||busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid;if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
+function updateSend(){send.disabled=manualPhotoActive()&&!photoControl?.photos.length||busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid||!getPriceList();if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
 
 if(moving){
  const movingShareFields=['rooms','vehicle','km','floor0','lift0','floor1','lift1'];
@@ -114,6 +123,7 @@ if(moving){
     pending.push([input,optionIndex]);
    }else{const validation=document.createElement('input');validation.type='number';validation.min=input.min;validation.max=input.max;validation.step=input.step;validation.value=candidate;if(!validation.validity.valid)return false;pending.push([input,candidate]);}
   }
+  if(params.get('km'))field('km').closest('details').open=true;
   for(const [input,candidate] of pending){if(input.tagName==='SELECT'&&typeof candidate==='number')input.selectedIndex=candidate;else input.value=candidate;}
   const allowedExtras=new Set([...form.querySelectorAll('input[name="extras"]')].map(input=>input.value));
   const extras=new Set((params.get('extras')||'').split(',').filter(extra=>allowedExtras.has(extra)));
@@ -130,6 +140,7 @@ if(moving){
   const url=new URL(location.href);url.search='';url.hash='rozsah';
   for(const name of movingShareFields){const input=field(name),current=input.tagName==='SELECT'&&!['rooms','vehicle'].includes(name)?String(input.selectedIndex):value(name),param=movingShareParams[name];if(current!=='')url.searchParams.set(param,current);}
   const extras=[...form.querySelectorAll('input[name="extras"]:checked')].map(input=>input.value);
+  if(company.checked)url.searchParams.set('firma','1');
   if(extras.length)url.searchParams.set('extras',extras.join(','));
 
   return url.href;
@@ -145,7 +156,8 @@ if(moving){
  const renderQuote=()=>{
   result.replaceChildren();
   if(manualPhotoActive()){quoteValid=field('km').validity.valid;result.textContent=language==='en'?'We will review your photos and send an individual quote by email.':'Fotografie projdeme a individuální nabídku pošleme e-mailem.';updateSend();return quoteValid;}
-  let quote;try{if(!field('km').validity.valid)throw Error();quote=estimate(scope());}catch{
+  const list=getPriceList();if(!list){quoteValid=false;result.textContent=t('Ceník se načítá nebo není dostupný.','Price list loading or unavailable.');updateSend();return false;}
+  let quote;try{if(!field('km').validity.valid)throw Error();quote=estimate(scope(),list);}catch{
    quoteValid=false;result.textContent=t('Zkontrolujte rozsah a přístup do obou míst. Odhad nyní nelze vypočítat.');updateSend();return false;
   }
   quoteValid=true;result.textContent=t('Orientační cena: ')+quote.min_czk.toLocaleString(numberLocale)+'–'+quote.max_czk.toLocaleString(numberLocale)+t(' Kč')+(quote.transport_excluded?t(' bez dopravy (vzdálenost upřesníme)'):'')+t('. Konečnou nabídku včetně daní a dalších služeb potvrdíme individuálně.');
@@ -165,12 +177,12 @@ if(moving){
  const openInquiry=()=>{live.hidden=false;contactNames.forEach(name=>field(name).disabled=false);['customer','phone','postcode','privacy'].forEach(name=>field(name).required=true);ensureWidget();event('inquiry_start','moving');};
  onConfigReady=()=>{if(!result.hidden&&quoteValid&&!sharedMovingUrl&&live.hidden)openInquiry();};
  const scopeNames=new Set(['rooms','vehicle','km','floor0','lift0','floor1','lift1','extras']);
- const refreshQuote=e=>{if(!result.hidden&&scopeNames.has(e.target.name)&&!complete)renderQuote();};
+ const refreshQuote=e=>{if(!result.hidden&&scopeNames.has(e.target.name)&&!complete){renderQuote();refreshPricing();}};
  form.addEventListener('input',refreshQuote);form.addEventListener('change',refreshQuote);
- const calculate=e=>{
+ const calculate=async e=>{
   e.preventDefault();if(!manualPhotoActive())event('estimate_start','moving');
   if(!['from','to'].every(name=>field(name).reportValidity())||!['km','date'].every(name=>field(name).reportValidity())){event('validation_error','moving');return;}
-  result.hidden=false;if(!renderQuote()){event('validation_error','moving');return;}
+  await refreshPricing();result.hidden=false;if(!renderQuote()){event('validation_error','moving');return;}
   if(!manualPhotoActive())event('estimate_completed','moving');if(config)openInquiry();
   result.focus({preventScroll:true});result.scrollIntoView({block:'nearest'});
  };
@@ -179,6 +191,8 @@ if(moving){
   if(!result.hidden&&!complete)renderQuote();
  };
  calculateButton.addEventListener('click',calculate);
+ onPricingReady=()=>{if(!result.hidden&&!complete){renderQuote();onConfigReady();}const rows=document.querySelectorAll('.price-example .price-range strong'),list=getPriceList();
+ if(list){const m=list.config.moving;field('vehicle').options[0].textContent=(language==='en'?'Van':'Dodávka')+' ('+m.smallCapacity+' m³)';field('vehicle').options[1].textContent=(language==='en'?'Large truck':'Velké auto')+' ('+m.largeCapacity+' m³)';}rows.forEach((row,i)=>{if(!list){row.textContent='—';return;}const q=estimate({service:'moving',rooms:i+1,vehicle:'van',km:20,from:{floor:0,lift:0},to:{floor:0,lift:0}},list);row.textContent=q.min_czk.toLocaleString(numberLocale)+'–'+q.max_czk.toLocaleString(numberLocale)+t(' Kč');});};
  openingShared();
  form.onsubmit=e=>{e.preventDefault();if(config&&!live.hidden)submit(e);else calculate(e);};
 }else{
@@ -309,7 +323,7 @@ async function stableKey(payload){
 async function submit(e){
  e.preventDefault();
  if(busy||photoControl?.busy||photoAnalysis?.busy||complete)return;
- if(!config||!allowedService()){updateSend();return;}
+ if(!config||!allowedService()||!getPriceList()){updateSend();return;}
  validatePhone();validatePostcode();
  event('submit_attempt',currentService());
  if(!postcode.reportValidity()||!form.reportValidity()){event('validation_error',currentService());return;}
@@ -319,7 +333,7 @@ async function submit(e){
  const token=firstParty?guardToken:widget!==null?window.turnstile.getResponse(widget):'';
  if(!token){event('submit_error',currentService());status(t('Počkejte prosím na dokončení ověření proti spamu.'),'error');return;}
  if(!consent.checked){event('validation_error',currentService());status(t('Potvrďte seznámení s informacemi o zpracování údajů.'),'error');consent.focus();return;}
- const payload={...scope(),language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:value('note'),timing:moving?['asap','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked')?.value||'flexible',privacy_ack:true,privacy_version:config.privacy_version,website:form.querySelector('[name="website"]')?.value||''};
+ const payload={...scope(),language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:companyPrefix()+value('note'),timing:moving?['asap','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked')?.value||'flexible',privacy_ack:true,privacy_version:config.privacy_version,website:form.querySelector('[name="website"]')?.value||''};
  const code=document.getElementById('voucher-code')?.value.trim();if(code)payload.voucher_code=code;
  if(config.photos_enabled===true&&photoControl?.photos.length){payload.photos=photoControl.photos;if(photoAnalysis?.applied)payload.photo_estimate=photoAnalysis.applied;}
  if(manualPhotoActive()){if(!payload.photos?.length){status(language==='en'?'Attach at least one photo.':'Přiložte alespoň jednu fotografii.','error');return;}payload.manual_photo_quote=true;delete payload.size;delete payload.fill;delete payload.rooms;delete payload.vehicle;}
@@ -344,5 +358,5 @@ const calculator=moving?form:document.getElementById('kalkulace');
 calculator?.addEventListener('change',e=>{if(!manualPhotoActive()&&e.target.matches('select,input[type=checkbox],input[type=number]')&&!e.target.closest(moving?'#moving-live':'#result'))event('estimate_start',currentService());});
 if(moving)send.addEventListener('click',submit);else form.addEventListener('submit',submit);
 initialize();
-
-
+watchPricing(()=>{onPricingReady();updateSend();});
+onPricingReady();

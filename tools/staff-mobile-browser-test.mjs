@@ -60,7 +60,7 @@ try{
   if(mobile){
    const height=await page.locator('#section-select').evaluate(e=>e.getBoundingClientRect().height);
    assert.ok(height>=44,'Touch target');
-   assert.equal(await page.locator('#section-select option').count(),8);
+   assert.equal(await page.locator('#section-select option').count(),9);
   }
   await page.getByLabel('Hledat v seznamu').fill('11000');
   assert.equal(await page.locator('.record-card:visible').count(),1);

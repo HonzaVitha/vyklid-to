@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,readdirSync} from 'node:fs';
+import {DEFAULT_PRICING,DEFAULT_PRICE_LIST,estimate,validatePricing,suggestPhotoScope} from '../pricing.js';
+import {activePricing} from './price-admin.mjs';
+import {portal} from './portal.mjs';
+import worker from './worker.mjs';
+function database(t){
+ const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());
+ for(const file of readdirSync(new URL('./migrations/',import.meta.url)).sort())sql.exec(readFileSync(new URL('./migrations/'+file,import.meta.url),'utf8'));
+ return {sql,prepare(query){let args=[];const stmt={bind(...v){args=v;return stmt;},first:async()=>sql.prepare(query).get(...args)||null,run:async()=>({meta:{changes:Number(sql.prepare(query).run(...args).changes)}})};return stmt;}};
+}
+const admin={role:'admin',subject:'TEST-admin'},partner={role:'partner',subject:'TEST-partner',partner_id:'TEST-partner'};
+const req=(path,body,origin='https://test.example')=>new Request('https://test.example'+path,body===undefined?{}:{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+const moving=size=>({service:'moving',size,fill:1,km:20,from:{floor:0,lift:0},to:{floor:0,lift:0}});
+const clearance={service:'flat',size:15,fill:1,floor:0,elevator:'none',carry:0};
+test('TEST: defaults preserve both old calculators and their historical version',()=>{
+ assert.deepEqual(estimate(moving(2)),{min_czk:3600,max_czk:5200,currency:'CZK',pricing_version:'moving-v1',binding:false,vat_status:'unconfirmed',availability:'unverified'});
+ assert.deepEqual([estimate(clearance).min_czk,estimate(clearance).max_czk],[9000,12600]);
+ assert.equal(validatePricing(DEFAULT_PRICING),DEFAULT_PRICING);
+});
+test('TEST: permission, origin, validation, audit, revision conflicts, public estimates and separate car rates',async t=>{
+ const DB=database(t),env={DB};
+ assert.deepEqual(await activePricing(DB),DEFAULT_PRICE_LIST);
+ assert.equal((await portal(req('/api/portal/pricing'),env,partner)).status,403);
+ assert.equal((await portal(req('/api/portal/pricing',{revision:0,config:DEFAULT_PRICING}),env,partner)).status,403);
+ assert.equal((await portal(req('/api/portal/pricing',{revision:0,config:DEFAULT_PRICING},'https://evil.example'),env,admin)).status,403);
+ const bad=structuredClone(DEFAULT_PRICING);bad.moving.largeCapacity=1;
+ assert.equal((await portal(req('/api/portal/pricing',{revision:0,config:bad}),env,admin)).status,400);
+ bad.moving.largeCapacity=32;bad.moving.smallKm=-2;
+ assert.equal((await portal(req('/api/portal/pricing',{revision:0,config:bad}),env,admin)).status,400);
+ assert.equal(DB.sql.prepare('SELECT count(*) n FROM price_lists').get().n,0);
+ const config=structuredClone(DEFAULT_PRICING);config.moving.smallKm=25;config.moving.largeKm=40;config.clearance.rate=1000;
+ const changed=await portal(req('/api/portal/pricing',{revision:0,config}),env,admin);
+ assert.equal(changed.status,201);const latest=await changed.json();assert.equal(latest.revision,1);
+ assert.equal(DB.sql.prepare('SELECT actor_subject FROM price_lists').get().actor_subject,'TEST-admin');
+ const publicRes=await worker.fetch(req('/api/pricing'),env);assert.equal(publicRes.headers.get('Cache-Control'),'no-store');assert.deepEqual(await publicRes.json(),latest);
+ for(const scope of [moving(1),moving(3),clearance]){
+  const res=await worker.fetch(req('/api/estimate',scope),env);assert.equal(res.status,200);assert.deepEqual(await res.json(),estimate(scope,latest));assert.ok(estimate(scope,latest).min_czk>estimate(scope).min_czk);
+ }
+ assert.equal(estimate(moving(1),latest).min_czk,3400);
+ assert.equal(estimate(moving(3),latest).min_czk,5800);
+ assert.equal(estimate(clearance,latest).min_czk,14600);
+ assert.equal((await portal(req('/api/portal/pricing',{revision:0,config:DEFAULT_PRICING}),env,admin)).status,409);
+ config.clearance.volumes.flat[2]=30;
+ assert.equal((await portal(req('/api/portal/pricing',{revision:1,config}),env,admin)).status,201);
+ assert.equal(DB.sql.prepare('SELECT count(*) n FROM price_lists').get().n,2);
+ assert.equal(estimate(clearance,await activePricing(DB)).min_czk,28100);
+ assert.ok(suggestPhotoScope('flat',25,await activePricing(DB)).volume_m3>=25);
+});
+test('TEST: a database failure never silently displays default tariff',async()=>{
+ const DB={prepare(){throw Error('offline')}};
+ assert.equal((await worker.fetch(req('/api/pricing'),{DB})).status,503);
+ assert.equal((await worker.fetch(req('/api/estimate',clearance),{DB})).status,503);
+});

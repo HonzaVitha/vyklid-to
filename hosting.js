@@ -35,3 +35,5 @@ for(const link of document.querySelectorAll('[data-home-link]')){
 if(brandHost&&document.body?.dataset?.layout==='service-hub'){
  for(const link of document.querySelectorAll('[data-language-switch]'))link.href='https://zvladnem.to'+(english?'/':'/en/');
 }
+
+if(['zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to'].includes(location.hostname))document.addEventListener('DOMContentLoaded',()=>{if(!new URLSearchParams(location.search).has('qa'))document.querySelector('body>.notice')?.remove()});

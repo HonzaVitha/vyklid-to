@@ -98,3 +98,9 @@ Administrace /staff#leads: chráněný přehled pro admina, čas Praha, 7/30/90 
 
 ## 29. 12. 2026 – výslovné schválení ruční foto-poptávky
 Jan schválil ostré nasazení 1–10 fotografií v obou službách až po aktuální soukromé záloze a izolované obnově. Pouze marker [live-photos-291226] a přesný main po CI, záloha a zkouška 0105 ještě před produkční migrací. Zachovat živé SEO, konfiguraci, souhlasy, portály a cron. V případě nejasností nebo selhání nepokračovat; žádná automatická obnova produkčních dat, žádný placený model. Přejímka 2 skutečné prohlížečové TEST poptávky s deseti syntetickými snímky na operátorovu vlastní schránku a evidence D1/mail; návrh ceny až ručně a po schválení Jana.
+
+
+## 29. 12. 2026 – ceník v chráněné administraci
+Jan chce měnit všechny sazby obou kalkulaček v /staff#pricing včetně kapacity a Kč/km pro dodávku a velký vůz. Zachovat výchozí sazby (oba vozy 15 Kč/km), společný serverový a klientský model, stávající odhady a souhlasy; změna uložená adminem je nová auditovaná revize, veřejný čtecí endpoint neobsahuje identitu. Partner nesmí měnit sazby. Připravit aditivní migraci 0106 a izolované testy; ostré nasazení až po schválené migraci a CI. Žádné změny cen bez rozhodnutí Jana, žádné změny kampaní ani indexace.
+
+Jan 29.12. výslovně schválil ostrou aditivní migraci 0106 a nasazení ceníku z PR #53 po plné CI, privátním exportu a ověřené izolované obnově. Marker [live-pricing-291226]. Nenasazovat odlišný model místností z PR #54; další úprava musí být přebázována na společný ceník a kompatibilní s uloženými revizemi. Výchozí sazby nyní beze změny. Produkční test bez experimentální změny sazeb či odeslání poptávky.
