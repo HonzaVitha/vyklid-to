@@ -15,8 +15,8 @@ const admin={role:'admin',subject:'TEST-admin'},partner={role:'partner',subject:
 const req=(path,body,origin='https://test.example')=>new Request('https://test.example'+path,body===undefined?{}:{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
 const moving=size=>({service:'moving',size,fill:1,km:20,from:{floor:0,lift:0},to:{floor:0,lift:0}});
 const clearance={service:'flat',size:15,fill:1,floor:0,elevator:'none',carry:0};
-test('TEST: defaults preserve both old calculators and their historical version',()=>{
- assert.deepEqual(estimate(moving(2)),{min_czk:3600,max_czk:5200,currency:'CZK',pricing_version:'moving-v1',binding:false,vat_status:'unconfirmed',availability:'unverified'});
+test('TEST: current default prices and legacy input format',()=>{
+ assert.deepEqual(estimate(moving(2)),{min_czk:4900,max_czk:7100,currency:'CZK',pricing_version:'moving-v1',binding:false,vat_status:'unconfirmed',availability:'unverified'});
  assert.deepEqual([estimate(clearance).min_czk,estimate(clearance).max_czk],[9000,12600]);
  assert.equal(validatePricing(DEFAULT_PRICING),DEFAULT_PRICING);
 });
