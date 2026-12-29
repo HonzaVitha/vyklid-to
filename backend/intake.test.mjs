@@ -611,3 +611,57 @@ test('TEST zero-fee workflow never creates commission, and TEST jobs cannot be o
  assert.equal(count(db,'commission_invoices'),0);
  assert.equal(count(db,'notification_outbox'),0);
 });
+
+test('TEST supplier invitation uses verified Google identity, explicit contract approval and one mocked email; no role before approval',async t=>{
+ const db=database();t.after(()=>db.sql.close());
+ const env={...environment(db),PORTALS_ENABLED:'true',ACCESS_TEAM:'test-access-team',ACCESS_AUD:'test-audience',PARTNER_INVITES_ENABLED:'true',PARTNER_INVITES_TEST_EMAIL:'test-supplier@example.invalid'};
+ const admin={role:'admin',subject:'TEST-admin'},partner={role:'partner',subject:'TEST-other'};
+ const keys=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+ const jwk=await crypto.subtle.exportKey('jwk',keys.publicKey);jwk.kid='TEST-key';
+ const sent=[];
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  if(url==='https://test-access-team.cloudflareaccess.com/cdn-cgi/access/certs')return Response.json({keys:[jwk]});
+  assert.equal(url,'https://api.resend.com/emails');sent.push(JSON.parse(options.body));assert.ok(options.headers['Idempotency-Key'].startsWith('partner-invite/'));return Response.json({id:'simulated-provider'});
+ });
+ const encode=obj=>Buffer.from(JSON.stringify(obj)).toString('base64url');
+ async function token(patch={}){const now=Math.floor(Date.now()/1000),body=encode({alg:'RS256',kid:jwk.kid})+'.'+encode({sub:'TEST-supplier-sub',email:'test-supplier@example.invalid',iss:'https://test-access-team.cloudflareaccess.com',aud:['test-audience'],iat:now,exp:now+60,...patch});return body+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(body))).toString('base64url');}
+ const {portal,identity}=await import('./portal.mjs');
+ const create={company_name:'TEST dodavatel',email:env.PARTNER_INVITES_TEST_EMAIL,company_id:'00000000',access_confirmed:true};
+ const origin='https://zvladnem.to';
+ const call=(actor,path,data,settings=env)=>portal(new Request(origin+'/api/portal/partners/'+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(data)}),settings,actor);
+ assert.equal((await call(partner,'create',create)).status,403);
+ assert.equal((await call(admin,'create',create,{...env,PARTNER_INVITES_ENABLED:'false'})).status,409);
+ assert.equal((await call(admin,'create',{...create,access_confirmed:false})).status,400);
+ assert.equal((await call(admin,'create',{...create,email:'not-owned@example.invalid'})).status,400);
+ assert.equal(sent.length,0);
+ const result=await call(admin,'create',create);assert.equal(result.status,201);const {id}=await result.json();
+ assert.equal(sent.length,1);assert.deepEqual(sent[0].to,[create.email]);assert.match(sent[0].text,/https:\/\/zvladnem\.to\/staff\?invite=1/);
+ assert.equal(count(db,'portal_users'),0);
+ assert.equal((await call(admin,'create',create)).status,409);
+ assert.equal((await call(admin,'retry',{id,access_confirmed:true})).status,409);
+ assert.equal(sent.length,1);
+ assert.equal((await call(admin,'approve',{id,contract_confirmed:true,evidence:'TEST smlouva'})).status,409);
+ const good=await token(),wrong=await token({email:'other@example.invalid'}),wrongAudience=await token({aud:['other']});
+ const req=(path,assertion,post=false,requestOrigin=origin)=>new Request(origin+path,{method:post?'POST':'GET',headers:{'Cf-Access-Jwt-Assertion':assertion,...(post?{Origin:requestOrigin,'Content-Type':'application/json'}:{})},...(post?{body:'{}'}:{})});
+ assert.equal((await worker.fetch(req('/staff',good),env)).status,401);
+ assert.equal((await worker.fetch(req('/staff?invite=1',wrong),env)).status,401);
+ assert.equal((await worker.fetch(req('/staff?invite=1',wrongAudience),env)).status,401);
+ assert.match(await (await worker.fetch(req('/staff?invite=1',good),env)).text(),/Pozvánka dodavatele/);
+ assert.match(await (await worker.fetch(req('/staff.js?invite=1',good),env)).text(),/partners\/enroll/);
+ const enroll='/api/portal/partners/enroll';
+ assert.equal((await worker.fetch(req(enroll,good,true,'https://evil.example'),env)).status,403);
+ assert.equal((await worker.fetch(req(enroll,wrong,true),env)).status,403);
+ assert.equal((await worker.fetch(req(enroll,good,true),env)).status,200);
+ assert.equal((await worker.fetch(req(enroll,await token({sub:'different-sub'}),true),env)).status,403);
+ assert.equal(count(db,'portal_users'),0);
+ assert.equal((await worker.fetch(req('/api/portal/jobs',good),env)).status,401);
+ assert.equal((await call(admin,'approve',{id,contract_confirmed:false,evidence:'TEST smlouva'})).status,400);
+ assert.equal((await call(admin,'approve',{id,contract_confirmed:true,evidence:'TEST smlouva'})).status,200);
+ assert.equal((await call(admin,'approve',{id,contract_confirmed:true,evidence:'TEST znovu'})).status,409);
+ assert.equal((await identity(req('/staff',good),env)).role,'partner');
+ assert.equal((await worker.fetch(req('/api/portal/inquiries',good),env)).status,404);
+ assert.equal((await worker.fetch(req('/api/portal/operations',good),env)).status,404);
+ assert.equal((await worker.fetch(req('/api/portal/marketing/contacts',good),env)).status,403);
+ assert.equal((await worker.fetch(req('/api/portal/jobs',good),env)).status,200);
+ assert.equal(count(db,'portal_users'),1);assert.equal(sent.length,1);
+});
