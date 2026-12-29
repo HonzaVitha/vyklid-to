@@ -11,6 +11,7 @@ import {estimate} from '../pricing.js';
 import {deliverNotifications} from './notifications.mjs';
 import {normalizePhone,postcodeError} from '../validation.js';
 import {GUARD_TTL_MS,protectionMode,guardReady,uuid,guardKey,riskReasons} from './intake-guard.mjs';
+import {seoControl,seoAssetRequest,seoAssetResponse} from './seo.mjs';
 export {estimate,deliverNotifications};
 export const PRIVACY_VERSION='2026-12-26-v4';
 export function serviceSubdomainPath(host,path){
@@ -63,6 +64,8 @@ async function limit(db,bucket,maximum){
 }
 export default {
  async fetch(req,env,ctx){
+  const originalUrl=new URL(req.url);
+  const seo=seoControl(req,originalUrl,env);if(seo)return seo;
   const u=new URL(req.url),servicePath=serviceSubdomainPath(u.hostname,u.pathname);
   if(servicePath!==u.pathname){u.pathname=servicePath;req=new Request(u,req)}
   if(u.pathname.startsWith('/api/portal/'))return portal(req,env);
@@ -85,13 +88,12 @@ export default {
    catalog.notice=enabled?'Předprodukční web mimo index; přijímá nezávazné poptávky. Cena a termín se potvrzují individuálně.':'Předprodukční web mimo index; příjem poptávek zatím není aktivní. Cena a termín jsou nezávazné.';
    return json(catalog);
   }
-  if(u.pathname==='/robots.txt')return new Response('User-agent: *\nDisallow: /\n',{headers:{'Content-Type':'text/plain; charset=utf-8'}});
   if(!u.pathname.startsWith('/api/')){
-   const res=await env.ASSETS.fetch(req),headers=new Headers(res.headers);
+   const res=await env.ASSETS.fetch(seoAssetRequest(req,originalUrl,env)),headers=new Headers(res.headers);
    headers.set('X-Robots-Tag','noindex');headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','strict-origin-when-cross-origin');headers.set('X-Frame-Options','DENY');headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
    headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://api.mapy.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
    if(headers.get('Content-Type')?.includes('text/html'))headers.set('Cache-Control','no-cache');
-   return new Response(res.body,{status:res.status,headers});
+   return seoAssetResponse(res,headers,req,originalUrl,env);
   }
   if(!['/api/inquiries','/api/inquiry-session','/api/estimate','/api/photo-estimate','/api/address-suggest','/api/route','/api/metrics','/api/voucher/request','/api/voucher/confirm','/api/voucher/revoke'].includes(u.pathname))return json({error:'Nenalezeno.'},404);
   if(req.method!=='POST')return json({error:'Použijte POST.'},405,{Allow:'POST'});
