@@ -34,7 +34,7 @@ export async function buildAreas(out){
  await writeFile(new URL('lokality.html',out),page('Lokality pro stěhování a vyklízení','Přehled 56 měst jižních Čech a 57 městských částí Prahy. Vyberte lokalitu, ověřte přístup k domu a zjistěte orientační cenu.',html,{'@type':'CollectionPage',name:'Lokality služeb',url:hub}));
  for(const file of ['home.html','index.html','stehovani.html','jak-to-funguje.html']){
   const dest=new URL(file,out),source=await readFile(dest,'utf8');
-  const extra='<p>'+promise+' Dostupnost a termín potvrdíme individuálně. '+link(hub,'Města jižních Čech a městské části Prahy')+'</p>';
+  const extra='<p style="max-width:70ch;margin:1.5rem auto;padding:0 1rem;line-height:1.6">'+promise+' Dostupnost a termín potvrdíme individuálně. '+link(hub,'Města jižních Čech a městské části Prahy')+'</p>';
   await writeFile(dest,source.replace('</main>',extra+'</main>'));
  }
 }
