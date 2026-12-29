@@ -1,4 +1,5 @@
-import {CALCULATOR_HTML,PUBLIC_BUNDLE} from './calculator-html.mjs';
+import * as generatedPages from './calculator-html.mjs';
+const {CALCULATOR_HTML,PUBLIC_BUNDLE={}}=generatedPages;
 import {activePricing} from './price-admin.mjs';
 import {publicSEO,seoControl,seoAssetRequest,seoAssetResponse} from './seo.mjs';
 import {marketingReady,deliverMarketing,marketingUnsubscribe} from './lead-marketing.mjs';
