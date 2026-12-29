@@ -24,7 +24,7 @@ test('TEST automatic vehicle compares all trips, both rates and capacity boundar
 import {clearancePlan,clearanceBreakdown} from '../pricing.js';
 test('TEST clearance uses configured volume, fill, capacities and rates without a second transport fee',()=>{
  const list=structuredClone(DEFAULT_PRICE_LIST),{moving:m,clearance:c}=list.config;
- m.smallKm=15;m.largeKm=15;
+ m.smallKm=15;m.largeKm=15;c.targetAfterVoucher=0;
  const flat={service:'flat',size:15,fill:1,floor:0,elevator:'none',carry:0};
  assert.deepEqual(clearancePlan(flat,list),{volume:15,trips:1,vehicle:'large'});
  assert.deepEqual(clearancePlan({...flat,fill:.65},list),{volume:9.75,trips:1,vehicle:'van'});
@@ -64,6 +64,8 @@ test('TEST four agreed clearance examples and per-trip disposal model',()=>{
  ]){
   const x={service,size,fill:1,floor:0,elevator:'none',carry:0};
   const p=clearanceBreakdown(x);
-  assert.deepEqual([p.volume,p.hours,p.labor,p.vehicle,p.trips,p.driver,p.helper,p.disposal,p.total],[volume,hours,1200*hours,vehicle,trips,driver,helper,250*volume,total]);
+  assert.equal(Math.round(p.total*.9),volume*699);
+  assert.equal(p.volumeAdjustment+p.components,p.total);
+  assert.deepEqual([p.volume,p.hours,p.labor,p.vehicle,p.trips,p.driver,p.helper,p.disposal,p.components],[volume,hours,1200*hours,vehicle,trips,driver,helper,250*volume,total]);
  }
 });

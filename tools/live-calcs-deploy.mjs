@@ -174,8 +174,7 @@ try{
  priorList=await getList(hosts[0],true);
  // Apply only the agreed revision-zero tariff. Never overwrite an admin edit.
  const previous=structuredClone(DEFAULT_PRICE_LIST);
- for(const k of ['haulKm','haulMinutes','hours'])delete previous.config.clearance[k];
- Object.assign(previous.config.clearance,{base:1200,rate:590});
+ delete previous.config.clearance.targetAfterVoucher;
  if(isDeepStrictEqual(priorList,previous))priorList=DEFAULT_PRICE_LIST;
  else if(!priorList.revision)check(isDeepStrictEqual(priorList,DEFAULT_PRICE_LIST),'Unexpected default pricing');
  else validatePricing(priorList.config);

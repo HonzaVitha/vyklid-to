@@ -69,7 +69,7 @@ export async function portal(req,env,actorOverride){
  if(req.method==='GET'){
  if(path==='/api/portal/me')return reply({role:actor.role});
  if(path==='/api/portal/jobs'){
- const fields="j.id,j.status,j.price_czk,j.fee_czk,j.scheduled_at,j.revision,i.service,i.postcode,CASE WHEN i.pricing_version='manual-photo-v1' THEN NULL ELSE i.estimate_min_czk END AS estimate_min_czk,CASE WHEN i.pricing_version='manual-photo-v1' THEN NULL ELSE i.estimate_max_czk END AS estimate_max_czk,i.pricing_version";
+ const fields="j.id,j.status,j.price_czk,j.fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=j.id AND e.event_type='commission_standard20') AS standard_fee,j.scheduled_at,j.revision,i.service,i.postcode,CASE WHEN i.pricing_version='manual-photo-v1' THEN NULL ELSE i.estimate_min_czk END AS estimate_min_czk,CASE WHEN i.pricing_version='manual-photo-v1' THEN NULL ELSE i.estimate_max_czk END AS estimate_max_czk,i.pricing_version";
  const rows=admin?await env.DB.prepare("SELECT "+fields+",j.partner_id,p.company_name AS partner_name,i.name,i.phone,i.email,i.scope_json,i.note,i.timing,i.preferred_date,(SELECT json_group_array(json_object('id',op.id,'company_name',op.company_name)) FROM job_offers o JOIN partners op ON op.id=o.partner_id WHERE o.job_id=j.id AND o.status='open') AS open_offers_json FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id LEFT JOIN partners p ON p.id=j.partner_id ORDER BY j.created_at DESC LIMIT 200").all():await env.DB.prepare("SELECT "+fields+",CASE WHEN j.partner_id=? THEN i.scope_json ELSE NULL END AS scope_json,CASE WHEN j.partner_id=? THEN i.name ELSE NULL END AS name,CASE WHEN j.partner_id=? THEN i.phone ELSE NULL END AS phone,CASE WHEN j.partner_id=? THEN i.email ELSE NULL END AS email,CASE WHEN j.partner_id=? THEN i.note ELSE NULL END AS note FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id WHERE j.partner_id=? OR (j.status='offered' AND EXISTS(SELECT 1 FROM job_offers o WHERE o.job_id=j.id AND o.partner_id=? AND o.status='open')) ORDER BY j.created_at DESC LIMIT 200").bind(actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id).all();
  return reply({jobs:rows.results||[]});
  }
@@ -84,7 +84,7 @@ export async function portal(req,env,actorOverride){
   return reply({summary,metrics:metrics.results||[],sources:sources.results||[],behavior,behavior_status,behavior_error,behavior_enabled:behaviorReady(env)})
  }
  if(path==='/api/portal/partners'&&admin){const r=await env.DB.prepare("SELECT id,company_name,company_id,email,status,contract_accepted_at FROM partners ORDER BY company_name LIMIT 200").all();return reply({partners:r.results||[]})}
- if(path==='/api/portal/invoices'){const r=admin?await env.DB.prepare("SELECT id,job_id,partner_id,fee_czk,status,invoice_number,due_at FROM commission_invoices ORDER BY id LIMIT 200").all():await env.DB.prepare("SELECT id,job_id,fee_czk,status,invoice_number,due_at FROM commission_invoices WHERE partner_id=? ORDER BY id LIMIT 200").bind(actor.partner_id).all();return reply({invoices:r.results||[]})}
+ if(path==='/api/portal/invoices'){const r=admin?await env.DB.prepare("SELECT id,job_id,partner_id,fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=commission_invoices.job_id AND e.event_type='commission_standard20') AS standard_fee,status,invoice_number,due_at FROM commission_invoices ORDER BY id LIMIT 200").all():await env.DB.prepare("SELECT id,job_id,fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=commission_invoices.job_id AND e.event_type='commission_standard20') AS standard_fee,status,invoice_number,due_at FROM commission_invoices WHERE partner_id=? ORDER BY id LIMIT 200").bind(actor.partner_id).all();return reply({invoices:r.results||[]})}
  return reply({error:'Not found'},404)
  }
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
@@ -106,13 +106,19 @@ export async function portal(req,env,actorOverride){
   return r.meta?.changes===1?reply({ok:true,status:x.status}):reply({error:'Inquiry changed or already converted'},409);
  }
  if(path==='/api/portal/jobs/create'&&admin){
- if(!Number.isSafeInteger(x.price_czk)||x.price_czk<1||x.price_czk>10000000||!Number.isSafeInteger(x.fee_czk)||x.fee_czk<0||x.fee_czk>x.price_czk)return reply({error:'Invalid price'},400);
+ const standard=x.commission==='standard20';
+ if(!Number.isSafeInteger(x.price_czk)||x.price_czk<1||x.price_czk>10000000||(standard?x.fee_czk!==undefined:(!Number.isSafeInteger(x.fee_czk)||x.fee_czk<0||x.fee_czk>x.price_czk)))return reply({error:'Invalid price'},400);
  const inquiry=await env.DB.prepare("SELECT scope_json,status FROM inquiries WHERE id=? AND spam_state='clear' AND "+convertibleSql).bind(id).first();
  if(!inquiry||!CONVERTIBLE_STATES.includes(inquiry.status)||(x.previous_status!==undefined&&x.previous_status!==inquiry.status))return reply({error:'Inquiry missing or closed'},409);
  const scope=JSON.parse(inquiry.scope_json);
  const finalPrice=scope.voucher?.percent===10?Math.round(x.price_czk*0.9):x.price_czk;
- if(finalPrice<1||x.fee_czk>finalPrice)return reply({error:'Invalid price after voucher'},400);
- const job=crypto.randomUUID();const r=await env.DB.prepare("INSERT INTO partner_jobs(id,inquiry_id,price_czk,fee_czk) SELECT ?,id,?,? FROM inquiries WHERE id=? AND spam_state='clear' AND status=? AND "+convertibleSql+" ON CONFLICT(inquiry_id) DO NOTHING").bind(job,finalPrice,x.fee_czk,id,inquiry.status).run();return r.meta?.changes===1?reply({id:job},201):reply({error:'Inquiry missing or already converted'},409)
+ // Existing whole-CZK ledger stores the fee excluding VAT, after any voucher.
+ const fee=standard?Math.round(finalPrice/5):x.fee_czk;
+ if(standard&&x.confirmed_total!==finalPrice)return reply({error:'Cena se změnila. Obnovte detail zakázky.'},409);
+ if(finalPrice<1||fee>finalPrice)return reply({error:'Invalid price after voucher'},400);
+ const job=crypto.randomUUID();const insert=env.DB.prepare("INSERT INTO partner_jobs(id,inquiry_id,price_czk,fee_czk) SELECT ?,id,?,? FROM inquiries WHERE id=? AND spam_state='clear' AND status=? AND "+convertibleSql+" ON CONFLICT(inquiry_id) DO NOTHING").bind(job,finalPrice,fee,id,inquiry.status);
+ const r=standard?(await env.DB.batch([insert,env.DB.prepare("INSERT INTO job_events(id,job_id,actor_subject,event_type,detail_json) SELECT ?,id,?,'commission_standard20',? FROM partner_jobs WHERE id=? AND changes()=1").bind(crypto.randomUUID(),actor.subject,JSON.stringify({price_czk:finalPrice,fee_czk:fee,vat_percent:21}),job)]))[0]:await insert.run();
+ return r.meta?.changes===1?reply({id:job},201):reply({error:'Inquiry missing or already converted'},409)
  }
  if(path==='/api/portal/jobs/offer'&&admin){
  if(typeof x.partner_id!=='string'||x.partner_id.length>80||!Number.isSafeInteger(x.revision)||x.revision<0)return reply({error:'Invalid offer'},400);
@@ -165,5 +171,6 @@ export async function portal(req,env,actorOverride){
  return reply({error:'Forbidden or unknown action'},403);
  }catch{return reply({error:'Portal temporarily unavailable'},503)}
 }
+
 
 

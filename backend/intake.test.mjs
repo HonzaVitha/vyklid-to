@@ -668,7 +668,7 @@ test('TEST: saving a new tariff reprices only new inquiries, not old receipts or
  const repeated=await worker.fetch(request({...x,turnstile_token:''}),env);assert.equal(repeated.status,200);assert.equal((await repeated.json()).inquiry_id,accepted.inquiry_id);
  assert.deepEqual(db.sql.prepare('SELECT estimate_min_czk,estimate_max_czk,pricing_version FROM inquiries WHERE id=?').get(accepted.inquiry_id),before);
  const second=await worker.fetch(request(payload({name:'TEST new tariff',email:'new-tariff@example.invalid',phone:'+420 000 000 002'})),env);assert.equal(second.status,201);
- const saved=db.sql.prepare('SELECT estimate_min_czk,pricing_version FROM inquiries WHERE id=?').get((await second.json()).inquiry_id);assert.ok(saved.estimate_min_czk>before.estimate_min_czk);assert.equal(saved.pricing_version,'clearance-v6-r1');
+ const saved=db.sql.prepare('SELECT estimate_min_czk,pricing_version FROM inquiries WHERE id=?').get((await second.json()).inquiry_id);assert.ok(saved.estimate_min_czk>before.estimate_min_czk);assert.equal(saved.pricing_version,'clearance-v7-r1');
  assert.equal(count(db,'inquiries'),2);
 });
 
@@ -697,4 +697,19 @@ test('TEST: both services – 0/1/10/11, invalid image, oversize, consent, no au
   assert.equal(count(db,'partner_jobs'),0);assert.equal(ai,0);
   t.mock.restoreAll();
  }
+});
+test('TEST standard commission uses agreed total after a single voucher, without creating any invoice',async t=>{
+ const {portal}=await import('./portal.mjs');
+ const db=database(),env=environment(db);t.after(()=>db.sql.close());
+ for(const discounted of [false,true]){
+  const id='TEST-standard-'+discounted,total=discounted?10485:11650;
+  db.sql.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,timing,spam_state) VALUES (?,?,'flat','37901',?,3000,5000,'TEST','TEST zákazník','+420000000000','specific','clear')").run(id,id,JSON.stringify(discounted?{voucher:{percent:10}}:{}));
+  const call=extra=>portal(new Request('https://preprod.example/api/portal/jobs/create',{method:'POST',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},body:JSON.stringify({id,price_czk:11650,commission:'standard20',confirmed_total:total,...extra})}),env,{role:'admin',subject:'TEST-admin'});
+  assert.equal((await call({confirmed_total:1})).status,409);
+  assert.equal((await call({fee_czk:0})).status,400);
+  assert.equal((await call({})).status,201);
+  const job=db.sql.prepare('SELECT price_czk,fee_czk FROM partner_jobs WHERE inquiry_id=?').get(id);
+  assert.equal(job.price_czk,total);assert.equal(job.fee_czk,discounted?2097:2330);
+ }
+ assert.equal(db.sql.prepare('SELECT count(*) n FROM commission_invoices').get().n,0);
 });
