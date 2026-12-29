@@ -27,7 +27,7 @@ const server=createServer(async(req,res)=>{try{
  }catch(e){console.error(e.message);res.writeHead(500).end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})});
-const movingUrl=n=>origin+'/stehovani.html?size='+n+'&fill=1&km=20&f0=0&l0=0&f1=0&l1=0#rozsah';
+const movingUrl=n=>origin+'/stehovani.html?size='+n+'&fill=1&km=20&f0=2&l0=0&f1=2&l1=0#rozsah';
 try{
  const admin=await browser.newPage({viewport:{width:375,height:812}}),small=await browser.newPage(),large=await browser.newPage(),clear=await browser.newPage();
  const errors=[];for(const p of [admin,small,large,clear])p.on('pageerror',e=>errors.push(e.message));
@@ -38,7 +38,10 @@ try{
  await small.goto(movingUrl(1));await large.goto(movingUrl(3));await clear.goto(origin+'/');
  await clear.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
  await clear.locator('.option[data-type=flat]').click();
- await Promise.all([small.waitForFunction(()=>document.querySelector('#result').textContent.replace(/\s/g,'').includes('3000–4300')),large.waitForFunction(()=>document.querySelector('#result').textContent.replace(/\s/g,'').includes('4900–7000')),clear.waitForFunction(()=>document.querySelector('#price').textContent.replace(/\s/g,'').includes('9000–12600'))]);
+ for(const [page,selector,wanted] of [[small,'#result','3000–4300'],[large,'#result','4900–7000'],[clear,'#price','9000–12600']]){
+  try{await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:10000});}
+  catch(e){console.error('TEST before save',selector,wanted,await page.locator(selector).textContent(),errors);throw e;}
+ }
  await admin.getByLabel('Dodávka (Kč/km)',{exact:true}).fill('25');
  await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).fill('40');
  await admin.getByLabel('Cena za objem (Kč/m³)',{exact:true}).fill('1000');
@@ -46,7 +49,10 @@ try{
  await admin.getByText('Verze 1 · Změny',{exact:false}).waitFor();
  // Open tabs refresh from the same server after focus, without reload or redeployment.
  for(const p of [small,large,clear])await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
- await Promise.all([small.waitForFunction(()=>document.querySelector('#result').textContent.replace(/\s/g,'').includes('3400–4900')),large.waitForFunction(()=>document.querySelector('#result').textContent.replace(/\s/g,'').includes('5800–8300')),clear.waitForFunction(()=>document.querySelector('#price').textContent.replace(/\s/g,'').includes('14600–20300'))]);
+ for(const [page,selector,wanted] of [[small,'#result','3400–4900'],[large,'#result','5800–8300'],[clear,'#price','14600–20300']]){
+  try{await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:20000});}
+  catch(e){console.error('TEST after save',selector,wanted,await page.locator(selector).textContent(),errors);throw e;}
+ }
  assert.equal(sql.prepare('SELECT count(*) n FROM price_lists').get().n,1);
  await admin.setViewportSize({width:1280,height:850});await admin.reload();
  await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).waitFor();
