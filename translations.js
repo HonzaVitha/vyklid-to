@@ -391,5 +391,6 @@ export const english={
 ,"Trasu nelze spočítat. Vzdálenost upřesníme při potvrzení zakázky.":"Unable to calculate the route. We will confirm the distance when reviewing the job."
 ,
 "Zkontrolujte rozsah a přístup do obou míst. Odhad nyní nelze vypočítat.":"Check the scope and access at both locations. The estimate cannot be calculated right now."
+,
+"Znám vzdálenost trasy":"I know the route distance","Jedním směrem (km)":"One way (km)","Bez kilometrů uvidíte odhad bez dopravy. Po zadání vzdálenosti započítáme i zpáteční cestu.":"Without a distance, transport is excluded. Enter the one-way distance to include the return trip.","Od vchodu k autu":"Entrance to vehicle","Nad 60 m":"Over 60 m","Do 10 m":"Up to 10 m"
 };
-

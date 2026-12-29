@@ -89,8 +89,8 @@ test('moving page is a compact calculator without the vehicle illustration',()=>
  assert.match(page,/data-layout="compact-moving"/);assert.doesNotMatch(page,/vehicle-scene|vehicles-title|vehicles-desc|<figure\b/);
  assert.match(page,/<h1>Spočítejte si cenu stěhování<\/h1>[\s\S]*?<form[^>]*id="moving"/);
  assert.match(page,/Co stěhujete\?[\s\S]*?name="rooms"[\s\S]*?Odkud a kam\?[\s\S]*?name="from"[\s\S]*?name="to"[\s\S]*?Kdy se stěhujete\?/);
- for(const field of ['rooms','vehicle','locality','from','to','km','floor0','lift0','floor1','lift1','extras','timing','date','customer','phone','email','postcode','note','privacy'])assert.ok(page.includes('name="'+field+'"'),field);
- assert.doesNotMatch(page,/name="fill"|Jednotlivé kusy nábytku/);assert.match(en,/Number of rooms/);assert.match(en,/Van \(approx\. 18 m³\)/);
+ for(const field of ['rooms','vehicle','from','to','km','floor0','lift0','floor1','lift1','extras','timing','date','customer','phone','email','postcode','note','privacy'])assert.ok(page.includes('name="'+field+'"'),field);
+ assert.doesNotMatch(page,/name="locality"|Lokalita nakládky|name="fill"|Jednotlivé kusy nábytku/);assert.match(en,/Number of rooms/);assert.match(en,/Van \(approx\. 18 m³\)/);
  assert.match(page,/<details class="optional-services">[\s\S]*?name="extras"/);
  assert.match(page,/<button class="cta primary-action" type="submit">/);
  assert.match(en,/Calculate your moving estimate/);assert.match(en,/What are you moving\?/);assert.match(en,/Where from and where to\?/);assert.match(en,/When are you moving\?/);assert.match(en,/Additional services \(optional\)/);

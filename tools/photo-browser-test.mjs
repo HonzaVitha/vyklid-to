@@ -56,12 +56,13 @@ async function scenario(i){
   await p.locator('#photo-use').click();
   if(moving){
    assert.equal(Number(await field('rooms').inputValue()),Math.max(1,Math.min(20,Math.ceil(quote.suggestion.volume_m3/8))));
-   await field('locality').selectOption('trebon');await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka Budějovice');assert.equal(await field('km').isVisible(),false);
+   assert.equal(await field('locality').count(),0);await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka Budějovice');assert.equal(await field('km').isVisible(),false);
+   if(n%2){await p.locator('.manual-km summary').click();await field('km').fill('32');}
    await p.locator('#moving button.cta').first().click();await p.locator('#moving-live').waitFor();
    await field('customer').fill('TEST PHOTO '+n);await field('postcode').fill('37901');
   }else{
    assert.equal(Number(await field('volume').inputValue()),quote.suggestion.size);
-   await field('locality').selectOption('trebon');await field('postcode').fill('37901');await p.locator('#next').click();
+   await field('carry').selectOption(String(n%4));await field('locality').selectOption('trebon');await field('postcode').fill('37901');await p.locator('#next').click();
    await field('name').fill('TEST PHOTO '+n);await field('address').fill('TEST Třeboň');
   }
   await field('phone').fill('+420 000 200 '+String(i+1).padStart(3,'0'));await field('email').fill('test'+n+'@example.invalid');await field('note').fill('TEST PHOTO '+n+' – neprovádět zakázku.');

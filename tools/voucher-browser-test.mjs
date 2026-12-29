@@ -47,6 +47,19 @@ async function scenario(i){
   if(i===0&&!live)await p.locator('.voucher-dialog[open]').waitFor();else await p.locator('.voucher-open').click();
   const dialog=p.locator('.voucher-dialog[open]');await dialog.waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'horizontal overflow');
+  if(!live){
+   for(const [width,height] of [[320,568],[360,640],[390,844],[1280,720],[375,330]]){
+    await p.setViewportSize({width,height});
+    const dim=await dialog.evaluate(d=>{const x=d.querySelector('.voucher-dismiss'),r=x.getBoundingClientRect();return [d.scrollWidth-d.clientWidth,d.scrollHeight-d.clientHeight,r.top,r.right,r.height]});
+    assert.ok(dim[0]<=2&&dim[2]>=0&&dim[3]<=width&&dim[4]>=44,JSON.stringify({width,height,dim}));
+    if(height>=640)assert.ok(dim[1]<=2,JSON.stringify({width,height,dim}));
+    await dialog.evaluate(d=>{d.scrollTop=d.scrollHeight});
+    assert.ok(await dialog.locator('.voucher-dismiss').evaluate(x=>x.getBoundingClientRect().top>=0));
+   }
+   await dialog.locator('.voucher-dismiss').click();await dialog.waitFor({state:'hidden'});
+   await p.setViewportSize(mobile?{width:390,height:844}:{width:1280,height:900});
+   await p.locator('.voucher-open').click();
+  }
   if(i===1&&!live){await p.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});await p.locator('.voucher-open').click();}
   await p.locator('#voucher-email').fill(email);
   await dialog.locator('.voucher-check input').first().check();

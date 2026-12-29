@@ -40,7 +40,7 @@ retryVerification.addEventListener('click',()=>{
 const field=(name)=>moving?form.elements[name]:document.getElementById(name);
 const value=name=>field(name).value.trim();
 const pick=name=>field(name).selectedIndex;
-if(moving){const locality=new URLSearchParams(location.search).get('locality');if([...field('locality').options].some(option=>option.value===locality))field('locality').value=locality;}
+
 const consent=document.querySelector(moving?'input[name=privacy]':'#privacy-ack');
 const privacyLink=document.getElementById(moving?'moving-privacy':'privacy-link');
 const honeypot=document.createElement('label');honeypot.className='intake-honeypot';honeypot.setAttribute('aria-hidden','true');
@@ -61,11 +61,11 @@ function validatePhone(){
  phone.setCustomValidity(message);phoneHint.textContent=message;phone.setAttribute('aria-invalid',String(!!message));return !message;
 }
 function validatePostcode(){
- const message=postcode.value.trim()?t(postcodeError(value('locality'),postcode.value)):'';
+ const message=postcode.value.trim()?t(postcodeError(moving?'':value('locality'),postcode.value)):'';
  postcode.setCustomValidity(message);postcodeHint.textContent=message;postcode.setAttribute('aria-invalid',String(!!message));return !message;
 }
 phone.addEventListener('input',validatePhone);phone.addEventListener('blur',validatePhone);
-postcode.addEventListener('input',validatePostcode);field('locality').addEventListener('change',validatePostcode);
+postcode.addEventListener('input',validatePostcode);if(!moving)field('locality').addEventListener('change',validatePostcode);
 validatePhone();validatePostcode();
 // Native validation follows the browser's UI language, which may be Czech on an English page.
 if(language==='en'){
@@ -81,9 +81,9 @@ if(language==='en'){
 // Optional measurement is gated by consent.js; no vendor is active in preproduction.
 
 function scope(){
- if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',rooms:Number(value('rooms')),vehicle:value('vehicle'),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:value('locality'),extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
+ if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',rooms:Number(value('rooms')),vehicle:value('vehicle'),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:'',extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
  const service=document.querySelector('.option.active').dataset.type;
- return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:0,combined:false,locality:value('locality'),address:value('address')};
+ return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:false,locality:value('locality'),address:value('address')};
 }
 function allowedService(){const id=moving?'moving':document.querySelector('.option.active').dataset.type;return config?.services.includes(id);}
 function updateSend(){send.disabled=busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid;if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
@@ -117,7 +117,7 @@ if(moving){
   const allowedExtras=new Set([...form.querySelectorAll('input[name="extras"]')].map(input=>input.value));
   const extras=new Set((params.get('extras')||'').split(',').filter(extra=>allowedExtras.has(extra)));
   form.querySelectorAll('input[name="extras"]').forEach(input=>{input.checked=extras.has(input.value);});
-  const locality=params.get('locality');if(locality!==null&&[...field('locality').options].some(option=>option.value===locality))field('locality').value=locality;
+
   if(legacy){
    const note=document.createElement('p');note.className='small';note.setAttribute('role','status');
    note.textContent=t('Starší odkaz: zkontrolujte počet místností a vozidlo a spočítejte cenu znovu.');
@@ -130,7 +130,7 @@ if(moving){
   for(const name of movingShareFields){const input=field(name),current=input.tagName==='SELECT'&&!['rooms','vehicle'].includes(name)?String(input.selectedIndex):value(name),param=movingShareParams[name];if(current!=='')url.searchParams.set(param,current);}
   const extras=[...form.querySelectorAll('input[name="extras"]:checked')].map(input=>input.value);
   if(extras.length)url.searchParams.set('extras',extras.join(','));
-  const locality=value('locality');if(locality)url.searchParams.set('locality',locality);
+
   return url.href;
  }
  const sharedMovingUrl=applyMovingShare();

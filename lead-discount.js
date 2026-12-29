@@ -16,8 +16,12 @@ export function initDiscount({moving,form,live,send}){
  // An inline alternative stays accessible even if the timed invitation is dismissed.
  anchor.after(button);
  const dialog=node('dialog','',{class:'voucher-dialog','aria-labelledby':'voucher-title'});
- const title=node('h2',moving?tr('Stěhujete se? Ušetřete 10 %.','Moving? Save 10%.'):tr('Potřebujete vyklidit? Ušetřete 10 %.','Clearing a property? Save 10%.'),{id:'voucher-title'});
- const desc=node('p',tr('Získejte jednorázový poukaz na první způsobilou zakázku. Platí 14 dní od vystavení, bez závazku.','Get a one-time voucher for your first eligible job. Valid for 14 days from issue, without commitment.'));
+ const title=node('h2',moving?tr('Sleva 10 % na stěhování','Moving? Save 10%.'):tr('Sleva 10 % na vyklízení','Clearing a property? Save 10%.'),{id:'voucher-title'});
+ const top=node('header','',{class:'voucher-top'});
+ const dismiss=node('button','×',{type:'button',class:'voucher-dismiss','aria-label':tr('Zavřít','Close'),autofocus:''});
+ top.append(title,dismiss);
+ dismiss.addEventListener('click',()=>dialog.close());
+ const desc=node('p',tr('Poukaz na první způsobilou zakázku platí 14 dní od vystavení.','Get a one-time voucher for your first eligible job. Valid for 14 days from issue, without commitment.'));
  const f=node('form','',{class:'voucher-form'}),email=node('input','',{type:'email',required:'',maxlength:'254',autocomplete:'email',id:'voucher-email'}),emailLabel=node('label',tr('E-mail','Email'));emailLabel.append(email);
  const hp=node('input','',{name:'website',type:'text',tabindex:'-1',autocomplete:'off',hidden:'','aria-hidden':'true'});
  const checkbox=(txt,required=false)=>{const l=node('label','',{class:'voucher-check'}),i=node('input','',{type:'checkbox'});i.required=required;l.append(i,document.createTextNode(txt));return [l,i];};
@@ -26,14 +30,21 @@ export function initDiscount({moving,form,live,send}){
  const [consentLabel,consent]=checkbox(tr('Chci dostávat tipy a obchodní sdělení Zvládnem.to k této službě (nejvýše 4 během 14 dní). Souhlas mohu kdykoli odvolat.','I want up to four marketing emails from Zvládnem.to about this service over 14 days. I can withdraw consent at any time.'));
  const conditions=node('small',tr('10 % ze skutečné běžné dohodnuté ceny; jeden poukaz na e-mail, bez kombinace, poptávku odešlete před koncem platnosti. Realizace může být později. Cena a termín se potvrzují individuálně. Souhlas s marketingem není podmínkou.','10% off the ordinary agreed price; one voucher per email, cannot be combined. Send the enquiry before expiry; the job may take place later. Price and availability are confirmed individually. Marketing consent is optional.'));
  const submit=node('button',tr('Poslat poukaz','Send voucher'),{type:'submit',class:'cta'}),close=node('button',tr('Pokračovat bez slevy','Continue without discount'),{type:'button',class:'extras-button'}),status=node('p','',{role:'status','aria-live':'polite'});
- f.append(emailLabel,hp,privacyLabel,consentLabel,conditions,submit,close,status);dialog.append(title,desc,f);document.body.append(dialog);
+ for(const l of [privacyLabel,consentLabel]){
+  const copy=node('span');while(l.childNodes.length>1)copy.append(l.childNodes[1]);l.append(copy);
+ }
+ const actions=node('div','',{class:'voucher-actions'});actions.append(submit,close);
+ f.append(emailLabel,hp,privacyLabel,consentLabel,conditions,actions,status);dialog.append(top,desc,f);document.body.append(dialog);
  let source='popup',sessionPromise=null,shown=false,requested=false,busy=false;
  const loadSession=()=>{sessionPromise=post('/api/inquiry-session',{}).then(s=>({token:s.token,at:Date.now()})).catch(()=>null);return sessionPromise;};
  function open(reason){
   if(dialog.open||document.querySelector('.privacy-dialog[open]'))return;
-  source=reason;shown=true;if(emailField.value&&!email.value)email.value=emailField.value;status.textContent='';dialog.showModal();
+  source=reason;shown=true;if(emailField.value&&!email.value)email.value=emailField.value;status.textContent='';dialog.showModal();fit();dialog.scrollTop=0;
   loadSession();
  }
+ const fit=()=>{if(dialog.open)dialog.style.setProperty('--voucher-height',(window.visualViewport?.height||innerHeight)+'px')};
+ window.visualViewport?.addEventListener('resize',fit);
+ dialog.addEventListener('close',()=>dialog.style.removeProperty('--voucher-height'));
  close.addEventListener('click',()=>dialog.close());
  button.addEventListener('click',()=>open('calculator'));
  f.addEventListener('submit',async e=>{
