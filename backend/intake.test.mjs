@@ -478,3 +478,33 @@ test('synthetic SQLite recovery retains intake, mail outbox, attachment, consent
   assert.equal(restored.prepare("SELECT fee_czk FROM commission_invoices WHERE status='draft'").get().fee_czk,1500);
  }finally{restored.close();}
 });
+
+test('v3 Worker accepts consented aggregate QA events, rejects spoofed conversion and keeps real intake separate',async t=>{
+ const {BEHAVIOR_POLICY}=await import('./behavior.mjs'),{portal}=await import('./portal.mjs');
+ const db=database(),env={...environment(db),METRICS_ENABLED:'true',METRICS_DETAIL_ENABLED:'true'};
+ t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ const health=await worker.fetch(new Request('https://preprod.example/api/health'),env);
+ assert.equal((await health.json()).analytics_policy,BEHAVIOR_POLICY);
+ const metric=(event,consent=true,mode='qa')=>new Request('https://preprod.example/api/metrics',{method:'POST',headers:{Origin:'https://preprod.example','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify({event,service:'hub',analytics_consent:consent,analytics_policy:BEHAVIOR_POLICY,analytics_mode:mode,analytics_source:'google',analytics_screen:'narrow',analytics_region:'unknown',email:'not persisted'})});
+ assert.equal((await worker.fetch(metric('page_view'),env)).status,200);
+ assert.equal((await worker.fetch(metric('scroll_50',false),env)).status,400);
+ assert.equal((await worker.fetch(metric('generate_lead'),env)).status,400);
+ const x=payload({analytics_policy:BEHAVIOR_POLICY,analytics_consent:true,analytics_mode:'live',analytics_source:'google'});
+ assert.equal((await worker.fetch(request(x),env)).status,201);
+ assert.equal((await worker.fetch(request({...x,turnstile_token:''}),env)).status,200);
+ assert.equal(db.sql.prepare("SELECT total FROM daily_behavior_metrics WHERE event='generate_lead' AND mode='qa'").get().total,1);
+ assert.equal(db.sql.prepare("SELECT count(*) n FROM daily_behavior_metrics WHERE mode='live'").get().n,0);
+ assert.equal(db.sql.prepare("SELECT count(*) n FROM daily_metrics").get().n,0);
+ const req=new Request('https://preprod.example/api/portal/operations');
+ assert.equal((await portal(req,env)).status,401);
+ const partner=await portal(req,env,{role:'partner',partner_id:'test'});assert.equal(partner.status,404);
+ const admin=await portal(req,env,{role:'admin'});assert.equal(admin.status,200);assert.equal((await admin.json()).behavior_enabled,true);
+ const reportReq=()=>new Request('https://preprod.example/api/portal/behavior/report',{method:'POST',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},body:'{}'});
+ assert.equal((await portal(reportReq(),env)).status,401);
+ assert.notEqual((await portal(reportReq(),env,{role:'partner',partner_id:'test'})).status,200);
+ const generated=await (await portal(reportReq(),env,{role:'admin'})).json();assert.ok(generated.saved);assert.equal(generated.created,true);
+ assert.equal((await (await portal(reportReq(),env,{role:'admin'})).json()).created,false);
+ let scheduled;await worker.scheduled({cron:'0 * * * *'},env,{waitUntil(p){scheduled=p;}});await scheduled;
+ assert.equal(db.sql.prepare('SELECT count(*) n FROM weekly_behavior_reports').get().n,1);
+ 
+});

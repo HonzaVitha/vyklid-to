@@ -47,8 +47,10 @@ test('hub and service navigation retain the correct host, locale and section',()
   assert.deepEqual([clearance.href,moving.href,home.href,language.href],expected);
  }
 });
-test('hub page view is not emitted as an existing service metric',()=>{
+test('hub page view is excluded from legacy v2 and uses distinct v3 category',()=>{
  assert.equal(eventPayload('page_view',null,null,{analytics:true},{analytics:true}),null);
  const consent=readFileSync(new URL('../consent.js',import.meta.url),'utf8');
- assert.match(consent,/layout==='service-hub'\)return null/);
+ assert.match(consent,/layout==='service-hub'\)return detailed\(active\)\?'hub':null/);
+ assert.equal(eventPayload('page_view','hub',null,{analytics:true},{analytics:true}),null);
+ assert.equal(eventPayload('page_view','hub',null,{analytics:true},{analytics:true,policy:'2026-12-29-first-party-v3'}).service,'hub');
 });

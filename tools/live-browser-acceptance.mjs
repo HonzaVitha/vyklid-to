@@ -22,7 +22,7 @@ try{
   const metrics=[];
   p.on('request',req=>{if(req.url()===site+'/api/metrics')metrics.push(req.postDataJSON());});
   try{
-   const url=site+(en?'/en':'')+(moving?'/stehovani':'/')+'?utm_source='+source;
+   const url=site+(en?'/en':'')+(moving?'/stehovani':'/')+'?qa=1&utm_source='+source;
    const pageResponse=await p.goto(url,{waitUntil:'domcontentloaded'});
    assert.ok(pageResponse?.ok());assert.match(pageResponse.headers()['x-robots-tag']||'',/noindex/i);
    const prompt=p.locator('.privacy-prompt');await prompt.waitFor({state:'visible'});

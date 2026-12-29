@@ -30,7 +30,7 @@ try{
   p.on('pageerror',e=>jsErrors.push(e.name));
   p.on('response',r=>{if(new URL(r.url()).origin===origin&&r.status()>=400)broken.push(new URL(r.url()).pathname);});
   try{
-   const response=await p.goto(origin+path,{waitUntil:'load'});
+   const response=await p.goto(origin+path+'?qa=1',{waitUntil:'load'});
    assert.ok(response?.ok(),'HTTP load failed');assert.match(response.headers()['x-robots-tag']||'',/noindex/i);
    assert.equal(await p.locator('html').getAttribute('lang'),en?'en':'cs');
    assert.equal(await p.locator('h1').count(),1,'Expected one H1');
