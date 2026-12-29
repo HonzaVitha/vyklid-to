@@ -121,5 +121,12 @@ Integrace původní větve kampaní s aktuální analytikou: CZ/EN 10% poukaz na
 
 29.12.2026: Google OAuth je v Cloudflare Access nastaven jako jediná přihlašovací metoda existujícího chráněného portálu `/staff`; autentizace poskytovatele a databázová role ověřeny, skutečné otevření portálu zatím vrací 401. Oprava respektuje podepsaný aplikační token také z `CF_Authorization` pouze při chybějící assertion hlavičce, se stejnými podpisovými, časovými, audience, issuer a databázovými kontrolami. Dokončení vyžaduje CI, omezené nasazení bez změn rolí či migrací a skutečnou Google přejímku portálu.
 
+
+## 29. 12. 2026 – kompaktní pracovní seznam /staff
+
+Poptávky mají samostatný obchodní stav uložený ve stávajícím `inquiries.status`: nová, kontaktován zákazník, nabídka odeslána, čeká na odpověď, bez odpovědi, nezískaná, zrušená. Uzavřené lze znovu otevřít; převod na zakázku vyžaduje jasné potvrzení ceny a provize a je idempotentní. Zakázka zobrazuje skutečně přiděleného dodavatele a zvlášť otevřené nabídky. Převzetí a dokončení může zapsat správce jen s dokladem ověřeného skutečného kroku; potvrzení zákazníkem nadále zakládá pouze podklad provize, ne platbu. Archivace pouze dokončeného záznamu. Oprávnění, karanténa, poukaz, zákaznický web a TEST oddělení beze změny. Bez migrací; ověřovat izolovaným TEST řetězcem a mobilním prohlížečem. Stav ostré přejímky evidovat v jediném živém plánu.
+
+**Administrace – kompaktní přehled:** v /staff je adresa na kartě, podrobnosti a změny stavu uvnitř; ke kontrole znamená ochranu před spamem. Nová zakázka z UI má dočasně nulovou provizi; existující evidence zůstává beze změny. TEST nabídky nepatří skutečným dodavatelům. Provozní a marketingové sekce mají stručné ukazatele a rozbalitelné podrobnosti. Bez migrací a bez změn OAuth, příjmu a rozesílání.
+
 ### Přehled leadů
-`/staff#leads` — pouze admin, 7/30/90 dní, oba druhy služby, graf získání, stav poukazu a navázané zakázky/provize, poslední kontakty a průchod do adresáře. Bez nové migrace, bez změny přihlášení či rozesílek. Metodika a TEST oddělení v [docs/lead-campaigns.md](docs/lead-campaigns.md).
+`/staff#leads` — pouze admin, 7/30/90 dní, oba druhy služby, graf získání, stav poukazu a navázané zakázky, poslední kontakty a průchod do adresáře. Bez nové migrace, bez změny přihlášení či rozesílek. Metodika a TEST oddělení v [docs/lead-campaigns.md](docs/lead-campaigns.md).

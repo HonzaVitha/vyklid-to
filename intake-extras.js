@@ -58,7 +58,7 @@ export function routeTools(form,moving){
  const check=document.createElement('input');check.type='checkbox';
  const label=element('label',null,'route-optin');
  label.append(check,document.createTextNode(tr(' Použít našeptávání adres a výpočet trasy přes Mapy.com',' Use Mapy.com address suggestions and route calculation')));
- const desc=element('p',tr('Volitelné. Po zapnutí předáváme zadané části adres a vybrané souřadnice službě Mapy.com. Bez zapnutí můžete adresu i kilometry zadat ručně.','Optional. When enabled, typed address fragments and selected coordinates are sent to Mapy.com. You can enter addresses and distance manually without enabling it.'),'small');
+ const desc=element('p',tr('Volitelné. Po zapnutí předáváme zadané části adres a vybrané souřadnice službě Mapy.com. Vzdálenost dopočítáme automaticky a při potvrzení zakázky ji ověříme.','Optional. When enabled, typed address fragments and selected coordinates are sent to Mapy.com. We calculate the distance automatically and verify it when confirming the job.'),'small');
  const attrib=element('div',null,'mapy-attribution');attrib.hidden=true;
  const status=element('p',null,'small');status.setAttribute('role','status');
  const selected=new Map(),states=new Map();let routeController=null,lastAuto=null,routeGeneration=0,applyingRoute=false;
@@ -77,8 +77,8 @@ export function routeTools(form,moving){
    if(generation!==routeGeneration||!check.checked)return;
    if(!Number.isInteger(result.km)||result.km<0||result.km>1500)throw Error();
    applyingRoute=true;lastAuto=result.km;km.value=String(result.km);km.dispatchEvent(new Event('input',{bubbles:true}));applyingRoute=false;
-   status.textContent=tr('Délka trasy: ','Route distance: ')+result.km+' km. '+tr('Orientační trasa pro osobní auto; nákladní vůz a přístup potvrdíme individuálně. Kilometry můžete upravit.','Estimated passenger-car route; truck restrictions and access are confirmed individually. You can change the distance.');
-  }catch(e){if(e.name!=='AbortError'&&generation===routeGeneration)status.textContent=tr('Trasu nelze spočítat. Zadejte kilometry ručně.','Unable to calculate the route. Enter the distance manually.');}
+   status.textContent=tr('Délka trasy: ','Route distance: ')+result.km+' km. '+tr('Orientační trasa pro osobní auto; nákladní vůz a přístup potvrdíme individuálně.','Estimated passenger-car route; truck restrictions and access are confirmed individually.');
+  }catch(e){if(e.name!=='AbortError'&&generation===routeGeneration)status.textContent=tr('Trasu nelze spočítat. Vzdálenost upřesníme při potvrzení zakázky.','Unable to calculate the route. We will confirm the distance when reviewing the job.');}
  }
  for(const input of inputs){
   input.maxLength=160;
@@ -117,7 +117,7 @@ export function routeTools(form,moving){
    states.forEach(state=>state.cancel());selected.clear();clearRoute();attrib.replaceChildren();attrib.hidden=true;status.textContent='';
   }
  });
- if(km)km.addEventListener('input',()=>{if(!applyingRoute){routeGeneration++;routeController?.abort();routeController=null;lastAuto=null;status.textContent=tr('Používáme ručně zadané kilometry.','Using manually entered distance.');}});
+
 }
 
 // Photo analysis is an optional path. Never uploads automatically on selection.

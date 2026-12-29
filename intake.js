@@ -83,7 +83,7 @@ if(language==='en'){
 function scope(){
  if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',size:pick('size'),fill:pick('fill'),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:value('locality'),extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
  const service=document.querySelector('.option.active').dataset.type;
- return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:false,locality:value('locality'),address:value('address')};
+ return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:0,combined:false,locality:value('locality'),address:value('address')};
 }
 function allowedService(){const id=moving?'moving':document.querySelector('.option.active').dataset.type;return config?.services.includes(id);}
 function updateSend(){send.disabled=busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid;if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
@@ -123,14 +123,14 @@ if(moving){
  const calculateButton=form.querySelector('button[type=submit]');
  calculateButton.type='button';
  const timing=field('timing');
- timing.onchange=()=>{const specific=pick('timing')===3;date.disabled=!specific;date.required=specific;document.getElementById('date-label').hidden=!specific;if(!specific)date.value='';};
+ timing.onchange=()=>{const specific=pick('timing')===2;date.disabled=!specific;date.required=specific;document.getElementById('date-label').hidden=!specific;if(!specific)date.value='';};
  const contactNames=['customer','phone','email','postcode','note','privacy'];
  contactNames.forEach(name=>field(name).disabled=true);
  const result=document.getElementById('result');
  const renderQuote=()=>{
   result.replaceChildren();
   let quote;try{if(!field('km').validity.valid)throw Error();quote=estimate(scope());}catch{
-   quoteValid=false;result.textContent=t('Zkontrolujte rozsah, vzdálenost (0 až 1 500 km) a přístup do obou míst. Odhad nyní nelze vypočítat.');updateSend();return false;
+   quoteValid=false;result.textContent=t('Zkontrolujte rozsah a přístup do obou míst. Odhad nyní nelze vypočítat.');updateSend();return false;
   }
   quoteValid=true;result.textContent=t('Orientační cena: ')+quote.min_czk.toLocaleString(numberLocale)+'–'+quote.max_czk.toLocaleString(numberLocale)+t(' Kč')+(quote.transport_excluded?t(' bez dopravy (vzdálenost upřesníme)'):'')+t('. Konečnou nabídku včetně daní a dalších služeb potvrdíme individuálně.');
   const actions=document.createElement('div');actions.className='moving-share-actions';
@@ -184,7 +184,16 @@ async function initialize(){
   const response=await fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw Error();
   const cfg=await response.json();
+  if(cfg.photo_estimate_enabled!==true&&!document.getElementById('photo-estimate-unavailable')){
+   const anchor=field(moving?'size':'volume').closest('label');
+   const section=document.createElement('section');section.className='intake-extras';section.id='photo-estimate-unavailable';
+   const button=document.createElement('button');button.type='button';button.className='cta';button.textContent=t('Kalkulace s fotografií','Photo-based estimate');
+   const message=document.createElement('p');message.className='small';message.hidden=true;message.setAttribute('role','status');
+   button.addEventListener('click',()=>{message.hidden=false;message.textContent=t('Odhad z fotografií teď není dostupný. Můžete pokračovat běžnou kalkulací a fotografii přiložit k poptávce.','Photo-based estimating is not available right now. Continue with the standard calculator and attach a photo to your enquiry.');});
+   section.append(button,message);anchor.after(section);
+  }
   if(cfg.photo_estimate_enabled===true&&!photoControl){
+   document.getElementById('photo-estimate-unavailable')?.remove();
    const anchor=field(moving?'size':'volume').closest('label');
    const photoChanged=()=>{photoAnalysis?.sync();updateSend();};
    photoControl=photoPicker(anchor,photoChanged,true);
@@ -268,7 +277,7 @@ async function submit(e){
  const token=firstParty?guardToken:widget!==null?window.turnstile.getResponse(widget):'';
  if(!token){event('submit_error',currentService());status(t('Počkejte prosím na dokončení ověření proti spamu.'),'error');return;}
  if(!consent.checked){event('validation_error',currentService());status(t('Potvrďte seznámení s informacemi o zpracování údajů.'),'error');consent.focus();return;}
- const payload={...scope(),language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:value('note'),timing:moving?['asap','week','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked').value,privacy_ack:true,privacy_version:config.privacy_version,website:form.elements.website.value};
+ const payload={...scope(),language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:value('note'),timing:moving?['asap','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked')?.value||'flexible',privacy_ack:true,privacy_version:config.privacy_version,website:form.querySelector('[name="website"]')?.value||''};
  const code=document.getElementById('voucher-code')?.value.trim();if(code)payload.voucher_code=code;
  if(config.photos_enabled===true&&photoControl?.photos.length){payload.photos=photoControl.photos;if(photoAnalysis?.applied)payload.photo_estimate=photoAnalysis.applied;}
  Object.assign(payload,analyticsConsent());
