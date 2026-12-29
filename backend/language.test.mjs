@@ -48,7 +48,7 @@ test('moving estimate sharing has Czech and English controls and excludes person
 test('clearance and moving have separate service pages and countrywide enquiry coverage',()=>{
  const home=readFileSync(new URL('../index.html',import.meta.url),'utf8'),moving=readFileSync(new URL('../stehovani.html',import.meta.url),'utf8'),calculator=readFileSync(new URL('../calculator.js',import.meta.url),'utf8');
  assert.match(home,/<title>Vyklízení bytů a domů \| Celá ČR/);
- assert.match(home,/3 400–4 700 Kč/);assert.match(home,/8 200–11 400 Kč/);assert.match(home,/16 800–23 400 Kč/);
+ assert.match(home,/3 400–4 700 Kč/);assert.match(home,/10 500–14 600 Kč/);assert.match(home,/25 200–35 000 Kč/);
  assert.match(home,/Poptávky na vyklízení přijímáme z celé České republiky/);
  assert.match(home,/data-service-link="moving"/);assert.doesNotMatch(home,/id="combined"|Mám zájem také o stěhování/);
  assert.doesNotMatch(home,/data-type="(?:clean|garden|green|rubble)"/);

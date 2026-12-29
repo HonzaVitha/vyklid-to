@@ -33,9 +33,11 @@ function showTransport(x,list){
  row((en?'Vehicle with driver':'Auto s řidičem')+' · '+number(plan.distance)+' km',plan.driver);
  row((en?'Second worker in transit':'Druhý pracovník na cestě')+' · '+number(plan.minutes)+' min',plan.helper);
  row((en?'Disposal':'Likvidace')+' · '+number(volume)+' m³ × '+money(plan.rate),plan.disposal);
+ if(plan.volumeAdjustment>0)row(en?'Adjustment to standard volume tariff':'Dorovnání do sazby za objem',plan.volumeAdjustment);
  if(plan.total>plan.subtotal)row(en?'Minimum fee adjustment':'Doplatek do minima',plan.total-plan.subtotal);
  const note=document.createElement('small');
  note.textContent=(en?'Estimated one-way haul':'Modelový odvoz jedním směrem')+' · '+number(list.config.clearance.haulKm)+' km / '+list.config.clearance.haulMinutes+' min. '+(en?'Final price depends on actual conditions.':'Konečnou cenu potvrdíme podle skutečného rozsahu a trasy.');
+ if(plan.standard>0)row(en?'With a valid 10% voucher':'S platným 10% poukazem',Math.round(plan.total*.9));
  lines.append(note);breakdown.hidden=false;breakdown.dataset.total=String(plan.total);
 }
 function calc(){breakdown.hidden=true;transport.hidden=true;transport.textContent='';const next=document.querySelector('#next');if(document.getElementById('manual-photo-mode')?.checked){price.textContent=language==='en'?'By email after review':'E-mailem po posouzení';next.disabled=false;return;}const list=getPriceList();if(!list){price.textContent=t('Ceník se načítá nebo není dostupný.','Price list loading or unavailable.');next.disabled=true;return;}try{const x={service:type,size:Number(vol.value),fill:hasFill()?Number(fill.value):1,floor:Number(floor.value),elevator:access.value,carry:Number(carry.value)},q=estimate(x,list);showTransport(x,list);price.textContent=fmt(q.min_czk)+'–'+fmt(q.max_czk)+t(' Kč');next.disabled=false;}catch{price.textContent=t('Cenu nelze vypočítat.','Unable to calculate price.');next.disabled=true;}}

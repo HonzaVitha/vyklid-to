@@ -15,6 +15,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
  const recordFilters={};
  let role,partners=[],active='jobs',busy=false,navTabs=[];
  const el=(tag,txt,parent)=>{const a=document.createElement(tag);if(txt!==undefined)a.textContent=String(txt);if(parent)parent.append(a);return a;};
+ const feeInfo=net=>'Provize bez DPH '+money(net)+' · DPH 21 % '+money(net*21/100)+' · včetně DPH '+money(net*121/100);
  const money=n=>Number.isFinite(n)?n.toLocaleString('cs-CZ')+' Kč':'—';
  async function api(path,data){const r=await fetch('/api/portal/'+path,{cache:'no-store',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});if(!r.ok&&path==='pricing'&&r.status===400){const body=await r.json();throw Error(body.error||'Neplatný ceník.');}if(!r.ok)throw Error(r.status===401?'Přihlášení není platné.':r.status===409?'Stav se mezitím změnil. Obnovte seznam.':'Operace nebyla potvrzena ('+r.status+').');return r.json();}
  function button(parent,txt,fn){const b=el('button',txt,parent);b.type='button';b.addEventListener('click',async()=>{if(busy)return;busy=true;b.disabled=true;const picker=$('section-select');if(parent===nav&&picker)picker.disabled=true;try{await fn();if(parent!==nav)status.textContent='Operace potvrzena.';}catch(e){status.textContent=e.message;}finally{busy=false;b.disabled=false;if(parent===nav&&picker)picker.disabled=false;syncNavigation();}});return b;}
@@ -94,6 +95,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
     if(p.total!=null){
      const fmt=n=>n.toLocaleString('cs-CZ')+' Kč';
      el('p','Nájezd '+fmt(p.base)+' · práce ('+p.hours+' h) '+fmt(p.labor)+' · vůz s řidičem ('+p.distance+' km) '+fmt(p.driver)+' · druhý pracovník ('+p.minutes+' min) '+fmt(p.helper)+' · likvidace '+fmt(p.disposal),panel);
+     if(p.volumeAdjustment>0)el('p','Dorovnání do sazby za objem '+fmt(p.volumeAdjustment),panel);
      el('p','Modelová cena včetně případného minima '+fmt(p.total),panel);
     }
     el('p','Doporučené vozidlo: '+(p.vehicle==='large'?'Velké auto':'Dodávka')+' · počet jízd: '+p.trips,panel);
@@ -252,7 +254,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
   rows(section('Stěhování · práce dvou pracovníků'),m,[['base','Nájezd','Kč'],['hourly','Práce dvou pracovníků','Kč/h'],['minimum','Minimální cena','Kč'],['roomHours','Čas na jednu místnost','h'],['roomVolume','Odhad objemu na jednu místnost','m³']]);
   rows(section('Obě služby · malý a velký vůz'),m,[['helperHourly','Druhý pracovník za jízdy tam i zpět','Kč/h'],['smallCapacity','Kapacita dodávky','m³'],['smallKm','Dodávka','Kč/km'],['largeCapacity','Kapacita velkého auta','m³'],['largeKm','Velké auto','Kč/km'],['roundTrip','Násobek trasy tam a zpět','×']]);
   rows(section('Stěhování · příplatky za každé patro a rozpětí'),m,[['roomStairs','Bez výtahu za patro','% navíc'],['roomSmallLift','Osobní výtah za patro','% navíc'],['roomLargeLift','Velký výtah za patro','% navíc'],['low','Dolní hranice odhadu','%'],['high','Horní hranice odhadu','%']]);
-  rows(section('Vyklízení · práce a základ'),c,[['base','Nájezd vyklízení','Kč'],['rate','Likvidace odpadu','Kč/m³'],['haulKm','Odvoz jedním směrem','km'],['haulMinutes','Čas jedním směrem','min'],['minimum','Minimální cena','Kč'],['laborShare','Podíl práce pro příplatky','%']]);
+  rows(section('Vyklízení · práce a základ'),c,[['targetAfterVoucher','Byty a domy · cílová cena po 10% slevě','Kč/m³'],['base','Nájezd vyklízení','Kč'],['rate','Likvidace odpadu','Kč/m³'],['haulKm','Odvoz jedním směrem','km'],['haulMinutes','Čas jedním směrem','min'],['minimum','Minimální cena','Kč'],['laborShare','Podíl práce pro příplatky','%']]);
   for(const [key,title,labels] of [
    ['item','Nábytek',['Menší kus','Sedačka / skříň','Několik kusů','Celá místnost']],
    ['flat','Byt',['1+kk','1+1 / 2+kk','2+1 / 3+kk','3+1 / 4+kk','4+1 / 5+kk','5+1 a větší']],
@@ -303,7 +305,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
    }
    const history=fold(root,'Starší souhrny v2 (mohou obsahovat TEST)');table(data.sources,[['day','Den'],['source','Zdroj'],['event','Událost'],['service','Služba'],['total','Počet']],history);}
   else if(tab==='partners'){table(data.partners.map(x=>({...x,status:({pending:'Čeká na schválení',approved:'Schválen',suspended:'Pozastaven'})[x.status]||x.status})),[['company_name','Dodavatel'],['email','E-mail'],['company_id','IČO'],['status','Stav'],['contract_accepted_at','Smlouva']]);}
-  else if(tab==='invoices'){el('p','Pouze evidence podkladů. Žádné automatické vystavování faktur ani převody peněz.',root);table(data.invoices.map(x=>({...x,fee_czk:money(x.fee_czk),status:labels[x.status]||x.status})),[['job_id','Zakázka'],['fee_czk','Provize'],['status','Stav'],['invoice_number','Číslo faktury']]);}
+  else if(tab==='invoices'){el('p','Pouze evidence podkladů. Žádné automatické vystavování faktur ani převody peněz.',root);table(data.invoices.map(x=>({...x,fee_czk:money(x.fee_czk),vat:x.standard_fee?money(x.fee_czk*21/100):'—',gross:x.standard_fee?money(x.fee_czk*121/100):'—',status:labels[x.status]||x.status})),[['job_id','Zakázka'],['fee_czk','Provize'],['vat','DPH 21 %'],['gross','Celkem'],['status','Stav'],['invoice_number','Číslo faktury']]);}
   else{
    const rows=data.inquiries||data.jobs||[];
    if(tab==='review')el('aside','Podezřelé poptávky čekají na ruční kontrolu. Dokud je neprověříte, neodesílá se potvrzení a nelze z nich vytvořit zakázku.',root);
@@ -347,6 +349,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
     if(route)el('p',route,overview);
     if(tab==='jobs'){
      el('p','Dodavatel: '+supplier,overview);
+     if(row.standard_fee)el('p',feeInfo(row.fee_czk),overview);
      if(role==='admin'&&state==='offered'&&offers.length)el('p','Nabídnuto: '+offers.map(p=>p.company_name).join(', '),overview);
     }
     if(row.scheduled_at||row.preferred_date)el('p','Termín: '+(row.scheduled_at?pragueDate(row.scheduled_at):row.preferred_date),overview);
@@ -364,7 +367,11 @@ export const STAFF_JS=String.raw`(function browserApp(){
       const discount=scope?.voucher?.percent===10;if(discount)el('aside','Platný poukaz: 10 %. Zadejte běžnou cenu před slevou; systém uloží 90 % jako konečnou cenu.',action);
       const fields=el('div',undefined,action);fields.className='quote-fields';
       const price=field(fields,discount?'Běžná dohodnutá cena před slevou (Kč)':'Dohodnutá cena (Kč)','number');price.min=1;price.step=1;
-      button(action,'Vytvořit zakázku',async()=>{if(!price.value||!price.checkValidity())throw Error('Vyplňte dohodnutou cenu.');if(!confirm('Převést potvrzenou poptávku na zakázku za uvedených podmínek?'))return;await api('jobs/create',{id:row.id,previous_status:state,price_czk:Number(price.value),fee_czk:0});await show('jobs');});
+      const preview=el('p','Provize 20 % z konečné ceny + DPH. Základ provize zaokrouhlujeme na celé Kč.',action);
+      const finalPrice=()=>discount?Math.round(Number(price.value)*.9):Number(price.value);
+      function feePreview(){return 'Zákazník zaplatí '+money(finalPrice())+' · '+feeInfo(Math.round(finalPrice()/5));}
+      price.addEventListener('input',()=>{preview.textContent=price.value&&price.checkValidity()?feePreview():'Zadejte platnou cenu.'});
+      button(action,'Vytvořit zakázku',async()=>{if(!price.value||!price.checkValidity())throw Error('Vyplňte dohodnutou cenu.');if(!confirm(feePreview()+' · Vytvořit zakázku?'))return;await api('jobs/create',{id:row.id,previous_status:state,price_czk:Number(price.value),commission:'standard20',confirmed_total:finalPrice()});await show('jobs');});
      }else el('small','Uzavřenou poptávku nejdřív znovu otevřete změnou stavu.',controls);
     }
     if(tab==='jobs'){

@@ -17,7 +17,7 @@ const moving=size=>({service:'moving',size,fill:1,km:20,from:{floor:0,lift:0},to
 const clearance={service:'flat',size:15,fill:1,floor:0,elevator:'none',carry:0};
 test('TEST: current default prices and legacy input format',()=>{
  assert.deepEqual(estimate(moving(2)),{min_czk:4900,max_czk:7100,currency:'CZK',pricing_version:'moving-v1',binding:false,vat_status:'unconfirmed',availability:'unverified'});
- assert.deepEqual([estimate(clearance).min_czk,estimate(clearance).max_czk],[8200,11400]);
+ assert.deepEqual([estimate(clearance).min_czk,estimate(clearance).max_czk],[10500,14600]);
  assert.equal(validatePricing(DEFAULT_PRICING),DEFAULT_PRICING);
 });
 test('TEST: permission, origin, validation, audit, revision conflicts, public estimates and separate car rates',async t=>{

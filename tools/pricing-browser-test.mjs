@@ -38,7 +38,7 @@ try{
  await small.goto(movingUrl(2));await large.goto(movingUrl(3));await clear.goto(origin+'/');
  await clear.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
  await clear.locator('.option[data-type=flat]').click();
- for(const [page,selector,wanted] of [[small,'#result','5100–7300'],[large,'#result','5400–7800'],[clear,'#price','8200–11400']]){
+ for(const [page,selector,wanted] of [[small,'#result','5100–7300'],[large,'#result','5400–7800'],[clear,'#price','10500–14600']]){
   try{await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:10000});}
   catch(e){console.error('TEST before save',selector,wanted,await page.locator(selector).textContent(),errors);throw e;}
  }
@@ -48,7 +48,7 @@ try{
  await clear.locator('#company-job').check();
  assert.equal(await clear.locator('#business-info').isVisible(),true);
  await clear.locator('#carry').evaluate(e=>{e.value='3';e.dispatchEvent(new Event('change'))});
- assert.notEqual((await clear.locator('#price').textContent()).replace(/\s/g,''),'8200–11400Kč');
+ assert.notEqual((await clear.locator('#price').textContent()).replace(/\s/g,''),'10500–14600Kč');
  await clear.locator('#carry').evaluate(e=>{e.value='0';e.dispatchEvent(new Event('change'))});
  assert.equal(await clear.locator('#carry').isVisible(),false);
  assert.equal(await clear.locator('#address').isVisible(),true);
