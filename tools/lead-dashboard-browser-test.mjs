@@ -30,9 +30,10 @@ try{
    await page.getByRole('heading',{name:'Přehled leadů',exact:true}).waitFor();await page.getByText('Žádosti o poukaz: 2',{exact:true}).waitFor();
    assert.equal(await page.getByText('qa@example.test',{exact:true}).count(),0);
    assert.equal(await page.getByText('moving@example.test',{exact:true}).count(),1);
-   await page.getByLabel('Služba',{exact:true}).selectOption('clearance');await page.getByLabel('Období',{exact:true}).selectOption('7');await page.getByRole('button',{name:'Zobrazit',exact:true}).click();await page.getByText('Žádosti o poukaz: 1',{exact:true}).waitFor();
+   await page.locator('#lead-service').selectOption('clearance');await page.locator('#lead-period').selectOption('7');await page.getByRole('button',{name:'Zobrazit',exact:true}).click();await page.getByText('Žádosti o poukaz: 1',{exact:true}).waitFor();
    assert.equal(await page.getByText('moving@example.test',{exact:true}).count(),0);assert.equal(await page.getByText('clearance@example.test',{exact:true}).count(),1);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Document overflows viewport');
+   await page.locator('#lead-period').selectOption('90');await page.getByRole('button',{name:'Zobrazit',exact:true}).click();await page.locator('.lead-graph-day').last().waitFor();await page.waitForFunction(()=>document.querySelectorAll('.lead-graph-day').length===90);assert.ok(await page.locator('.lead-graph').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'90-day chart overflows');
    await page.getByRole('button',{name:'Kontakt',exact:true}).click();await page.getByRole('heading',{name:'Adresář kontaktů'}).waitFor();assert.equal(await page.getByLabel('Hledat e-mail').inputValue(),'clearance@example.test');
    assert.deepEqual(errors,[]);console.log('TEST lead dashboard '+viewport.width+'px: filter, actual counts, TEST separation, contact drill-down and viewport OK');
   }finally{await page.close()}
