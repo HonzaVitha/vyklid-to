@@ -1,0 +1,28 @@
+// Test addresses only. Never open the contact step or send an enquiry.
+import {estimate} from '../pricing.js';
+import assert from 'node:assert/strict';
+export async function testRoad(p,list){
+ const km=p.locator('[name=km]'),stops=p.locator('.route-stop');
+ async function choose(sel,value){
+  await p.locator(sel).last().fill(value);
+  await p.locator('.adr-choice').first().click({timeout:20000});
+ }
+ async function verify(expected,vehicle='van'){
+  await p.locator('.road-result[data-state="ready"]').waitFor({timeout:35000});
+  assert.equal(Number(await km.inputValue()),expected);
+  const x={service:'moving',rooms:2,vehicle,km:expected,from:{floor:3,lift:0},to:{floor:0,lift:0}};
+  const q=estimate(x,list),wanted=q.min_czk+'–'+q.max_czk;
+  await p.waitForFunction(w=>document.querySelector('#result').textContent.replace(/\s/g,'').includes(w),wanted,{timeout:10000});
+  console.log('TEST route '+expected+' km '+vehicle+' '+wanted+' Kč revision '+list.revision);
+ }
+ await choose('[name=from]','Masarykovo namesti Trebon');
+ await choose('[name=to]','Vaclavske namesti Praha 1');
+ await verify(142);
+ await p.locator('.route-add').click();assert.equal(await km.inputValue(),'');
+ await choose('.route-stop input','Panska Ceske Budejovice');await verify(176);
+ await p.locator('.route-add').click();assert.equal(await stops.count(),2);
+ await choose('.route-stop input','Husovo namesti Tabor');await verify(181);
+ await p.locator('[name=vehicle]').selectOption('large');await verify(181,'large');
+ await stops.last().locator('.route-remove').click();await verify(176,'large');
+ await stops.first().locator('.route-remove').click();await verify(142,'large');
+}

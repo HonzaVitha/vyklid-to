@@ -1,7 +1,7 @@
 import {language} from './i18n.js';
 const tr=(a,b)=>language==='en'?b:a;
 const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bnamesti\b/g,'nam').replace(/\btrida\b/g,'tr').replace(/[^a-z0-9/]+/g,' ').trim();
-const cache=new Map();
+const cache=new Map(),chosen=new WeakMap();
 function read(name){
  if(!cache.has(name))cache.set(name,fetch('/assets/ruian-20261130/'+name+'.json',{referrerPolicy:'no-referrer'}).then(r=>{if(!r.ok)throw Error();return r.json()}).catch(e=>{cache.delete(name);throw e}));
  return cache.get(name);
@@ -25,7 +25,7 @@ async function lookup(text){
   const options=number?nums.filter(n=>n.startsWith(number)||n.includes('/'+number)).sort((a,b)=>Number(b===number)-Number(a===number)):nums;
   for(const n of options.slice(0,matches.length===1?6:2)){
    const address=g.street+' '+n+', '+(g.city?g.city+', ':'')+g.zip;
-   output.push({address,zip:g.zip,exact:n===number});
+   output.push({address,zip:g.zip,group:g.id,index:nums.indexOf(n),exact:n===number});
   }
   if(output.length>=6&&(!number||output.some(x=>x.exact)))break;
  }
@@ -50,7 +50,7 @@ function suggest(input,postal){
  input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');list.id='addr-'+crypto.randomUUID();input.setAttribute('aria-controls',list.id);list.setAttribute('role','listbox');close();
  input.addEventListener('focus',()=>{read('index').catch(()=>{})},{once:true});
  input.addEventListener('input',()=>{
-  close();
+  close();chosen.delete(input);
   if(postal)postal.closest('label').hidden=false;
   if(postal&&auto&&postal.value===auto){postal.value='';postal.dispatchEvent(new Event('input',{bubbles:true}))}
   auto='';
@@ -62,7 +62,7 @@ function suggest(input,postal){
     for(const row of rows){
      const b=el('button','adr-choice',row.address);b.type='button';b.tabIndex=-1;b.id=list.id+'-'+list.children.length;b.setAttribute('role','option');
      b.onmousedown=e=>e.preventDefault();
-     b.onclick=()=>{close();input.value=row.address;input.dispatchEvent(new Event('change',{bubbles:true}));if(postal){postal.value=auto=row.zip;postal.closest('label').hidden=true;postal.dispatchEvent(new Event('input',{bubbles:true}))}input.focus()};
+     b.onclick=()=>{close();input.value=row.address;chosen.set(input,row);input.dispatchEvent(new Event("chosen-address",{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));if(postal){postal.value=auto=row.zip;postal.closest('label').hidden=true;postal.dispatchEvent(new Event('input',{bubbles:true}))}input.focus();input.blur()};
      list.append(b);
     }
     if(!rows.length)list.textContent=tr('Doplňte ulici i obec, případně adresu vepište ručně.','Include street and town or enter manually.');
@@ -99,7 +99,7 @@ export function addresses(form,moving){
  }
  const route=form.querySelector('.access-fields'),[start,end]=route.querySelectorAll('fieldset');
  const add=el('button','route-add',tr('＋ Přidat zastávku','＋ Add stop'));add.type='button';
- const info=el('p','small route-message',tr('Kilometry zadejte za celou trasu. Práci na zastávkách firma nacení zvlášť.','Enter total route distance. Work at stops is quoted separately.'));
+ const info=el('p','small route-message',tr('Práci na zastávkách firma nacení zvlášť.','Work at stops is quoted separately.'));
  info.hidden=true;
  const manual=form.querySelector('.manual-km'),old=manual.parentElement;
  route.before(source);route.after(info,manual,old.nextElementSibling);
@@ -111,11 +111,72 @@ export function addresses(form,moving){
  point(end,form.elements.to,tr('Adresa vykládky','Delivery address'));
  old.remove();
  end.before(add);
+ const km=form.elements.km,notice=el('p','small road-result');
+ notice.setAttribute('role','status');
+ const credit=el('a','',tr('© Přispěvatelé OpenStreetMap · ODbL','© OpenStreetMap contributors · ODbL'));
+ credit.href='https://www.openstreetmap.org/copyright';credit.target='_blank';credit.rel='noreferrer';
+ const download=el('a','',tr('Silniční data','Road data'));download.href='/assets/cz-261228.bin';download.download='cz-261228.bin';
+ source.append(' · ',credit,' · ',download);
+ manual.before(notice);
+ manual.querySelector('summary').textContent=tr('Upravit kilometry ručně','Adjust distance manually');
+ const note=form.querySelector('.distance-note');
+ if(note)note.textContent=tr('Vyberte adresy z nabídky. Délku trasy po ČR odhadneme bez aktuálních uzavírek a omezení pro nákladní auta. Bez kilometrů je cena bez dopravy.','Choose suggested addresses. Czech road distances exclude live closures and truck restrictions. Without a distance, transport is excluded.');
+ let seq=0,worker,timer;
+ const prompt=tr('Pro výpočet kilometrů vyberte všechny adresy z nabídky.','Select each address from the list to calculate distance.');
+ function report(distance,message,state){
+  clearTimeout(timer);
+  notice.dataset.state=state;
+  notice.textContent=message;
+  form.dataset.routing=state;
+  km.value=distance;km.dispatchEvent(new Event('input',{bubbles:true}));
+ }
+ function fail(id){
+  if(id!==seq)return;
+  seq++;worker?.terminate();worker=null;manual.open=true;
+  report('',tr('Trasu se nepodařilo spočítat. Zadejte kilometry jedním směrem nebo pokračujte bez dopravy.','Route unavailable. Enter one-way distance or continue without transport.'),'error');
+ }
+ function recalc(){
+  const id=++seq;
+  const inputs=[form.elements.from,...stops().map(s=>s.querySelector('input')),form.elements.to];
+  const rows=inputs.map(i=>chosen.get(i));
+  if(rows.some((r,i)=>!r||r.address!==inputs[i].value)){
+   if(km.value!==''||form.dataset.routing!=='waiting')report('',prompt,'waiting');
+   return;
+  }
+  manual.open=false;
+  report('',tr('Počítám trasu po silnici…','Calculating road distance…'),'pending');
+  timer=setTimeout(()=>fail(id),30000);
+  Promise.all(rows.map(async r=>{
+   const xy=(await read('xy'+(r.group>>8)))[r.group%256][r.index];
+   if(!xy?.[0]||!xy[1])throw Error();
+   return xy;
+  })).then(points=>{
+   if(id!==seq)return;
+   worker??=new Worker(new URL('./road-worker.js',import.meta.url),{type:'module'});
+   worker.onerror=()=>fail(id);
+   worker.onmessage=({data})=>{
+    if(data.id!==id||seq!==id)return;
+    if(data.failed)return fail(id);
+    const detail=data.legs.length>1?' ('+data.legs.map(m=>(m/1000).toLocaleString(language==='en'?'en':'cs',{maximumFractionDigits:1})).join(' + ')+' km)':'';
+    report(data.km,tr('Trasa jedním směrem přibližně ','Estimated one-way route ')+data.km+' km'+detail,'ready');
+   };
+   worker.postMessage({id,points});
+  }).catch(()=>fail(id));
+ }
+ form.addEventListener('input',e=>{
+  if(e.target===form.elements.from||e.target===form.elements.to||e.target.matches('.route-stop input'))recalc();
+ });
+ form.addEventListener('chosen-address',recalc);
+ km.addEventListener('input',e=>{
+  if(!e.isTrusted)return;
+  seq++;clearTimeout(timer);form.dataset.routing=notice.dataset.state='manual';
+  notice.textContent=km.value?tr('Ručně zadaná vzdálenost','Manual distance'):prompt;
+ });
  function sync(){
   stops().forEach((s,i)=>s.querySelector('legend').textContent=tr('Zastávka ','Stop ')+(i+1));
   info.hidden=!stops().length;
-  form.elements.km.value='';form.elements.km.dispatchEvent(new Event('input',{bubbles:true}));
   manual.open=!info.hidden;
+  recalc();
  }
  add.onclick=()=>{
   const section=el('fieldset','route-stop'),label=el('label','',tr('Adresa zastávky','Stop address')),input=el('input','');

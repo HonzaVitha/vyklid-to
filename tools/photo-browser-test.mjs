@@ -1,3 +1,4 @@
+import {testRoad} from './road-check.mjs';
 // TEST only: real browser -> actual Worker -> isolated SQLite -> mocked mail; AI disabled.
 // Never uses a real provider, domain, customer, supplier, production D1 or secret.
 import {createRequire} from 'node:module';
@@ -99,6 +100,14 @@ async function scenario(i){
 }
 try{
  // Small groups keep the local browser and guard test representative.
+ const rp=await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true,locale:'cs-CZ'});
+ const list=await (await fetch(site+'/api/pricing')).json();
+ list.config.moving.smallKm=25;list.config.moving.largeKm=40;list.revision=7;
+ await rp.route('**/api/pricing',r=>r.fulfill({json:list}));
+ rp.on('pageerror',err=>console.log('TEST browser error',err.message));
+ await rp.goto(site+'/stehovani.html?qa=1&rooms=2&vehicle=van&km=20&f0=5&l0=0&f1=2&l1=0#rozsah');
+ await rp.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
+ await testRoad(rp,list);await rp.close();
  for(let i=0;i<10;i+=2)await Promise.all([scenario(i),scenario(i+1)]);
  assert.equal(aiCalls,0);assert.equal(sql.prepare('SELECT count(*) n FROM inquiries').get().n,10);
  assert.equal(sql.prepare('SELECT count(*) n FROM inquiry_photos').get().n,28);

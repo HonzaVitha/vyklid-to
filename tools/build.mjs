@@ -11,7 +11,7 @@ if((await lstat(outputPath).catch(()=>null))?.isSymbolicLink())throw Error('Publ
 await rm(outputPath,{recursive:true,force:true});
 await mkdir(out,{recursive:true});
 // Explicit allowlist: never publish backend source, docs, secrets or staff interfaces.
-for(const name of ['index.html','home.html','home.css','models.js','address-book.js','stehovani.html','jak-to-funguje.html','consent.js','consent.css','service-pages.css','intake-extras.js','turnstile-ui.js','service-entry.js','brand.svg','intake.js','lead-discount.js','intake.css','calculator.js','i18n.js','translations.js','hosting.js','pricing.js','validation.js','postal-codes.js','privacy.html','locations.json','lokality.html','agent-info.json'])
+for(const name of ['index.html','home.html','home.css','models.js','address-book.js','road-worker.js','stehovani.html','jak-to-funguje.html','consent.js','consent.css','service-pages.css','intake-extras.js','turnstile-ui.js','service-entry.js','brand.svg','intake.js','lead-discount.js','intake.css','calculator.js','i18n.js','translations.js','hosting.js','pricing.js','validation.js','postal-codes.js','privacy.html','locations.json','lokality.html','agent-info.json'])
   await copyFile(new URL(name,root),new URL(name,out));
 await cp(new URL('assets/',root),new URL('assets/',out),{recursive:true,filter:path=>!path.endsWith('-vyresime-to.svg')});
 // Publish only active service areas. Preserve future service source files in the repository, outside the Worker assets.
@@ -91,3 +91,22 @@ for(const [file,data] of Object.entries(groups)){
  await writeFile(new URL(file,locationData),JSON.stringify(data));
 }
 console.log('RUIAN street groups:',groups['index.json'].length);
+// Separate address cells from the ODbL road network. No routing provider receives customer data.
+async function packedRoad(name,count,hash){
+ const data=Buffer.concat(await Promise.all(Array.from({length:count},(_,i)=>readFile(new URL('tools/roads/'+name+String(i).padStart(2,'0')+'.part',root)))));
+ if(createHash('sha256').update(data).digest('hex')!==hash)throw Error('Routing snapshot mismatch');
+ return data;
+}
+const xy=gunzipSync(await packedRoad('xy',13,'c4c98d0c392559ed1f83fd61e5677c2fbc53f7ee099612c22b4756a6b3b9bd02'));
+let cursor=0;
+function coord(){
+ let n=0,s=0,b;
+ do{if(cursor>=xy.length||s>28)throw Error('Bad coordinates');b=xy[cursor++];n|=(b&127)<<s;s+=7}while(b&128);
+ return (n>>>1)^-(n&1);
+}
+for(let i=0;i<Math.ceil(groups['index.json'].length/256);i++){
+ const cells=groups[i+'.json'].map(nums=>{let x=0,y=0;return nums.map(()=>[x+=coord(),y+=coord()])});
+ await writeFile(new URL('xy'+i+'.json',locationData),JSON.stringify(cells));
+}
+if(cursor!==xy.length)throw Error('Unused coordinates');
+await writeFile(new URL('assets/cz-261228.bin',out),await packedRoad('map',10,'32f4a17b31bdc0f9fe70b471c567de9507bab49585cf0eb2ad3c2aad8a5a447a'));
