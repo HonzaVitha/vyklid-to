@@ -48,7 +48,7 @@ async function scenario(i){
   await p.locator('#manual-photo-mode').waitFor({state:'attached'});
   assert.equal(await p.locator('#photo-estimate').count(),0);
   assert.equal(await p.locator('#photo-estimate-unavailable').count(),0);
-  await p.getByRole('button',{name:en?'Quote from photos':'Kalkulace s fotografií',exact:true}).click();
+  await p.getByRole('button',{name:en?'Quote from photos':'Kalkulace z fotografií',exact:true}).click();
   assert.ok(await p.locator('#manual-photo-mode').isChecked());
   const field=name=>p.locator(moving?'#moving [name="'+name+'"]':'#'+name);
   const picker=p.locator('input[type=file]'),previews=p.locator('.photo-previews img');
@@ -72,13 +72,15 @@ async function scenario(i){
   if(moving){
    assert.ok(await field('rooms').isHidden());
    assert.equal(await field('locality').count(),0);await field('from').fill('TEST nakládka Třeboň');await field('to').fill('TEST vykládka Budějovice');assert.equal(await field('km').isVisible(),false);
+   for(const name of ["TEST Tábor 1","TEST Písek 2"]){await p.locator(".route-add").click();await p.locator(".route-stop input").last().fill(name);} 
+   await p.locator(".route-add").click();await p.locator(".route-remove").last().click();assert.equal(await p.locator(".route-stop").count(),2);
    await p.getByRole('button',{name:en?'Continue to enquiry':'Pokračovat k poptávce',exact:true}).click();await p.locator('#moving-live').waitFor();
    assert.match(await p.locator('#result').textContent(),/individuální nabídku pošleme e-mailem|individual quote by email/);
    await field('customer').fill('TEST PHOTO '+n);await field('postcode').fill('37901');
   }else{
    assert.ok(await field('volume').isHidden());
    assert.match(await p.locator('#price').textContent(),/E-mailem po posouzení|By email after review/);
-   await field('locality').selectOption('trebon');await field('postcode').fill('37901');await p.locator('#next').click();
+   assert.equal(await field('locality').isVisible(),false);await field('postcode').fill('37901');await p.locator('#next').click();
    await field('name').fill('TEST PHOTO '+n);await field('address').fill('TEST Třeboň');
   }
   await field('phone').fill('+420 000 200 '+String(i+1).padStart(3,'0'));await field('email').fill('test'+n+'@example.invalid');await field('note').fill('TEST PHOTO '+n+' – neprovádět zakázku.');
@@ -90,6 +92,7 @@ async function scenario(i){
   const body=await response.json();assert.equal(response.status(),201,JSON.stringify(body));assert.equal(body.review_pending,false);
   await p.locator((moving?'#moving-receipt':'#receipt')+'[data-state=success]').waitFor();
   const row=sql.prepare('SELECT * FROM inquiries WHERE id=?').get(body.inquiry_id);
+  if(moving){assert.ok(row.note.includes("TEST Tábor 1")&&row.note.indexOf("TEST Písek 2")>row.note.indexOf("TEST Tábor 1"));}
   const scope=JSON.parse(row.scope_json);assert.equal(scope.photo_count,count);assert.equal(scope.quote_mode,'manual_photos');assert.equal(scope.photo_estimate,undefined);assert.equal(scope.size,undefined);assert.equal(row.pricing_version,'manual-photo-v1');assert.equal(row.estimate_min_czk,0);assert.equal(row.estimate_max_czk,0);
   results.push(n+' '+service+' '+(en?'EN':'CZ')+' '+(mobile?'mobile':'desktop')+' '+'pending manual quote');console.log('PASS TEST',results.at(-1));
  }finally{await ctx.close();}
@@ -108,3 +111,4 @@ try{
  assert.equal(sql.prepare('SELECT count(*) n FROM notification_outbox WHERE sent_at IS NOT NULL').get().n,20);
  console.log('PASS: 10/10 UI enquiries (5+5), 28 private photos (two enquiries with ten each), 20/20 mock mail deliveries. No AI calls; mail provider mocked; no production requests.');
 }finally{await browser.close();await new Promise(r=>server.close(r));sql.close()}
+
