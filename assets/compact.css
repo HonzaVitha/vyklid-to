@@ -86,3 +86,8 @@ body .adr-wrap input{width:100%;min-height:44px;font-size:16px}
 body button.address-value{display:block;width:100%;text-align:left;padding:9px 10px;line-height:20px;font-size:15px;color:black;background:white;border:1px solid #0004;border-radius:6px;overflow-wrap:anywhere;min-height:44px}
 body button.address-value:after{content:' ✎';color:var(--green)}
 body .adr-wrap label[hidden],body button.address-value[hidden]{display:none!important}
+body .photo-entry{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;margin:0 0 12px;font-size:13px;line-height:19px}
+body .photo-entry .photo-quote-toggle{background:#08744b;color:#fff;border:1px solid #08744b;border-radius:5px;padding:9px 13px;font-size:15px;min-height:42px;margin:0}
+body .photo-entry .photo-quote-toggle[aria-pressed=true]{background:white;color:#08744b}
+body #photo-picker{margin:8px 0;background:white;min-width:0}
+body #photo-picker input[type=file]{max-width:100%;font-size:14px}

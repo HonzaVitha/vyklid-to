@@ -224,7 +224,7 @@ async function initialize(){
   if(cfg.photo_estimate_enabled!==true&&cfg.manual_photo_quote_enabled!==true&&!document.getElementById('photo-estimate-unavailable')){
    const anchor=field(moving?'rooms':'volume').closest('label');
    const section=document.createElement('section');section.className='intake-extras';section.id='photo-estimate-unavailable';
-   const button=document.createElement('button');button.type='button';button.className='cta';button.textContent=t('Kalkulace s fotografií','Photo-based estimate');
+   const button=document.createElement('button');button.type='button';button.className='cta';button.textContent=t('Kalkulace z fotografií','Photo-based estimate');
    const message=document.createElement('p');message.className='small';message.hidden=true;message.setAttribute('role','status');
    button.addEventListener('click',()=>{message.hidden=false;message.textContent=t('Odhad z fotografií teď není dostupný. Můžete pokračovat běžnou kalkulací a fotografii přiložit k poptávce.','Photo-based estimating is not available right now. Continue with the standard calculator and attach a photo to your enquiry.');});
    section.append(button,message);anchor.after(section);
@@ -256,12 +256,21 @@ async function initialize(){
     document.getElementById('photo-estimate-unavailable')?.remove();
     manualPhotoCheck=document.createElement('input');manualPhotoCheck.type='checkbox';manualPhotoCheck.id='manual-photo-mode';manualPhotoCheck.hidden=true;
     const help=document.createElement('p');help.className='small';help.textContent=language==='en'?'Attach at least one photo and enter your email. We review the photos; no automatic price is calculated.':'Přiložte alespoň jednu fotografii a zadejte e-mail. Fotografie osobně projdeme, automatická cena se nevypočítá.';help.hidden=true;
-    const photoButton=document.createElement('button');photoButton.type='button';photoButton.className='extras-button photo-quote-toggle';photoButton.textContent=language==='en'?'Quote from photos':'Kalkulace s fotografií';photoButton.setAttribute('aria-pressed','false');
-    photoButton.addEventListener('click',()=>{manualPhotoCheck.checked=!manualPhotoCheck.checked;manualPhotoCheck.dispatchEvent(new Event('change',{bubbles:true}));});
-    const legend=photoControl.section.querySelector('legend'),ordinaryLegend=legend.textContent;legend.after(photoButton,manualPhotoCheck,help);
+    const photoButton=document.createElement('button');photoButton.type='button';photoButton.className='extras-button photo-quote-toggle';photoButton.textContent=language==='en'?'Quote from photos':'Kalkulace z fotografií';photoButton.setAttribute('aria-pressed','false');
+    photoButton.addEventListener('click',()=>{manualPhotoCheck.checked=!manualPhotoCheck.checked;manualPhotoCheck.dispatchEvent(new Event('change',{bubbles:true}));
+     if(manualPhotoCheck.checked)photoControl.section.scrollIntoView({block:'nearest'});
+    });
+    const legend=photoControl.section.querySelector('legend'),ordinaryLegend=legend.textContent;legend.after(manualPhotoCheck,help);
+    help.hidden=true;
+    const photoEntry=document.createElement('div');photoEntry.className='photo-entry';
+    const explanation=document.createElement('span');explanation.textContent=language==='en'?'Up to 10 photos · Quote by email':'Až 10 fotek · Nabídka e-mailem';
+    photoEntry.append(photoButton,explanation);
+    anchor.parentElement.before(photoEntry);
+    photoControl.section.id='photo-picker';
+    photoButton.setAttribute('aria-controls','photo-picker');
     const emailLabel=field('email').closest('label'),emailText=emailLabel.firstChild,originalEmail=emailText.textContent;
     manualPhotoCheck.addEventListener('change',()=>{
-     const manual=manualPhotoActive();photoButton.setAttribute('aria-pressed',String(manual));photoButton.textContent=manual?(language==='en'?'Back to standard calculator':'Zpět na běžnou kalkulaci'):(language==='en'?'Quote from photos':'Kalkulace s fotografií');help.hidden=!manual;legend.textContent=manual?(language==='en'?'Photos (required)':'Fotografie (povinné)'):ordinaryLegend;anchor.hidden=manual;field(moving?'vehicle':'fill').closest('label').hidden=manual;const roomHint=anchor.parentElement.nextElementSibling;if(moving&&roomHint?.matches('p.small'))roomHint.hidden=manual;
+     const manual=manualPhotoActive();photoButton.setAttribute('aria-pressed',String(manual));photoButton.textContent=manual?(language==='en'?'Back to standard calculator':'Zpět na běžnou kalkulaci'):(language==='en'?'Quote from photos':'Kalkulace z fotografií');help.hidden=!manual;legend.textContent=manual?(language==='en'?'Photos (required)':'Fotografie (povinné)'):ordinaryLegend;anchor.hidden=manual;field(moving?'vehicle':'fill').closest('label').hidden=manual;const roomHint=anchor.parentElement.nextElementSibling;if(moving&&roomHint?.matches('p.small'))roomHint.hidden=manual;
      field('email').required=manual;emailText.textContent=manual?(language==='en'?'Email for your quote':'E-mail pro zaslání nabídky'):originalEmail;
      if(!moving){
       const price=document.getElementById('price');price.previousElementSibling.textContent=manual?(language==='en'?'Individual quote':'Individuální nabídka'):(language==='en'?'Estimated price':'Orientační cena');

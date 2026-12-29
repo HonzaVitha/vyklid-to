@@ -379,12 +379,12 @@ export const english={
 ,"Zavřít":"Close"
 ,"Termín je mi jedno":"No preference"
 ,"Vyberu termín":"I will choose a date"
-,"Můžete také požádat o nacenění s fotografií.":"You can also request an estimate with a photo."
+,"Můžete také požádat o nacenění z fotografií.":"You can also request an estimate with a photo."
 ,"Vzdálenost trasy dopočítáme z adres a při potvrzení zakázky ji ověříme.":"We calculate the route distance from the addresses and verify it when confirming the job."
 ,"Vzdálenost trasy dopočítáme z adres a cenu dopravy potvrdíme po ověření trasy.":"We calculate the route distance from the addresses and confirm transport costs after checking the route."
 ,"Demontáž nábytku":"Furniture disassembly"
 ,"Montáž nábytku":"Furniture assembly"
-,"Kalkulace s fotografií":"Photo-based estimate"
+,"Kalkulace z fotografií":"Photo-based estimate"
 ,"Odhad z fotografií teď není dostupný. Můžete pokračovat běžnou kalkulací a fotografii přiložit k poptávce.":"Photo-based estimating is not available right now. Continue with the standard calculator and attach a photo to your enquiry."
 ,"Volitelné. Po zapnutí předáváme zadané části adres a vybrané souřadnice službě Mapy.com. Vzdálenost dopočítáme automaticky a při potvrzení zakázky ji ověříme.":"Optional. When enabled, typed address fragments and selected coordinates are sent to Mapy.com. We calculate the distance automatically and verify it when confirming the job."
 ,"Délka trasy: ":"Route distance: "
@@ -394,6 +394,7 @@ export const english={
 "Zkontrolujte rozsah a přístup do obou míst. Odhad nyní nelze vypočítat.":"Check the scope and access at both locations. The estimate cannot be calculated right now."
 ,
 "Znám vzdálenost trasy":"I know the route distance","Jedním směrem (km)":"One way (km)","Bez kilometrů uvidíte odhad bez dopravy. Po zadání vzdálenosti započítáme i zpáteční cestu.":"Without a distance, transport is excluded. Enter the one-way distance to include the return trip.","Od vchodu k autu":"Entrance to vehicle","Nad 60 m":"Over 60 m","Do 10 m":"Up to 10 m"
-,"Stěhování firmy":"Office relocation","Vyklízení firmy":"Business clearance","Stěhování a vyklízení firem":"Business moving and clearance","Kanceláře, sklady a provozovny. U větších zakázek přidejte fotky, popis přístupu a požadovaný čas práce.":"Offices, warehouses and commercial premises. For larger jobs, include photos, access details and preferred working hours.","Stěhování firmy →":"Business moving →","Vyklízení firmy →":"Business clearance →","U kanceláří počítejte každou místnost zvlášť. Pro velké provozy zvolte kalkulaci s fotografií.":"Count each office separately. Request a photo quote for larger premises.","U kanceláří vyberte nábytek nebo počet místností v kategorii Dům. Pro velké provozy zvolte kalkulaci s fotografií.":"For offices choose furniture or the room count under House. Request a photo quote for larger premises."
+,"Stěhování firmy":"Office relocation","Vyklízení firmy":"Business clearance","Stěhování a vyklízení firem":"Business moving and clearance","Kanceláře, sklady a provozovny. U větších zakázek přidejte fotky, popis přístupu a požadovaný čas práce.":"Offices, warehouses and commercial premises. For larger jobs, include photos, access details and preferred working hours.","Stěhování firmy →":"Business moving →","Vyklízení firmy →":"Business clearance →","U kanceláří počítejte každou místnost zvlášť. Pro velké provozy zvolte kalkulaci z fotografií.":"Count each office separately. Request a photo quote for larger premises.","U kanceláří vyberte nábytek nebo počet místností v kategorii Dům. Pro velké provozy zvolte kalkulaci z fotografií.":"For offices choose furniture or the room count under House. Request a photo quote for larger premises."
 };
+
 

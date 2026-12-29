@@ -48,7 +48,7 @@ async function scenario(i){
   await p.locator('#manual-photo-mode').waitFor({state:'attached'});
   assert.equal(await p.locator('#photo-estimate').count(),0);
   assert.equal(await p.locator('#photo-estimate-unavailable').count(),0);
-  await p.getByRole('button',{name:en?'Quote from photos':'Kalkulace s fotografií',exact:true}).click();
+  await p.getByRole('button',{name:en?'Quote from photos':'Kalkulace z fotografií',exact:true}).click();
   assert.ok(await p.locator('#manual-photo-mode').isChecked());
   const field=name=>p.locator(moving?'#moving [name="'+name+'"]':'#'+name);
   const picker=p.locator('input[type=file]'),previews=p.locator('.photo-previews img');

@@ -49,7 +49,7 @@ async function smoke(after,seo=false,compact=false){
    check(robots.includes('Sitemap: '+host+'/sitemap.xml'),'Missing sitemap');
    const xml=await (await fetch(host+'/sitemap.xml')).text();
    const urls=[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
-   check(urls.length===(host===hosts[0]?5:115),'Unexpected sitemap size');
+   check(new Set(urls).size===urls.length&&(host===hosts[0]?urls.length===5:compact?urls.length===196:[115,196].includes(urls.length)),'Unexpected sitemap size');
    for(let i=0;i<urls.length;i+=5)await Promise.all(urls.slice(i,i+5).map(async url=>{
     check(url.startsWith(host+'/'),'Unexpected origin');
     const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(15000)}),body=await r.text();
@@ -110,7 +110,26 @@ async function verifyPublic(list){
    try{
     await p.goto(url,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>document.querySelector('[data-model]')&&[...document.querySelectorAll('[data-model]')].every(e=>e.textContent.includes('Kč')),{},{timeout:12000});
-    if(url.includes('firma=1'))check(await p.locator('#company-job').isChecked(),'Missing company mode '+url);
+    if(url.includes('firma=1')){
+     check(await p.locator('#company-job').isChecked(),'Missing company mode '+url);
+     await p.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
+     const moving=url.includes('stehovani.'),field=p.locator(moving?'input[name=from]':'#address');
+     await field.fill('Masarykovo namesti Trebon');
+     await p.locator('.adr-choice').first().click({timeout:20000});
+     check((await field.inputValue()).includes('37901'),'Address selection failed');
+     if(moving){
+      await p.locator('.route-add').click();
+      await p.locator('.route-stop input').fill('Panska Ceske Budejovice');
+      await p.locator('.route-stop .adr-choice').first().click({timeout:15000});
+      check((await p.locator('.route-stop input').inputValue()).includes('37001'),'Stop selection failed');
+      await p.locator('.route-remove').click();
+     }else check(!await p.locator('#carry').isVisible()&&!await p.locator('#locality').isVisible(),'Duplicate location fields');
+     await p.getByRole('button',{name:'Kalkulace z fotografií',exact:true}).click();
+     check(await p.locator('#manual-photo-mode').isChecked(),'Photo mode not enabled');
+     await p.locator('#photo-picker input[type=file]').setInputFiles({name:'TEST.webp',mimeType:'image/webp',buffer:readFileSync(resolve(path,'van.webp'))});
+     await p.locator('.photo-previews img').first().waitFor({state:'visible',timeout:12000});
+     console.log('Live TEST address, postal code and photo preview OK '+new URL(url).hostname+'; no inquiry sent.');
+    }
     if(url===hosts[0]+'/')check(await p.locator('.service-card').count()===3,'Missing homepage service');
     check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&getComputedStyle(document.body).fontSize==='15px'),'Mobile layout '+url);
     console.log('Mobile layout and pricing OK '+url);
@@ -186,4 +205,5 @@ try{
  }
  process.exitCode=1;
 }finally{if(created)rmSync(config,{force:true});}
+
 
