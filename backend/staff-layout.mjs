@@ -137,4 +137,16 @@ aside{border:1px solid #eddcb3;line-height:1.45}
  .compact-record .record-controls>summary{padding:.64rem .12rem}
 }
 
+/* Compact management summary and expandable diagnostic panels. */
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:.5rem;margin:.5rem 0 1rem}
+.summary-tile{background:white;border:1px solid #dbe1d8;border-radius:10px;padding:.65rem;min-width:0}
+.summary-tile strong{display:block;color:#19362c;font-size:1.55rem;font-variant-numeric:tabular-nums}
+.admin-fold{margin:.65rem 0;padding:.6rem .8rem;background:white;border:1px solid #dbe1d8;border-radius:10px}
+.admin-fold summary{cursor:pointer;min-height:44px;padding:.6rem 0;font-weight:650;color:#215d47}
+.record-card{gap:.35rem;padding:.75rem}
+.record-card .record-estimate{padding:.35rem .55rem;font-size:.8rem}
+.record-estimate strong{display:inline;margin-left:.4rem;font-size:1rem}
+.record-card .record-details{padding-top:.15rem}
+.record-card summary{min-height:44px;padding:.5rem .15rem}
+@media(max-width:700px){.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;

@@ -594,3 +594,20 @@ test('TEST compact staff workflow persists inquiry stages and audited admin job 
  db.sql.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,timing,spam_state) VALUES ('TEST-review','TEST-review','flat','37901','{}',3000,5000,'TEST','TEST karanténa','+420000000000','specific','review')").run();
  assert.equal((await call(admin,'inquiries/status',{id:'TEST-review',previous_status:'new',status:'contacted'})).status,409);
 });
+
+test('TEST zero-fee workflow never creates commission, and TEST jobs cannot be offered to real partners',async t=>{
+ const {portal}=await import('./portal.mjs');
+ const db=database(),env=environment(db);t.after(()=>db.sql.close());
+ const admin={role:'admin',subject:'TEST-admin'},partner={role:'partner',subject:'TEST-partner',partner_id:'TEST-supplier'};
+ const call=(actor,path,data)=>portal(new Request('https://preprod.example/api/portal/'+path,{method:data?'POST':'GET',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})}),env,actor);
+ db.sql.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,timing,spam_state) VALUES ('TEST-zero','TEST-zero','flat','37901','{}',3000,5000,'TEST','TEST zákazník','+420000000000','specific','clear')").run();
+ const job=(await (await call(admin,'jobs/create',{id:'TEST-zero',previous_status:'new',price_czk:4400,fee_czk:0})).json()).id;
+ for(const [pid,name] of [['TEST-supplier','TEST dodavatel'],['live-supplier','Ukázková firma']])db.sql.prepare("INSERT INTO partners(id,company_name,email,status,contract_accepted_at) VALUES (?,?,?,'approved',CURRENT_TIMESTAMP)").run(pid,name,pid+'@example.invalid');
+ assert.equal((await call(admin,'jobs/offer',{id:job,partner_id:'live-supplier',revision:0})).status,409);
+ assert.equal((await call(admin,'jobs/offer',{id:job,partner_id:'TEST-supplier',revision:0})).status,200);
+ assert.equal((await call(partner,'jobs/accept',{id:job})).status,200);
+ assert.equal((await call(partner,'jobs/complete',{id:job})).status,200);
+ const result=await call(admin,'jobs/confirm',{id:job,customer_confirmation_verified:true,evidence:'TEST customer verified'});assert.equal(result.status,200);assert.equal((await result.json()).invoice_status,null);
+ assert.equal(count(db,'commission_invoices'),0);
+ assert.equal(count(db,'notification_outbox'),0);
+});
