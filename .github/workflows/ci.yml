@@ -25,6 +25,8 @@ jobs:
         run: node tools/photo-browser-test.mjs
       - name: TEST 5+5 voucher captures and confirmations (isolated SQLite, simulated mail)
         run: node tools/voucher-browser-test.mjs
+      - name: TEST protected lead dashboard on desktop and mobile (isolated SQLite)
+        run: node tools/lead-dashboard-browser-test.mjs
 
   deploy-preproduction:
     needs: validate

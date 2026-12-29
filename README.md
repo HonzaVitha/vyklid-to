@@ -120,3 +120,6 @@ Integrace původní větve kampaní s aktuální analytikou: CZ/EN 10% poukaz na
 
 
 29.12.2026: Google OAuth je v Cloudflare Access nastaven jako jediná přihlašovací metoda existujícího chráněného portálu `/staff`; autentizace poskytovatele a databázová role ověřeny, skutečné otevření portálu zatím vrací 401. Oprava respektuje podepsaný aplikační token také z `CF_Authorization` pouze při chybějící assertion hlavičce, se stejnými podpisovými, časovými, audience, issuer a databázovými kontrolami. Dokončení vyžaduje CI, omezené nasazení bez změn rolí či migrací a skutečnou Google přejímku portálu.
+
+### Přehled leadů
+`/staff#leads` — pouze admin, 7/30/90 dní, oba druhy služby, graf získání, stav poukazu a navázané zakázky/provize, poslední kontakty a průchod do adresáře. Bez nové migrace, bez změny přihlášení či rozesílek. Metodika a TEST oddělení v [docs/lead-campaigns.md](docs/lead-campaigns.md).
