@@ -11,7 +11,7 @@ import {photoEstimateReady,photoRequest,analyzePhotos,verifyPhotoEstimate} from 
 import {mapyReady,mapyRequest,fetchMapy} from './mapy.mjs';
 import {metricsReady,metricEvent,metricStatement,sourceMetricStatement,METRICS_POLICY} from './metrics.mjs';
 import {behaviorReady,BEHAVIOR_POLICY,behaviorEvent,behaviorStatement,storeWeeklyReport} from './behavior.mjs';
-import {estimate} from '../pricing.js';
+import {clearancePlan,estimate} from '../pricing.js';
 import {deliverNotifications} from './notifications.mjs';
 import {normalizePhone,postcodeError} from '../validation.js';
 import {GUARD_TTL_MS,protectionMode,guardReady,uuid,guardKey,riskReasons} from './intake-guard.mjs';
@@ -239,10 +239,13 @@ export default {
    const voucherGate=voucher?' AND EXISTS(SELECT 1 FROM lead_email_contacts l WHERE l.id=? AND '+VOUCHER_ELIGIBLE_SQL+')':'';
    const voucherBindings=voucher?[voucher.id]:[];
    const id=crypto.randomUUID();
+   // Save the derived recommendation outside the customer payload fingerprint.
+   const plan=clearancePlan({service:data.service,...data.scope},priceList);
+   const storedScope=plan?{...data.scope,clearancePlan:plan}:data.scope;
    // Inquiry + deduplication alias + both notifications form one atomic D1 transaction.
    await env.DB.batch([
     ...(own?[env.DB.prepare('UPDATE intake_guard_sessions SET request_key=? WHERE token_hash=? AND host=? AND expires_ms>=? AND request_key IS NULL').bind(x.request_key,tokenHash,u.hostname,now)]:[]),
-    env.DB.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,email,timing,preferred_date,note,attribution_json,marketing_consent,payload_hash,fingerprint,privacy_version,spam_state,spam_reasons) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM inquiries WHERE fingerprint=? AND created_at>=datetime('now','-15 minutes'))" + gate + voucherGate + " ON CONFLICT(request_key) DO NOTHING").bind(id,x.request_key,data.service,data.postcode,JSON.stringify(data.scope),data.quote.min_czk,data.quote.max_czk,data.quote.pricing_version,data.name,data.phone,data.email||null,data.timing,data.date,data.note||null,'{}',payloadHash,payloadHash,PRIVACY_VERSION,spamState,JSON.stringify(reasons),payloadHash,...bindings,...voucherBindings),
+    env.DB.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,email,timing,preferred_date,note,attribution_json,marketing_consent,payload_hash,fingerprint,privacy_version,spam_state,spam_reasons) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM inquiries WHERE fingerprint=? AND created_at>=datetime('now','-15 minutes'))" + gate + voucherGate + " ON CONFLICT(request_key) DO NOTHING").bind(id,x.request_key,data.service,data.postcode,JSON.stringify(storedScope),data.quote.min_czk,data.quote.max_czk,data.quote.pricing_version,data.name,data.phone,data.email||null,data.timing,data.date,data.note||null,'{}',payloadHash,payloadHash,PRIVACY_VERSION,spamState,JSON.stringify(reasons),payloadHash,...bindings,...voucherBindings),
     ...(voucher?[env.DB.prepare("UPDATE lead_email_contacts SET verified_at=COALESCE(verified_at,CURRENT_TIMESTAMP),voucher_redeemed_at=CURRENT_TIMESTAMP,voucher_inquiry_id=? WHERE id=? AND EXISTS(SELECT 1 FROM inquiries WHERE id=?)").bind(id,voucher.id,id)]:[]),
     env.DB.prepare("INSERT INTO intake_requests(request_key,inquiry_id,payload_hash) SELECT ?,id,? FROM inquiries WHERE (request_key=? OR (fingerprint=? AND created_at>=datetime('now','-15 minutes')))" + gate + " ORDER BY created_at DESC LIMIT 1 ON CONFLICT(request_key) DO NOTHING").bind(x.request_key,payloadHash,x.request_key,payloadHash,...bindings),
     env.DB.prepare("INSERT INTO notification_outbox(inquiry_id,kind) SELECT r.inquiry_id,'operator' FROM intake_requests r JOIN inquiries i ON i.id=r.inquiry_id WHERE r.request_key=? AND i.spam_state='clear' ON CONFLICT(inquiry_id,kind) DO NOTHING").bind(x.request_key),
@@ -267,7 +270,3 @@ export default {
   ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run();await deliverNotifications(env);if(behaviorReady(env)&&new Date(_event?.scheduledTime??Date.now()).getUTCMinutes()===0)try{await storeWeeklyReport(env.DB)}catch{console.error('weekly_behavior_report_failed')}if(env.PHOTOS_ENABLED==='true')await env.DB.prepare("DELETE FROM inquiry_photos WHERE inquiry_id IN (SELECT id FROM inquiries WHERE created_at<datetime('now','-30 days'))").run()})());
  }
 };
-
-
-
-

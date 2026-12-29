@@ -1,3 +1,4 @@
+import {testClearance} from './clearance-check.mjs';
 import {testRoad} from './road-check.mjs';
 // TEST only: real browser -> actual Worker -> isolated SQLite -> mocked mail; AI disabled.
 // Never uses a real provider, domain, customer, supplier, production D1 or secret.
@@ -50,7 +51,7 @@ async function scenario(i){
   assert.equal(await p.locator('#photo-estimate').count(),0);
   assert.equal(await p.locator('#photo-estimate-unavailable').count(),0);
   await p.getByRole('button',{name:en?'Quote from photos':'Kalkulace z fotografií',exact:true}).click();
-  assert.ok(await p.locator('#manual-photo-mode').isChecked());
+  assert.ok(await p.locator('#manual-photo-mode').isChecked());if(!moving)assert.ok(await p.locator('#clearance-plan').isHidden());
   const field=name=>p.locator(moving?'#moving [name="'+name+'"]':'#'+name);
   const picker=p.locator('input[type=file]'),previews=p.locator('.photo-previews img');
   if(count===10){
@@ -107,7 +108,9 @@ try{
  rp.on('pageerror',err=>console.log('TEST browser error',err.message));
  await rp.goto(site+'/stehovani.html?qa=1&rooms=2&vehicle=van&km=20&f0=5&l0=0&f1=2&l1=0#rozsah');
  await rp.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
- await testRoad(rp,list);await rp.close();
+ await testRoad(rp,list);
+ await rp.goto(site+'/?qa=1');
+ await testClearance(rp,list);await rp.close();
  for(let i=0;i<10;i+=2)await Promise.all([scenario(i),scenario(i+1)]);
  assert.equal(aiCalls,0);assert.equal(sql.prepare('SELECT count(*) n FROM inquiries').get().n,10);
  assert.equal(sql.prepare('SELECT count(*) n FROM inquiry_photos').get().n,28);
