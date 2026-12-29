@@ -149,4 +149,31 @@ aside{border:1px solid #eddcb3;line-height:1.45}
 .record-card .record-details{padding-top:.15rem}
 .record-card summary{min-height:44px;padding:.5rem .15rem}
 @media(max-width:700px){.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* One-row queue, never a multi-column card grid. Native summary is the entire touch target. */
+.records-list{grid-template-columns:minmax(0,1fr);gap:3px}
+.record-card.compact-record{padding:0;gap:0;display:block;margin:0;border-radius:6px;overflow:clip}
+.compact-record .record-controls{border:0;padding:0;margin:0}
+.compact-record .record-controls>.record-row{display:flex;align-items:center;gap:.45rem;min-height:44px;height:44px;padding:0 .6rem;margin:0;list-style:none;line-height:1.2;font-size:.81rem;color:#19362c;cursor:pointer;white-space:nowrap;overflow:hidden;font-weight:400}
+.record-row::-webkit-details-marker{display:none}
+.record-row::marker{content:''}
+.record-row:hover{background:#edf3ee}
+.record-row:focus-visible{outline-offset:-3px}
+.compact-record .record-controls[open]>.record-row{background:#e8f0e9;border-bottom:1px solid #dbe1d8;margin:0}
+.record-row-name{font-weight:700;flex:1.05;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.record-row-address{flex:1.7;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#526a5f}
+.record-row-price{font-weight:650;font-variant-numeric:tabular-nums;flex:0 0 auto}
+.record-row-supplier{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#456355}
+.compact-record .record-row .record-badges{flex:0 0 auto;max-width:none;flex-wrap:nowrap;gap:.2rem}
+.compact-record .record-row .record-badge{white-space:nowrap;font-size:.68rem;padding:.2rem .32rem}
+.record-row-chevron{flex:0 0 .6rem;text-align:center;color:#456355;font-size:1.2rem;line-height:1}
+.record-controls[open] .record-row-chevron{transform:rotate(90deg)}
+.record-controls> :not(summary){margin-left:.7rem!important;margin-right:.7rem!important}
+.record-controls> :last-child:not(summary){margin-bottom:.7rem!important}
+.record-overview{padding-top:.6rem;overflow-wrap:anywhere}
+.record-overview h2{margin-bottom:.15rem}
+.record-overview p{margin:.18rem 0;font-size:.86rem}
+.compact-record .record-controls>label,.compact-record .record-controls>button{width:calc(100% - 1.4rem)}
+@media(max-width:850px){.record-row-supplier{display:none}}
+@media(max-width:580px){.record-row-address{display:none}.compact-record .record-controls>.record-row{padding-inline:.4rem;gap:.27rem;font-size:.76rem}.compact-record .record-row .record-badge{font-size:.64rem;padding:.18rem .25rem}}
+
 `;
