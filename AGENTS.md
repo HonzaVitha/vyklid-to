@@ -87,3 +87,5 @@ Poptávky mají samostatný obchodní stav uložený ve stávajícím `inquiries
 
 ## 29. 12. 2026 – jednodušší přehled /staff
 Jan chce na kartě jméno, adresu, odhad/dohodnutou cenu a obchodní stav; kontakty, přístup, termín a technické údaje až v podrobnostech. Karanténu označit „Ke kontrole“ a vysvětlit, ochranu zachovat. Provize zatím neřešit: nové zakázky z UI mají nulovou provizi, historická evidence se nemaže, nulová provize nezakládá podklad. TEST zakázky nabízet výhradně TEST dodavatelům. Měření a marketing mají jednoduché souhrny se zachováním souhlasů, TEST oddělení a stavů odeslání. Pozvánky dodavatelům dále řešit jako samostatnou bezpečnostní přejímku přihlášení a rolí; neposílat hesla ani nepovolovat obecný přístup.
+
+Poptávky i zakázky v `/staff` mají jediný 44px vysoký řádek přes celou šířku, celý slouží jako nativní rozbalovací ovladač. Na úzkém mobilu jsou jméno, cena, krátký obchodní stav a TEST označení; adresa, termín, dodavatel a úplné údaje jsou ihned po rozbalení, na širokém displeji i v řádku podle dostupné šířky. Změny stavu a oprávnění zůstávají stejné. CI přejímka ověřuje dotykové rozložení 320–1280 px i kliknutí na jméno a cenu.
