@@ -83,3 +83,6 @@ body .route-remove{border:0;color:black;text-decoration:underline}
 body #access-label{display:grid!important;grid-column:1/-1}
 body #access-label[style*="none"]{display:none!important}
 body .adr-wrap input{width:100%;min-height:44px;font-size:16px}
+body button.address-value{display:block;width:100%;text-align:left;padding:9px 10px;line-height:20px;font-size:15px;color:black;background:white;border:1px solid #0004;border-radius:6px;overflow-wrap:anywhere;min-height:44px}
+body button.address-value:after{content:' ✎';color:var(--green)}
+body .adr-wrap label[hidden],body button.address-value[hidden]{display:none!important}

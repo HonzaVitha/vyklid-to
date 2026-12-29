@@ -41,3 +41,13 @@ if batch:save(len(groups)//256,batch)
 if total<2500000:raise ValueError('Incomplete Czech address database')
 save('index',groups)
 print('Verified RUIAN',date,total,'addresses,',len(groups),'groups')
+# Maintenance only. Review the dated source, update the version and integrity
+# digest in tools/build.mjs and the matching browser path before each refresh.
+import gzip
+files=sorted(target.glob('*.json'))
+data=gzip.compress(json.dumps({f.name:json.loads(f.read_text()) for f in files},ensure_ascii=False,separators=(',',':')).encode(),compresslevel=5,mtime=0)
+folder=pathlib.Path('tools/ruian')
+folder.mkdir(exist_ok=True)
+for i in range(0,len(data),480000):
+    (folder/('%02d.part'%(i//480000))).write_bytes(data[i:i+480000])
+print('Compiled snapshot:',hashlib.sha256(data).hexdigest())

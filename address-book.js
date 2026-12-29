@@ -15,9 +15,9 @@ async function lookup(text){
  if(!terms.length)return [];
  const matches=[];
  for(const g of groups){
-  if(terms.every(w=>g.key.includes(w)))matches.push(g);
+  if(terms.every(w=>/^\d+$/.test(w)?(' '+g.key+' ').includes(' '+w+' '):g.key.includes(w)))matches.push(g);
  }
- const score=g=>(g.key.startsWith(terms[0])?0:4)+(g.key.includes(' '+terms[0]+' ')?0:1);
+ const score=g=>(g.key.startsWith(terms[0])?0:4)+(terms.every(t=>(' '+g.key+' ').includes(' '+t+' '))?0:2);
  matches.sort((a,b)=>score(a)-score(b));
  const output=[];
  for(const g of matches.slice(0,16)){
@@ -34,7 +34,16 @@ async function lookup(text){
 function el(tag,cls,text){const e=document.createElement(tag);e.className=cls;if(text)e.textContent=text;return e}
 function suggest(input,postal){
  const label=input.closest('label'),wrap=el('div','adr-wrap'),list=el('div','adr-list');
- label.before(wrap);wrap.append(label,list);
+ const view=el('button','address-value');
+ view.type='button';view.hidden=true;
+ label.before(wrap);wrap.append(label,view,list);
+ view.onclick=()=>{view.hidden=true;label.hidden=false;input.focus();input.select()};
+ input.addEventListener('blur',()=>{
+  if(input.value.trim()&&!list.children.length&&input.scrollWidth>input.clientWidth){
+   view.textContent=input.value;view.setAttribute('aria-label',tr('Upravit adresu ','Edit address ')+input.value);
+   view.hidden=false;label.hidden=true;
+  }
+ });
  input.maxLength=160;input.autocomplete='off';input.placeholder=tr('Ulice, číslo domu, obec','Street, house number, town');
  let generation=0,timer,active=-1,auto='';
  function close(){generation++;clearTimeout(timer);list.replaceChildren();active=-1;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant')}
