@@ -211,29 +211,37 @@ export const STAFF_JS=String.raw`(function browserApp(){
    const filter=rows.length?recordFilter(rows,tab):null;
    for(const row of rows){
     const c=el('article',undefined,filter.list);c.className='record-card compact-record';filter.cards.push(c);
-    const top=el('div',undefined,c);top.className='record-top';
-    const titleBlock=el('div',undefined,top);titleBlock.className='record-identity';
-    el('h2',row.name||labels[row.service]||row.service,titleBlock);
-    const sub=el('p',(row.name?(labels[row.service]||row.service)+' · ':'')+(row.postcode||'—'),titleBlock);sub.className='record-subtitle';
-    const badges=el('div',undefined,top);badges.className='record-badges';
-    const state=tab==='review'?'review':row.status||'new';
-    const badge=el('span',tab==='review'?'Ke kontrole':labels[state]||state,badges);badge.className='record-badge';badge.dataset.state=state;
-    if(isTestRecord(row)){const test=el('span','TEST',badges);test.className='record-badge test';}
-    if(tab==='jobs'){
-     const line=el('p','Dohodnutá cena '+money(row.price_czk),c);line.className='record-price';
-    }else if(Number.isFinite(row.estimate_min_czk)){
-     const line=el('p','Odhad '+money(row.estimate_min_czk)+' – '+money(row.estimate_max_czk),c);line.className='record-price';
-    }
+    // One native disclosure per row: any point in the full-width summary opens it, including on touch and keyboard.
+    const controls=el('details',undefined,c);controls.className='record-controls';
+    const top=el('summary',undefined,controls);top.className='record-row';top.setAttribute('aria-label',(row.name||labels[row.service]||row.service)+' – otevřít detail');
+    const title=el('span',row.name||labels[row.service]||row.service,top);title.className='record-row-name';title.title=title.textContent;
     const scope=parseScope(row),route=scope&&[scope.address,scope.from_address,scope.to_address].filter(Boolean).join(' → ');
-    if(route){const address=el('p',route,c);address.className='record-route';}
+    const address=el('span',route||row.postcode||'—',top);address.className='record-row-address';address.title=address.textContent;
+    const state=tab==='review'?'review':row.status||'new',stateLabel=tab==='review'?'Ke kontrole':labels[state]||state;
+    const shortStates={contacted:'Kontaktován',quoted:'Nabídka',awaiting:'Čeká',no_response:'Bez odp.',offered:'Nabídnuta',assigned:'Převzata',confirm:'Potvrzení',review:'Kontrola'};
+    const priceText=tab==='jobs'?money(row.price_czk):Number.isFinite(row.estimate_min_czk)?row.estimate_min_czk.toLocaleString('cs-CZ')+'–'+money(row.estimate_max_czk):'—';
+    const priceLine=el('span',priceText,top);priceLine.className='record-row-price';
     let offers=[];try{offers=JSON.parse(row.open_offers_json||'[]');if(!Array.isArray(offers))offers=[];}catch{}
+    let supplier='';
     if(tab==='jobs'){
-     const supplier=role==='admin'?(row.partner_name||(row.partner_id?'Přidělený dodavatel (název nedostupný)':'Nepřiděleno')):(state==='offered'?'Čeká na vaše přijetí':'Přiděleno vám');
-     const line=el('p','Dodavatel: '+supplier,c);line.className='record-supplier';
-     if(role==='admin'&&state==='offered'&&offers.length){const line=el('p','Nabídnuto: '+offers.map(p=>p.company_name).join(', '),c);line.className='record-subtitle';}
+     c.classList.add('job-row');
+     supplier=role==='admin'?(row.partner_name||(row.partner_id?'Přidělený dodavatel (název nedostupný)':'Nepřiděleno')):(state==='offered'?'Čeká na vaše přijetí':'Přiděleno vám');
+     const line=el('span',supplier,top);line.className='record-row-supplier';line.title=supplier;
     }
-    if(row.scheduled_at||row.preferred_date){const line=el('p','Termín: '+(row.scheduled_at?pragueDate(row.scheduled_at):row.preferred_date),c);line.className='record-subtitle';}
-    const controls=el('details',undefined,c);controls.className='record-controls';el('summary',tab==='review'?'Zkontrolovat / detail':'Změnit stav / detail',controls);
+    const badges=el('span',undefined,top);badges.className='record-badges';
+    const badge=el('span',shortStates[state]||stateLabel,badges);badge.className='record-badge';badge.dataset.state=state;badge.title=stateLabel;
+    if(isTestRecord(row)){const test=el('span','TEST',badges);test.className='record-badge test';}
+    const chevron=el('span','›',top);chevron.className='record-row-chevron';chevron.setAttribute('aria-hidden','true');
+    const overview=el('div',undefined,controls);overview.className='record-overview';
+    el('h2',row.name||labels[row.service]||row.service,overview);
+    el('p',(labels[row.service]||row.service)+' · '+stateLabel+(isTestRecord(row)?' · TEST':''),overview);
+    el('p',(tab==='jobs'?'Dohodnutá cena: ':'Odhad: ')+priceText,overview);
+    if(route)el('p',route,overview);
+    if(tab==='jobs'){
+     el('p','Dodavatel: '+supplier,overview);
+     if(role==='admin'&&state==='offered'&&offers.length)el('p','Nabídnuto: '+offers.map(p=>p.company_name).join(', '),overview);
+    }
+    if(row.scheduled_at||row.preferred_date)el('p','Termín: '+(row.scheduled_at?pragueDate(row.scheduled_at):row.preferred_date),overview);
     if(tab==='review'){
      el('p','Důvody kontroly: '+row.spam_reasons,controls);const evidence=field(controls,'Důvod rozhodnutí','textarea');evidence.maxLength=500;
      for(const [decision,label] of [['clear','Ověřeno – uvolnit e-maily'],['rejected','Odmítnout jako spam']])button(controls,label,async()=>{if(evidence.value.trim().length<5)throw Error('Zadejte důvod kontroly.');if(!confirm(label+'?'))return;await api('review/decide',{id:row.id,decision,evidence:evidence.value});await show(active);});
@@ -274,7 +282,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
      if(role==='admin'&&state==='done')button(controls,'Archivovat dokončenou zakázku',async()=>{if(!confirm('Archivovat již dokončenou zakázku?'))return;await api('jobs/progress',{id:row.id,revision:row.revision,action:'archive',evidence:'Ruční archivace dokončené zakázky'});await show(active);});
      if(state==='archive')el('small','Zakázka je archivovaná.',controls);
     }
-    detail(controls,row);
+    detail(controls,row).open=true;
    }
    filter?.apply();
   }
