@@ -4,18 +4,34 @@ import {marketingAdmin} from './marketing-admin.mjs';
 // Server-side portal authorization. Never trust a browser-supplied role.
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'}});
 const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
+// Cloudflare Access normally forwards an assertion header; an authenticated browser
+// also carries the signed application token in CF_Authorization. Only use that cookie
+// if the header is absent; both transports undergo exactly the same verification.
+function accessToken(req){
+ const assertion=req.headers.get('Cf-Access-Jwt-Assertion');
+ if(assertion!==null)return assertion;
+ const matches=(req.headers.get('Cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith('CF_Authorization='));
+ return matches.length===1?matches[0].slice('CF_Authorization='.length):null;
+}
+const denyIdentity=stage=>{console.warn('portal-auth-denied',stage);return null;};
 export async function identity(req,env){
- if(env.PORTALS_ENABLED!=='true'||!env.DB||!env.ACCESS_TEAM||!env.ACCESS_AUD)return null;
- if(!/^[a-z0-9-]+$/.test(env.ACCESS_TEAM))return null;
- const token=req.headers.get('Cf-Access-Jwt-Assertion');if(!token||token.length>12000)return null;
- try{const [h,p,s,...extra]=token.split('.');if(extra.length||!s)return null;
+ if(env.PORTALS_ENABLED!=='true'||!env.DB||!env.ACCESS_TEAM||!env.ACCESS_AUD)return denyIdentity('configuration');
+ if(!/^[a-z0-9-]+$/.test(env.ACCESS_TEAM))return denyIdentity('configuration');
+ const token=accessToken(req);if(!token||token.length>12000)return denyIdentity('missing-or-invalid-token');
+ let stage='token-decode';
+ try{const [h,p,s,...extra]=token.split('.');if(extra.length||!s)return denyIdentity(stage);
  const head=JSON.parse(new TextDecoder().decode(decode(h))),claims=JSON.parse(new TextDecoder().decode(decode(p)));
  const issuer='https://'+env.ACCESS_TEAM+'.cloudflareaccess.com',now=Math.floor(Date.now()/1000);
- if(head.alg!=='RS256'||typeof head.kid!=='string'||claims.iss!==issuer||!Array.isArray(claims.aud)||!claims.aud.includes(env.ACCESS_AUD)||!Number.isFinite(claims.exp)||claims.exp<=now||!Number.isFinite(claims.iat)||claims.iat>now+60||(claims.nbf!==undefined&&(!Number.isFinite(claims.nbf)||claims.nbf>now))||typeof claims.sub!=='string')return null;
- const res=await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'error'});if(!res.ok)return null;const keys=await res.json();const jwk=keys.keys?.find(k=>k.kid===head.kid&&k.kty==='RSA');if(!jwk)return null;
- const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(s),new TextEncoder().encode(h+'.'+p)))return null;
- return await env.DB.prepare("SELECT u.subject,u.role,u.partner_id FROM portal_users u LEFT JOIN partners p ON p.id=u.partner_id WHERE u.subject=? AND u.enabled=1 AND (u.role='admin' OR (u.role='partner' AND p.status='approved' AND p.contract_accepted_at IS NOT NULL))").bind(claims.sub).first();
- }catch{return null}
+ stage='token-claims';
+ if(head.alg!=='RS256'||typeof head.kid!=='string'||claims.iss!==issuer||!Array.isArray(claims.aud)||!claims.aud.includes(env.ACCESS_AUD)||!Number.isFinite(claims.exp)||claims.exp<=now||!Number.isFinite(claims.iat)||claims.iat>now+60||(claims.nbf!==undefined&&(!Number.isFinite(claims.nbf)||claims.nbf>now))||typeof claims.sub!=='string')return denyIdentity(stage);
+ stage='signing-keys';
+ const res=await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'error'});if(!res.ok)return denyIdentity(stage);const keys=await res.json();const jwk=keys.keys?.find(k=>k.kid===head.kid&&k.kty==='RSA');if(!jwk)return denyIdentity(stage);
+ stage='signature';
+ const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(s),new TextEncoder().encode(h+'.'+p)))return denyIdentity(stage);
+ stage='database-role';
+ const actor=await env.DB.prepare("SELECT u.subject,u.role,u.partner_id FROM portal_users u LEFT JOIN partners p ON p.id=u.partner_id WHERE u.subject=? AND u.enabled=1 AND (u.role='admin' OR (u.role='partner' AND p.status='approved' AND p.contract_accepted_at IS NOT NULL))").bind(claims.sub).first();
+ return actor||denyIdentity(stage);
+ }catch{return denyIdentity(stage)}
 }
 export async function portal(req,env,actorOverride){
  const url=new URL(req.url);const actor=actorOverride||await identity(req,env);if(!actor)return reply({error:'Authentication required'},401);const admin=actor.role==='admin';if(!admin&&actor.role!=='partner')return reply({error:'Forbidden'},403);
