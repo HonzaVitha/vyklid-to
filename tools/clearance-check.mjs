@@ -16,7 +16,7 @@ export async function testClearance(page,list){
   const q=estimate({service,size:Number(size),fill,floor:0,elevator:'none',carry:0},list);
   assert.equal((await page.locator('#price').textContent()).replace(/\s/g,''),q.min_czk+'–'+q.max_czk+'Kč');
   const panel=page.locator('#clearance-breakdown');
-  const parts=c.base+c.hours[service][index]*m.hourly+Math.min(a*(c.haulKm*m.smallKm+helper),b*(c.haulKm*m.largeKm+helper))*m.roundTrip+volume*c.rate;
+  const parts=c.base+c.hours[service][index]*c.hourly+Math.min(a*(c.haulKm*m.smallKm+helper),b*(c.haulKm*m.largeKm+helper))*m.roundTrip+volume*c.rate;
   const total=['flat','house'].includes(service)?Math.max(parts,Math.round(c.targetAfterVoucher*volume/.9)):parts;
   assert.ok(Math.abs(Number(await panel.getAttribute('data-total'))-Math.max(c.minimum,total))<.02);
   await panel.locator('summary').click();await panel.getByText('Likvidace',{exact:false}).last().waitFor({state:'visible',timeout:5000});

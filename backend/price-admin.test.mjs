@@ -16,7 +16,7 @@ const req=(path,body,origin='https://test.example')=>new Request('https://test.e
 const moving=size=>({service:'moving',size,fill:1,km:20,from:{floor:0,lift:0},to:{floor:0,lift:0}});
 const clearance={service:'flat',size:15,fill:1,floor:0,elevator:'none',carry:0};
 test('TEST: current default prices and legacy input format',()=>{
- assert.deepEqual(estimate(moving(2)),{min_czk:4900,max_czk:7100,currency:'CZK',pricing_version:'moving-v1',binding:false,vat_status:'unconfirmed',availability:'unverified'});
+ assert.deepEqual(estimate(moving(2)),{min_czk:5400,max_czk:7800,currency:'CZK',pricing_version:'moving-v1',binding:false,vat_status:'unconfirmed',availability:'unverified'});
  assert.deepEqual([estimate(clearance).min_czk,estimate(clearance).max_czk],[10500,14600]);
  assert.equal(validatePricing(DEFAULT_PRICING),DEFAULT_PRICING);
 });
@@ -39,8 +39,8 @@ test('TEST: permission, origin, validation, audit, revision conflicts, public es
  for(const scope of [moving(1),moving(3),clearance]){
   const res=await worker.fetch(req('/api/estimate',scope),env);assert.equal(res.status,200);assert.deepEqual(await res.json(),estimate(scope,latest));assert.ok(estimate(scope,latest).min_czk>estimate(scope).min_czk);
  }
- assert.equal(estimate(moving(1),latest).min_czk,4400);
- assert.equal(estimate(moving(3),latest).min_czk,7500);
+ assert.equal(estimate(moving(1),latest).min_czk,4700);
+ assert.equal(estimate(moving(3),latest).min_czk,8300);
  assert.equal(estimate(clearance,latest).min_czk,18600);
  assert.equal((await portal(req('/api/portal/pricing',{revision:0,config:DEFAULT_PRICING}),env,admin)).status,409);
  config.clearance.volumes.flat[2]=30;
@@ -59,11 +59,11 @@ test('TEST: old audited revisions upgraded only on read, new room prices writabl
  const DB=database(t),env={DB};
  const old=structuredClone(DEFAULT_PRICING);
  for(const k of ['roomHours','roomVolume','roomStairs','roomSmallLift','roomLargeLift'])delete old.moving[k];
- old.moving.hourly=950;old.moving.smallKm=19;old.moving.volumes[1]=7;
+ delete old.clearance.hourly;old.moving.hourly=950;old.moving.smallKm=19;old.moving.volumes[1]=7;
  const json=JSON.stringify(old);
  DB.sql.prepare('INSERT INTO price_lists(revision,config_json,actor_subject) VALUES(?,?,?)').run(1,json,'TEST-admin');
  const projected=await activePricing(DB);
- assert.equal(projected.revision,1);assert.equal(projected.config.moving.hourly,950);
+ assert.equal(projected.config.clearance.hourly,950);assert.equal(projected.revision,1);assert.equal(projected.config.moving.hourly,950);
  assert.equal(projected.config.moving.smallKm,19);assert.equal(projected.config.moving.roomVolume,7);
  assert.equal(projected.config.moving.roomHours,1);assert.equal(projected.config.moving.roomSmallLift,10);
  assert.equal(projected.config.moving.roomLargeLift,0);

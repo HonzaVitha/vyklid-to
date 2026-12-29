@@ -250,11 +250,11 @@ export const STAFF_JS=String.raw`(function browserApp(){
   const rows=(g,obj,fields)=>fields.forEach(([key,label,unit])=>add(g,obj,key,label,unit));
   const array=(g,values,labels,unit)=>labels.forEach((label,i)=>add(g,values,i,label,unit));
   const m=draft.moving,c=draft.clearance;
-  el('p','Obě služby používají stejnou hodinovou sazbu dvojice, kapacity aut, kilometrovné, čas druhého pracovníka při jízdě a násobek trasy.',root);
+  el('p','Každá služba má vlastní hodinovou sazbu dvojice. Obě služby sdílejí kapacity aut, kilometrovné, čas druhého pracovníka při jízdě a násobek trasy.',root);
   rows(section('Stěhování · práce dvou pracovníků'),m,[['base','Nájezd','Kč'],['hourly','Práce dvou pracovníků','Kč/h'],['minimum','Minimální cena','Kč'],['roomHours','Čas na jednu místnost','h'],['roomVolume','Odhad objemu na jednu místnost','m³']]);
   rows(section('Obě služby · malý a velký vůz'),m,[['helperHourly','Druhý pracovník za jízdy tam i zpět','Kč/h'],['smallCapacity','Kapacita dodávky','m³'],['smallKm','Dodávka','Kč/km'],['largeCapacity','Kapacita velkého auta','m³'],['largeKm','Velké auto','Kč/km'],['roundTrip','Násobek trasy tam a zpět','×']]);
   rows(section('Stěhování · příplatky za každé patro a rozpětí'),m,[['roomStairs','Bez výtahu za patro','% navíc'],['roomSmallLift','Osobní výtah za patro','% navíc'],['roomLargeLift','Velký výtah za patro','% navíc'],['low','Dolní hranice odhadu','%'],['high','Horní hranice odhadu','%']]);
-  rows(section('Vyklízení · práce a základ'),c,[['targetAfterVoucher','Byty a domy · cílová cena po 10% slevě','Kč/m³'],['base','Nájezd vyklízení','Kč'],['rate','Likvidace odpadu','Kč/m³'],['haulKm','Odvoz jedním směrem','km'],['haulMinutes','Čas jedním směrem','min'],['minimum','Minimální cena','Kč'],['laborShare','Podíl práce pro příplatky','%']]);
+  rows(section('Vyklízení · práce a základ'),c,[['hourly','Práce dvou pracovníků při vyklízení','Kč/h'],['targetAfterVoucher','Byty a domy · cílová cena po 10% slevě','Kč/m³'],['base','Nájezd vyklízení','Kč'],['rate','Likvidace odpadu','Kč/m³'],['haulKm','Odvoz jedním směrem','km'],['haulMinutes','Čas jedním směrem','min'],['minimum','Minimální cena','Kč'],['laborShare','Podíl práce pro příplatky','%']]);
   for(const [key,title,labels] of [
    ['item','Nábytek',['Menší kus','Sedačka / skříň','Několik kusů','Celá místnost']],
    ['flat','Byt',['1+kk','1+1 / 2+kk','2+1 / 3+kk','3+1 / 4+kk','4+1 / 5+kk','5+1 a větší']],
