@@ -1,3 +1,4 @@
+import {testClearance} from './clearance-check.mjs';
 import {testRoad} from './road-check.mjs';
 import {validatePricing,readStoredPricing,estimate} from '../pricing.js';
 import {isDeepStrictEqual} from 'node:util';
@@ -148,6 +149,7 @@ async function verifyPublic(list){
     await page.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
     const wanted=expected.min_czk+'–'+expected.max_czk;
     await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:15000});
+    if(x===quoteCases[0].x)await testClearance(page,list);
     if(x===quoteCases[1].x)await testRoad(page,list);
     check(errors.length===0,'Live browser calculator error.');
     console.log('Live TEST '+x.service+' '+(x.vehicle||'')+' '+(x.to?.lift??'')+': '+wanted+' Kč; server and browser agree, no inquiry.');

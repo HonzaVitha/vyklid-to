@@ -87,7 +87,11 @@ export const STAFF_JS=String.raw`(function browserApp(){
    access('Nakládka',scope.from);access('Vykládka',scope.to);
    if(scope.extras?.length)el('p','Doplňky: '+scope.extras.join(', '),panel);
   }else if(scope){
-   if(scope.size!==undefined)el('p','Odhadovaný objem: '+scope.size+' m³',panel);
+   if(scope.clearancePlan){
+    const p=scope.clearancePlan;
+    el('p','Odhadovaný objem: '+p.volume.toLocaleString('cs-CZ')+' m³',panel);
+    el('p','Doporučené vozidlo: '+(p.vehicle==='large'?'Velké auto':'Dodávka')+' · počet jízd: '+p.trips,panel);
+   }else if(scope.size!==undefined)el('p','Odhadovaný objem: '+scope.size+' m³',panel);
    if(scope.fill!==undefined)el('p','Zaplnění: '+({0.35:'Téměř prázdné',0.65:'Částečně vybavené',1:'Běžné',1.5:'Hodně vybavené',2:'Velmi plné'}[scope.fill]||scope.fill),panel);
    access('Přístup',{floor:scope.floor,lift:{none:0,small:1,large:2}[scope.elevator],carry:scope.carry});
    if(scope.combined)el('p','Zájem o doplňkové služby',panel);
@@ -392,5 +396,6 @@ export const STAFF_JS=String.raw`(function browserApp(){
  }catch(e){status.textContent=e.message;root.replaceChildren();}}
  start();
 })();`;
+
 
 

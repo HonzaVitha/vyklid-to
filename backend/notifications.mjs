@@ -17,6 +17,7 @@ export function inquirySummary(row,language='cs'){
   'Další služby: '+(s.extras?.join(', ')||'žádné')
  ]:[
   'Místo realizace: '+s.address,...(manual?[]:['Rozsah: '+clearanceSizes[row.service]?.[s.size],'Zaplněnost: '+({0.35:'Téměř prázdné',0.65:'Částečně vybavené',1:'Běžně vybavené',1.5:'Hodně vybavené',2:'Silně zaplněné'}[s.fill]||s.fill)]),
+  ...(!manual&&s.clearancePlan?['Doporučené vozidlo: '+(s.clearancePlan.vehicle==='large'?'Velké auto':'Dodávka')+' · objem '+s.clearancePlan.volume.toLocaleString('cs-CZ')+' m³ · počet jízd: '+s.clearancePlan.trips]:[]),
   access('Přístup',{floor:s.floor,lift:{none:0,small:1,large:2}[s.elevator],carry:s.carry}),
   'Zájem o další služby: '+(s.combined?'ano – viz poznámka':'ne')
  ];
@@ -48,6 +49,7 @@ function englishSummary(row){
   'Additional services: '+(s.extras?.map(x=>extraNames[x]||x).join(', ')||'none')
  ]:[
   'Job address: '+s.address,...(manual?[]:['Scope: '+sizes[row.service]?.[s.size],'Amount of contents: '+({0.35:'Almost empty',0.65:'Partly furnished',1:'Normally furnished',1.5:'Heavily furnished',2:'Very full / cluttered'}[s.fill]||s.fill)]),
+  ...(!manual&&s.clearancePlan?['Suggested vehicle: '+(s.clearancePlan.vehicle==='large'?'Large truck':'Van')+' · volume '+s.clearancePlan.volume+' m³ · trips: '+s.clearancePlan.trips]:[]),
   access('Access',{floor:s.floor,lift:{none:0,small:1,large:2}[s.elevator],carry:s.carry}),
   'Interested in additional services: '+(s.combined?'yes – see notes':'no')
  ];
@@ -108,5 +110,6 @@ export async function deliverNotifications(env,fetcher=fetch){
   await env.DB.prepare("UPDATE notification_outbox SET last_error=?,ambiguous=MAX(ambiguous,?),next_attempt=datetime('now',?),first_attempt=CASE WHEN ambiguous=0 AND ?=0 THEN NULL ELSE first_attempt END WHERE inquiry_id=? AND kind=?").bind(error,ambiguous,'+'+delay+' minutes',ambiguous,row.inquiry_id,row.kind).run();
  }
 }
+
 
 

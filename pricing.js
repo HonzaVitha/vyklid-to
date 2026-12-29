@@ -49,8 +49,7 @@ const roomRates=m=>({
 export const MOVING_ROOM_RATES=freeze(roomRates(DEFAULT_PRICING.moving));
 // All other charges are independent of vehicle. Compare unrounded transport
 // before the shared minimum and rounding, using one km until the route is known.
-function transportPlan(rooms,km,r,vehicle){
- const volume=rooms*r.roomVolume;
+function transportPlan(volume,km,r,vehicle){
  const large=vehicle==='large',capacity=large?r.largeCapacity:r.vanCapacity;
  const trips=Math.ceil(Number((volume/capacity).toPrecision(14)));
  const rate=large?r.largeKm:r.vanKm;
@@ -58,10 +57,28 @@ function transportPlan(rooms,km,r,vehicle){
 }
 export function vehiclePlan(rooms,km,list,mode='auto'){
  const r=roomRates(list.config.moving);
- if(mode==='van'||mode==='large')return transportPlan(rooms,km,r,mode);
- const van=transportPlan(rooms,km,r,'van'),large=transportPlan(rooms,km,r,'large');
+ return chooseVehicle(rooms*r.roomVolume,km,r,mode);
+}
+function chooseVehicle(volume,km,r,mode){
+ if(mode==='van'||mode==='large')return transportPlan(volume,km,r,mode);
+ const van=transportPlan(volume,km,r,'van'),large=transportPlan(volume,km,r,'large');
  const difference=large.transport-van.transport;
  return Math.abs(difference)<1e-8?(large.trips<van.trips?large:van):difference<0?large:van;
+}
+function clearanceVolume(x,c){
+ const i=sizeIds[x.service]?.indexOf(x.size)??-1;
+ const fill=x.service==='item'?2:fillIds.indexOf(x.fill);
+ if(i<0||fill<0)fail('Invalid clearance scope');
+ return c.volumes[x.service][i]*(x.service==='item'?1:c.fill[fill]/100);
+}
+// Standard clearance already includes haulage. Compare both vehicles on the same
+// route per km and never bill a guessed disposal distance as an extra charge.
+export function clearancePlan(x,list=DEFAULT_PRICE_LIST){
+ const {moving,clearance}=list.config;
+ if(x.quote_mode==='manual_photos'||!Object.hasOwn(clearance.volumes,x.service))return null;
+ const volume=clearanceVolume(x,clearance);
+ const {vehicle,trips}=chooseVehicle(volume,1,roomRates(moving),'auto');
+ return {vehicle,trips,volume:Number(volume.toPrecision(14))};
 }
 export function roomMovingEstimate(x,r=MOVING_ROOM_RATES){
  if(!Number.isInteger(x.rooms)||x.rooms<1||x.rooms>20||!['van','large'].includes(x.vehicle)||
@@ -76,7 +93,7 @@ export function roomMovingEstimate(x,r=MOVING_ROOM_RATES){
  // changes only its half of the crew time, not the travel or fixed fee.
  const laborHours=x.rooms*r.hoursPerRoom*(1+(fromSurcharge+toSurcharge)/2);
  const labor=laborHours*r.crewHourly;
- const transport=x.km===null?0:transportPlan(x.rooms,x.km,r,x.vehicle).transport;
+ const transport=x.km===null?0:transportPlan(x.rooms*r.roomVolume,x.km,r,x.vehicle).transport;
  const base=r.baseFee+labor+transport;
  const round=n=>Math.ceil(n/100)*100;
  return {min_czk:round(Math.max(r.minimum,base*r.lowerFactor)),max_czk:round(Math.max(r.minimum,base*r.upperFactor)),currency:'CZK',pricing_version:'moving-rooms-v3',binding:false,vat_status:'unconfirmed',availability:'unverified',...(x.km===null?{transport_excluded:true}:{})};
@@ -108,8 +125,8 @@ export function estimate(x,list=DEFAULT_PRICE_LIST){
  const fillIndex=fillTypes.includes(t)?fillIds.indexOf(x.fill):2;
  if(fillIndex<0)fail('Invalid furnishing level');
  if(!Number.isInteger(x.floor)||x.floor< -2||x.floor>10||!['none','small','large'].includes(x.elevator)||![0,1,2,3].includes(x.carry))fail('Invalid access');
- const active=Object.hasOwn(c.volumes,t),size=active?c.volumes[t][sizeIds[t].indexOf(x.size)]:x.size;
- const q=size*(fillTypes.includes(t)?c.fill[fillIndex]/100:1),[base,rate]=active?[c.base,c.rate]:futureRates[t];
+ const active=Object.hasOwn(c.volumes,t);
+ const q=active?clearanceVolume(x,c):x.size,[base,rate]=active?[c.base,c.rate]:futureRates[t];
  const carry=1+(active?c.carry:[0,10,25,50])[x.carry]/100;
  const stairs=x.floor===0?1:x.elevator==='large'?1+(active?c.largeLift:5)/100:x.elevator==='small'?1+(active?c.smallLift:20)/100:1+(active?c.stairs:25)/100*Math.abs(x.floor);
  const total=base+q*rate+(moving.includes(t)?q*rate*(active?c.laborShare/100:.5)*((t==='green'?carry:stairs*carry)-1):0);
