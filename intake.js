@@ -1,6 +1,6 @@
 import {initDiscount} from './lead-discount.js';
 import {translate as t,language,numberLocale} from './i18n.js';
-import {estimate} from './pricing.js';
+import {estimate,getPriceList,watchPricing,refreshPricing} from './pricing.js';
 import {emitEvent as event,emitDetailedEvent,analyticsConsent} from './consent.js';
 import {photoPicker,photoEstimateTools,routeTools} from './intake-extras.js';
 import {verificationFailure,verificationOptions} from './turnstile-ui.js';
@@ -14,7 +14,7 @@ const receipt=document.getElementById(moving?'moving-receipt':'receipt');
 if(moving)form.querySelector('button[type=submit]').after(receipt);
 const live=document.getElementById(moving?'moving-live':'live-inquiry');
 const widgetElement=document.getElementById(moving?'moving-turnstile':'turnstile');
-let config=null,widget=null,busy=false,complete=false,proofReady=false,quoteValid=!moving,photoControl=null,photoAnalysis=null,routeControl=false,initializing=false,scriptPromise=null,guardToken=null,guardExpires=0,guardPromise=null,onConfigReady=()=>{};
+let config=null,widget=null,busy=false,complete=false,proofReady=false,quoteValid=!moving,photoControl=null,photoAnalysis=null,routeControl=false,initializing=false,scriptPromise=null,guardToken=null,guardExpires=0,guardPromise=null,onConfigReady=()=>{},onPricingReady=()=>{};
 send.disabled=true;send.classList.add('intake-send');
 receipt.classList.add('intake-status');
 const status=(message,state='info')=>{receipt.textContent=t(message);receipt.dataset.state=state;};
@@ -86,7 +86,7 @@ function scope(){
  return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:0,combined:false,locality:value('locality'),address:value('address')};
 }
 function allowedService(){const id=moving?'moving':document.querySelector('.option.active').dataset.type;return config?.services.includes(id);}
-function updateSend(){send.disabled=busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid;if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
+function updateSend(){send.disabled=busy||photoControl?.busy||photoAnalysis?.busy||complete||!config||!allowedService()||!proofReady||!quoteValid||!getPriceList();if(config&&!allowedService())status(t('Tuto službu zatím připravujeme. Nyní přijímáme stěhování a vyklízení.'),'info');}
 
 if(moving){
  const movingShareFields=['size','fill','km','floor0','lift0','floor1','lift1'];
@@ -129,7 +129,8 @@ if(moving){
  const result=document.getElementById('result');
  const renderQuote=()=>{
   result.replaceChildren();
-  let quote;try{if(!field('km').validity.valid)throw Error();quote=estimate(scope());}catch{
+  const list=getPriceList();if(!list){quoteValid=false;result.textContent=t('Ceník se načítá nebo není dostupný.','Price list loading or unavailable.');updateSend();return false;}
+  let quote;try{if(!field('km').validity.valid)throw Error();quote=estimate(scope(),list);}catch{
    quoteValid=false;result.textContent=t('Zkontrolujte rozsah a přístup do obou míst. Odhad nyní nelze vypočítat.');updateSend();return false;
   }
   quoteValid=true;result.textContent=t('Orientační cena: ')+quote.min_czk.toLocaleString(numberLocale)+'–'+quote.max_czk.toLocaleString(numberLocale)+t(' Kč')+(quote.transport_excluded?t(' bez dopravy (vzdálenost upřesníme)'):'')+t('. Konečnou nabídku včetně daní a dalších služeb potvrdíme individuálně.');
@@ -149,16 +150,17 @@ if(moving){
  const openInquiry=()=>{live.hidden=false;contactNames.forEach(name=>field(name).disabled=false);['customer','phone','postcode','privacy'].forEach(name=>field(name).required=true);ensureWidget();event('inquiry_start','moving');};
  onConfigReady=()=>{if(!result.hidden&&quoteValid&&!sharedMovingUrl&&live.hidden)openInquiry();};
  const scopeNames=new Set(['size','fill','km','floor0','lift0','floor1','lift1','extras']);
- const refreshQuote=e=>{if(!result.hidden&&scopeNames.has(e.target.name)&&!complete)renderQuote();};
+ const refreshQuote=e=>{if(!result.hidden&&scopeNames.has(e.target.name)&&!complete){renderQuote();refreshPricing();}};
  form.addEventListener('input',refreshQuote);form.addEventListener('change',refreshQuote);
- const calculate=e=>{
+ const calculate=async e=>{
   e.preventDefault();event('estimate_start','moving');
   if(!['from','to'].every(name=>field(name).reportValidity())||!['km','date'].every(name=>field(name).reportValidity())){event('validation_error','moving');return;}
-  result.hidden=false;if(!renderQuote()){event('validation_error','moving');return;}
+  await refreshPricing();result.hidden=false;if(!renderQuote()){event('validation_error','moving');return;}
   event('estimate_completed','moving');if(config)openInquiry();
   result.focus({preventScroll:true});result.scrollIntoView({block:'nearest'});
  };
  calculateButton.addEventListener('click',calculate);
+ onPricingReady=()=>{if(!result.hidden&&!complete){renderQuote();onConfigReady();}const rows=document.querySelectorAll('.price-example .price-range strong'),list=getPriceList();rows.forEach((row,i)=>{if(!list){row.textContent='—';return;}const q=estimate({service:'moving',size:i+1,fill:1,km:20,from:{floor:0,lift:0},to:{floor:0,lift:0}},list);row.textContent=q.min_czk.toLocaleString(numberLocale)+'–'+q.max_czk.toLocaleString(numberLocale)+t(' Kč');});};
  openingShared();
  form.onsubmit=e=>{e.preventDefault();if(config&&!live.hidden)submit(e);else calculate(e);};
 }else{
@@ -267,7 +269,7 @@ async function stableKey(payload){
 async function submit(e){
  e.preventDefault();
  if(busy||photoControl?.busy||photoAnalysis?.busy||complete)return;
- if(!config||!allowedService()){updateSend();return;}
+ if(!config||!allowedService()||!getPriceList()){updateSend();return;}
  validatePhone();validatePostcode();
  event('submit_attempt',currentService());
  if(!postcode.reportValidity()||!form.reportValidity()){event('validation_error',currentService());return;}
@@ -301,4 +303,5 @@ const calculator=moving?form:document.getElementById('kalkulace');
 calculator?.addEventListener('change',e=>{if(e.target.matches('select,input[type=checkbox],input[type=number]')&&!e.target.closest(moving?'#moving-live':'#result'))event('estimate_start',currentService());});
 if(moving)send.addEventListener('click',submit);else form.addEventListener('submit',submit);
 initialize();
-
+watchPricing(()=>{onPricingReady();updateSend();});
+onPricingReady();

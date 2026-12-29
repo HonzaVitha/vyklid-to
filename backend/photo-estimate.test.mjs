@@ -10,7 +10,7 @@ import {englishHtml} from '../tools/english.mjs';
 import {readFileSync} from 'node:fs';
 const fixture=()=>({answer:'{"usable":true,"review":false,"low_m3":3,"high_m3":5}'});
 const data={service:'moving',photos:[TEST_JPEG],photo_ai_consent:true,separate_views:false};
-const env={PHOTO_ESTIMATE_ENABLED:'true',INTAKE_PROTECTION:'guard',INTAKE_GUARD_SECRET:'unit-only-32-characters-secret-here',DB:{},AI:{run:async()=>fixture()}};
+const env={PHOTO_ESTIMATE_ENABLED:'true',INTAKE_PROTECTION:'guard',INTAKE_GUARD_SECRET:'unit-only-32-characters-secret-here',DB:{prepare(q){assert.match(q,/FROM price_lists/);return {first:async()=>null}}},AI:{run:async()=>fixture()}};
 test('TEST: AI requires feature flag, explicit consent, known service, clean photos and nonoverlapping views',()=>{
  assert.equal(photoEstimateReady(env),true);assert.equal(photoEstimateReady({...env,AI:null}),false);assert.equal(photoEstimateReady({...env,PHOTO_ESTIMATE_ENABLED:'false'}),false);
  assert.deepEqual(photoRequest(data),[cleanJpeg(TEST_JPEG)]);
@@ -37,7 +37,8 @@ test('TEST: both services use existing pricing scope, not AI-supplied prices; si
 test('TEST: Worker checks origin, flag, consent, rate budget and real model errors',async t=>{
  const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());
  sql.exec("CREATE TABLE intake_rate_limits(bucket TEXT PRIMARY KEY,count INTEGER,expires_at TEXT)");
- const DB={prepare(q){return {bind(...args){return {first:async()=>sql.prepare(q).get(...args)}}}}};let calls=0;
+ sql.exec(readFileSync(new URL('./migrations/0105_price_lists.sql',import.meta.url),'utf8'));
+ const DB={prepare(q){return {first:async()=>sql.prepare(q).get(),bind(...args){return {first:async()=>sql.prepare(q).get(...args)}}}}};let calls=0;
  const e={...env,DB,AI:{run:async()=>{calls++;return fixture()}}};
  const req=(x,origin='https://test.example')=>new Request('https://test.example/api/photo-estimate',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify(x)});
  assert.equal((await worker.fetch(req(data,'https://attacker.example'),e,{})).status,403);
@@ -51,3 +52,4 @@ test('TEST: privacy disclosure is translated in both languages',()=>{
  assert.match(privacy,/Volitelné nacenění pomocí AI/);
  assert.match(englishHtml(privacy,'privacy.html'),/Optional AI-assisted estimate/);
 });
+

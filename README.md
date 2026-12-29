@@ -132,3 +132,9 @@ Poptávky i zakázky v `/staff` jsou skutečná tabulka: jeden 44px vysoký řá
 
 ### Přehled leadů
 `/staff#leads` — pouze admin, 7/30/90 dní, oba druhy služby, graf získání, stav poukazu a navázané zakázky, poslední kontakty a průchod do adresáře. Bez nové migrace, bez změny přihlášení či rozesílek. Metodika a TEST oddělení v [docs/lead-campaigns.md](docs/lead-campaigns.md).
+
+
+### Správa ceníku (připravovaná změna)
+Ve chráněné administraci `/staff#pricing` může správce upravovat sazby stěhování a vyklízení včetně obou vozidel, objemu, zaplnění, přístupu a rozpětí. `GET /api/pricing` vrací veřejné sazby a revizi bez osobních údajů, bez cache. Ceny zákaznických kalkulaček, serverové přepočty a výběr rozsahu z fotografií používají stejné sazby. Neukládat osobní údaje nebo interní marže do ceníku. Výchozí revize 0 zachovává stávající ceny; historické poptávky se nepřepočítávají. Uložení je auditované a atomické, zastaralá revize je odmítnuta. Otevřené kalkulačky aktualizují ceník při změně polí, návratu na stránku a nejpozději při dalším 15s intervalu viditelné stránky (pokud spojení funguje). Při nedostupnosti nejde odeslat poptávku s potenciálně starým ceníkem. GitHub Pages zůstává oddělené demo se statickou revizí 0.
+
+Před nasazením výslovně schválit a ověřit aditivní D1 migraci `0105_price_lists.sql` v cílové DB, zálohu/obnovovací bod a aktuální produkční konfiguraci. Nasadit přes přesnou CI ověřenou revizi bez změn ostatních příznaků, domén, cronů, účtů či indexace. Rollback Workeru nemění uložené verze. Neprovádět žádnou testovací změnu živého ceníku; přejímka změn probíhá izolovaně.

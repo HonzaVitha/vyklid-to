@@ -1,3 +1,4 @@
+import {activePricing} from './price-admin.mjs';
 import {publicSEO,seoControl,seoAssetRequest,seoAssetResponse} from './seo.mjs';
 import {marketingReady,deliverMarketing,marketingUnsubscribe} from './lead-marketing.mjs';
 import {vouchersReady,voucherApi,deliverVouchers,matchVoucher,eligibleVoucher,VOUCHER_ELIGIBLE_SQL} from './lead-vouchers.mjs';
@@ -30,7 +31,7 @@ const text=(v,max,required=false)=>{
  if(typeof v!=='string'||v.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v)||required&&!v.trim())throw Error('Zkontrolujte vyplněné údaje.');
  return v.trim();
 };
-export function normalizeInquiry(x){
+export function normalizeInquiry(x,priceList){
  if(!x||!liveServices.has(x.service))throw Error('Tuto službu zatím nelze poptat.');
  if(x.language!=null&&!['cs','en'].includes(x.language))throw Error('Neplatný jazyk poptávky.');
  const name=text(x.name,100,true),phone=normalizePhone(text(x.phone,24,true)),email=text(x.email,254).toLowerCase();
@@ -53,7 +54,7 @@ export function normalizeInquiry(x){
   from_address:text(x.from_address,160,true),to_address:text(x.to_address,160,true),
   extras:Array.isArray(x.extras)?[...new Set(x.extras.map(v=>text(v,100)))].sort().slice(0,4):[],locality
  }:{size:x.size,fill:['flat','house','cellar'].includes(x.service)?x.fill:1,floor:x.floor,elevator:x.elevator,carry:x.carry,combined:x.combined===true,locality,address:text(x.address,160,true)};
- const quote=estimate({service:x.service,...scope});
+ const quote=estimate({service:x.service,...scope},priceList);
  // Presentation preference is persisted without changing the pricing or historical Czech records.
  if(x.language==='en')scope.language='en';
  return {service:x.service,postcode:x.postcode,scope,quote,name,phone,email,timing:x.timing,date,note:text(x.note,1000),privacy_version:PRIVACY_VERSION};
@@ -75,6 +76,7 @@ export default {
    return new Response(u.pathname.endsWith('.js')?STAFF_JS:STAFF_HTML,{headers:{'Content-Type':u.pathname.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
   if(u.pathname.startsWith('/api/marketing/unsubscribe/'))return marketingUnsubscribe(req,env);
+  if(u.pathname==='/api/pricing'){if(req.method!=='GET')return json({error:'Použijte GET.'},405,{Allow:'GET'});try{return json(await activePricing(env.DB));}catch{return json({error:'Ceník není právě dostupný.'},503);}}
   if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,vouchers_enabled:vouchersReady(env),lead_campaigns_enabled:marketingReady(env),services:[...liveServices],photos_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:behaviorReady(env)?BEHAVIOR_POLICY:METRICS_POLICY});
   if(u.pathname==='/agent-info.json'){
    const catalog=await (await env.ASSETS.fetch(req)).json();
@@ -132,7 +134,7 @@ export default {
     return json(await analyzePhotos(x,env,photos));
    }catch{return json({error:'Z fotografií se nepodařilo spolehlivě odhadnout rozsah. Použijte běžnou kalkulačku.'},422)}
   }
-  if(u.pathname==='/api/estimate'){try{return json(estimate(x))}catch{return json({error:'Zkontrolujte rozsah kalkulace.'},400)}}
+  if(u.pathname==='/api/estimate'){let list;try{list=await activePricing(env.DB);}catch{return json({error:'Ceník není právě dostupný.'},503)}try{return json(estimate(x,list))}catch{return json({error:'Zkontrolujte rozsah kalkulace.'},400)}}
   if(u.pathname==='/api/address-suggest'||u.pathname==='/api/route'){
    if(!mapyReady(env))return json({error:'Mapové vyhledávání není dostupné. Zadejte vzdálenost ručně.'},503);
    const kind=u.pathname==='/api/route'?'route':'suggest';
@@ -159,8 +161,9 @@ export default {
   if(!ready(env))return json({error:'Příjem poptávek nyní není dostupný. Zkuste to prosím později.'},503);
   if(x.website)return json({error:'Ověření proti spamu selhalo.'},400);
   if(typeof x.request_key!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x.request_key))return json({error:'Neplatný identifikátor odeslání.'},400);
+  let priceList;try{priceList=await activePricing(env.DB);}catch{return json({error:"Ceník není právě dostupný."},503);}
   let data,photos;
-  try{data=normalizeInquiry(x);photos=normalizePhotos(x.photos,photosReady(env));if(photos.length)data.scope.photo_count=photos.length;const analysis=await verifyPhotoEstimate(x.photo_estimate,data.service,photos,env);if(analysis)data.scope.photo_estimate=analysis;}catch(e){return json({error:e.message},400)}
+  try{data=normalizeInquiry(x,priceList);photos=normalizePhotos(x.photos,photosReady(env));if(photos.length)data.scope.photo_count=photos.length;const analysis=await verifyPhotoEstimate(x.photo_estimate,data.service,photos,env);if(analysis)data.scope.photo_estimate=analysis;}catch(e){return json({error:e.message},400)}
   try{
    let voucher=null;
    if(x.voucher_code){
@@ -169,11 +172,12 @@ export default {
     data.scope.voucher={id:voucher.id,percent:10};
    }
    // Changing the UI language must not create another job or invalidate an otherwise identical retry.
+   const previous=await env.DB.prepare('SELECT r.inquiry_id,r.payload_hash,i.spam_state,i.estimate_min_czk,i.estimate_max_czk,i.pricing_version FROM intake_requests r JOIN inquiries i ON i.id=r.inquiry_id WHERE r.request_key=?').bind(x.request_key).first();
+   if(previous){data.quote={...data.quote,min_czk:previous.estimate_min_czk,max_czk:previous.estimate_max_czk,pricing_version:previous.pricing_version};}
    const fingerprintData={...data,scope:{...data.scope}};delete fingerprintData.scope.language;
    if(photos.length)fingerprintData.photo_hashes=await Promise.all(photos.map(hash));
    const payloadHash=await hash(JSON.stringify(fingerprintData));
    // A retry after a lost response returns the existing record even if its proof/session was consumed.
-   const previous=await env.DB.prepare('SELECT r.inquiry_id,r.payload_hash,i.spam_state FROM intake_requests r JOIN inquiries i ON i.id=r.inquiry_id WHERE r.request_key=?').bind(x.request_key).first();
    if(previous){if(previous.payload_hash!==payloadHash)return json({error:'Údaje se změnily. Obnovte odeslání.'},409);return json({accepted:true,inquiry_id:previous.inquiry_id,new_inquiry:false,review_pending:previous.spam_state!=='clear'})}
    if(voucher&&!await eligibleVoucher(env,voucher.id))return json({error:x.language==='en'?'Voucher expired or already used.':'Poukaz vypršel nebo již byl využit.'},409);
    const ip=req.headers.get('CF-Connecting-IP')||'unknown',hour=Math.floor(Date.now()/3600000);
@@ -240,5 +244,6 @@ export default {
   ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run();await deliverNotifications(env);if(behaviorReady(env)&&new Date(_event?.scheduledTime??Date.now()).getUTCMinutes()===0)try{await storeWeeklyReport(env.DB)}catch{console.error('weekly_behavior_report_failed')}if(env.PHOTOS_ENABLED==='true')await env.DB.prepare("DELETE FROM inquiry_photos WHERE inquiry_id IN (SELECT id FROM inquiries WHERE created_at<datetime('now','-30 days'))").run()})());
  }
 };
+
 
 

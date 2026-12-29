@@ -91,3 +91,7 @@ Jan chce na kartě jméno, adresu, odhad/dohodnutou cenu a obchodní stav; konta
 Poptávky i zakázky v `/staff` jsou skutečná tabulka: jeden 44px vysoký řádek na záznam, sloupce Jméno, Služba, Odhad/dohodnutá cena, Odkud/adresa, Kam, Dodavatel u zakázek, Změnit stav/detail, Stav (Nová červeně), Štítky (TEST). Vyklízení bez cíle má prázdný cíl; úzké telefony tabulku posouvají vodorovně, sloupce se neskrývají. Kliknutí kamkoli na řádek otevře podrobnosti a změny stavu včetně plných údajů, bez změny oprávnění. CI přejímka ověřuje šířky 320–1280 px, tabulku, plný detail i změny stavů.
 
 Administrace /staff#leads: chráněný přehled pro admina, čas Praha, 7/30/90 dní a filtry služeb. Výsledky skutečných voucherů bez TEST a bez zobrazení provizí, pouze čtecí přístup; oddělené počty TEST, rozlišení potvrzeného souhlasu a převzetí e-mailu poskytovatelem. Nasazení bez změn rolí, migrací nebo rozesílek.
+
+
+## 29. 12. 2026 – ceník v chráněné administraci
+Jan chce měnit všechny sazby obou kalkulaček v /staff#pricing včetně kapacity a Kč/km pro dodávku a velký vůz. Zachovat výchozí sazby (oba vozy 15 Kč/km), společný serverový a klientský model, stávající odhady a souhlasy; změna uložená adminem je nová auditovaná revize, veřejný čtecí endpoint neobsahuje identitu. Partner nesmí měnit sazby. Připravit aditivní migraci 0105 a izolované testy; ostré nasazení až po schválené migraci a CI. Žádné změny cen bez rozhodnutí Jana, žádné změny kampaní ani indexace.

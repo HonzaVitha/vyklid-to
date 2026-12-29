@@ -1,3 +1,4 @@
+import {pricingAdmin} from './price-admin.mjs';
 import {behaviorReady,makeReport,storeWeeklyReport,reportStatus} from './behavior.mjs';
 
 import {marketingAdmin} from './marketing-admin.mjs';
@@ -62,6 +63,7 @@ const convertibleSql="status IN ('new','contacted','quoted','awaiting','no_respo
 export async function portal(req,env,actorOverride){
  const url=new URL(req.url);const actor=actorOverride||await identity(req,env);if(!actor)return reply({error:'Authentication required'},401);const admin=actor.role==='admin';if(!admin&&actor.role!=='partner')return reply({error:'Forbidden'},403);
  const path=url.pathname;
+ if(path==='/api/portal/pricing')return pricingAdmin(req,env,actor);
  if(path.startsWith('/api/portal/marketing/'))return marketingAdmin(req,env,actor);
  try{
  if(req.method==='GET'){
@@ -163,4 +165,5 @@ export async function portal(req,env,actorOverride){
  return reply({error:'Forbidden or unknown action'},403);
  }catch{return reply({error:'Portal temporarily unavailable'},503)}
 }
+
 

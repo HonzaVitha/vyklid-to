@@ -30,6 +30,8 @@ jobs:
         run: node tools/voucher-browser-test.mjs
       - name: TEST lead dashboard (isolated SQLite, desktop and mobile)
         run: node tools/lead-dashboard-browser-test.mjs
+      - name: TEST editable pricing (isolated SQLite, admin and both real calculators)
+        run: node tools/pricing-browser-test.mjs
 
   deploy-preproduction:
     needs: validate
@@ -395,3 +397,4 @@ jobs:
           VYRESIME_PREPROD_DEPLOY: ${{ vars.VYRESIME_PREPROD_DEPLOY }}
           LIVE_SEO_AUTH: live-seo-291226
         run: node tools/live-seo-deploy.mjs
+
