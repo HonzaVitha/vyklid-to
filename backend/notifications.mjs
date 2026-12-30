@@ -1,3 +1,4 @@
+import {receiptHtml} from './mail-view.mjs';
 import {postalCodes} from '../postal-codes.js';
 const services={moving:'Stěhování',item:'Odvoz nábytku',flat:'Vyklízení bytu',house:'Vyklízení domu',cellar:'Vyklízení sklepa / garáže'};
 function businessTitle(row,en=false){
@@ -8,8 +9,8 @@ const movingSizes=['Jednotlivé kusy nábytku','1+kk / 1+1','2+kk / 2+1','3+kk /
 const clearanceSizes={item:{1:'Jeden menší kus',2.5:'Sedačka / velká skříň',4:'Několik kusů nábytku',8:'Celá místnost'},flat:{7:'1+kk / 1 místnost',10:'1+1 / 2+kk',15:'2+1 / 3+kk',20:'3+1 / 4+kk',26:'4+1 / 5+kk',34:'5+1 a větší'},house:{15:'1–2 místnosti',24:'3–4 místnosti',36:'5–6 místností',48:'7 a více místností'},cellar:{3:'Malý sklep',6:'Větší sklep',12:'Garáž',20:'Velká půda / dvojgaráž'}};
 const carry=['Do 10 m','11–30 m','31–60 m','Nad 60 m / nejasné'];
 const lift=['Bez výtahu','Osobní výtah','Velký výtah'];
-export function inquirySummary(row,language='cs'){
- if(language==='en')return englishSummary(row);
+export function inquirySummary(row,language='cs',view){
+ if(language==='en')return englishSummary(row,view);
  const s=JSON.parse(row.scope_json),manual=s.quote_mode==='manual_photos';
  const access=(label,a)=>`${label}: ${a.floor===0?'přízemí':a.floor+'. patro'}, ${lift[a.lift]}${Number.isInteger(a.carry)?', vzdálenost k vozidlu '+carry[a.carry]:''}`;
  const scope=row.service==='moving'?[
@@ -26,6 +27,7 @@ export function inquirySummary(row,language='cs'){
   access('Přístup',{floor:s.floor,lift:{none:0,small:1,large:2}[s.elevator]}),
   ...(s.cleaning?['Následný úklid – nacenit samostatně']:s.combined?['Další služby viz poznámka']:[])
  ];
+ if(view)view.html=receiptHtml(row,false,row.kind==='customer',scope,s.business?businessTitle(row):services[row.service]||row.service,timing[row.timing]);
  return [
   'Číslo poptávky: '+row.inquiry_id,'Přijato: '+row.created_at+' UTC',
   'Služba: '+(s.business?businessTitle(row):services[row.service]||row.service),...(s.language==='en'?['Jazyk komunikace: angličtina']:[]),'Jméno: '+row.name,'Telefon: '+row.phone,
@@ -39,7 +41,7 @@ export function inquirySummary(row,language='cs'){
   'Informace o ochraně údajů: '+row.privacy_version
  ].join('\n');
 }
-function englishSummary(row){
+function englishSummary(row,view){
  const s=JSON.parse(row.scope_json),manual=s.quote_mode==='manual_photos';
  const service={moving:'Moving',item:'Furniture removal',flat:'Flat clearance',house:'House clearance',cellar:'Cellar / garage clearance'};
  const dates={asap:'As soon as possible',week:'Within a week',flexible:'Flexible / no rush',specific:'Specific date'};
@@ -61,6 +63,7 @@ function englishSummary(row){
   access('Access',{floor:s.floor,lift:{none:0,small:1,large:2}[s.elevator]}),
   ...(s.cleaning?['Cleaning afterwards – quoted separately']:s.combined?['Additional services – see notes']:[])
  ];
+ if(view)view.html=receiptHtml(row,true,true,details,s.business?businessTitle(row,true):service[row.service]||row.service,dates[row.timing]);
  return [
   'Enquiry reference: '+row.inquiry_id,'Received: '+row.created_at+' UTC',
   'Service: '+(s.business?businessTitle(row,true):service[row.service]||row.service),'Name: '+row.name,'Phone: '+row.phone,
@@ -86,15 +89,15 @@ export async function deliverNotifications(env,fetcher=fetch){
   const claim=await env.DB.prepare("UPDATE notification_outbox SET attempts=attempts+1,last_attempt=CURRENT_TIMESTAMP,first_attempt=COALESCE(first_attempt,CURRENT_TIMESTAMP) WHERE inquiry_id=? AND kind=? AND sent_at IS NULL AND needs_review=0 AND EXISTS(SELECT 1 FROM inquiries WHERE id=notification_outbox.inquiry_id AND spam_state='clear') AND (last_attempt IS NULL OR last_attempt<datetime('now','-2 minutes')) AND (next_attempt IS NULL OR next_attempt<=CURRENT_TIMESTAMP)").bind(row.inquiry_id,row.kind).run();
   if(claim.meta?.changes!==1)continue;
   const customer=row.kind==='customer';
-  let summary,englishCustomer=false;
-  try{englishCustomer=customer&&JSON.parse(row.scope_json).language==='en';summary=inquirySummary(row,englishCustomer?'en':'cs')}catch{
+  const view={};let summary,englishCustomer=false;
+  try{englishCustomer=customer&&JSON.parse(row.scope_json).language==='en';summary=inquirySummary(row,englishCustomer?'en':'cs',view)}catch{
    await env.DB.prepare("UPDATE notification_outbox SET needs_review=1,last_error='invalid_notification_data' WHERE inquiry_id=? AND kind=? AND sent_at IS NULL").bind(row.inquiry_id,row.kind).run();
    console.error('notification_data_review_required',row.inquiry_id,row.kind);continue;
   }
   const manual=JSON.parse(row.scope_json).quote_mode==='manual_photos';
   const subject=(customer?(englishCustomer?'Thank you for your enquiry – Zvládnem.to':'Děkujeme za poptávku – Zvládnem.to'):`${manual?'Nacenit fotografie':'Nová poptávka'} – ${JSON.parse(row.scope_json).business?businessTitle(row):services[row.service]} – ${row.name.replace(/[\r\n]/g,' ')} – Zvládnem.to`)+(customer&&JSON.parse(row.scope_json).business?' – '+businessTitle(row,englishCustomer):'')+' – '+row.inquiry_id;
   const intro=customer?(englishCustomer?'Hello,\n\nThank you for your enquiry. We have received it and will contact you to confirm the price and date. Your enquiry is non-binding and does not confirm a booking.\n\n':'Dobrý den,\n\nděkujeme za Vaši poptávku. V pořádku jsme ji přijali. Ozveme se s upřesněním ceny a termínu. Poptávka je nezávazná a zatím nepotvrzuje rezervaci.\n\n'):'Nová poptávka je trvale uložená v databázi.\n\n';
-  const body=intro+summary+'\n\nZvládnem.to\n'+(englishCustomer?'Contact: ':'Kontakt: ')+env.OPERATOR_EMAIL;
+  const body=intro+summary+(englishCustomer?'\n\nThe Zvládnem.to team\n':'\n\nTým Zvládnem.to\n')+(englishCustomer?'Contact: ':'Kontakt: ')+env.OPERATOR_EMAIL;
   let error='network_unknown',ambiguous=1;
   try{
    // The customer receipt never contains the original images; only the assigned operator receives them.
@@ -104,7 +107,7 @@ export async function deliverNotifications(env,fetcher=fetch){
     if(files.results?.length!==JSON.parse(row.scope_json).photo_count)throw Error('photo_count_mismatch');
     attachments=files.results.map(f=>({filename:'foto-'+f.ordinal+'.jpg',content:f.content_b64,content_type:'image/jpeg'}));
    }
-   const response=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':'inquiry/'+row.inquiry_id+'/'+row.kind},body:JSON.stringify({from:env.MAIL_FROM.replace(/^Vyřešíme\.to(?=\s*<)/,'Zvládnem.to'),to:[customer?row.email:env.OPERATOR_EMAIL],reply_to:customer?env.OPERATOR_EMAIL:(row.email||env.OPERATOR_EMAIL),subject,text:body,...(attachments.length?{attachments}:{})}),signal:AbortSignal.timeout(15000)});
+   const response=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':'inquiry/'+row.inquiry_id+'/'+row.kind},body:JSON.stringify({from:env.MAIL_FROM.replace(/^Vyřešíme\.to(?=\s*<)/,'Zvládnem.to'),to:[customer?row.email:env.OPERATOR_EMAIL],reply_to:customer?env.OPERATOR_EMAIL:(row.email||env.OPERATOR_EMAIL),subject,text:body,html:view.html,...(attachments.length?{attachments}:{})}),signal:AbortSignal.timeout(15000)});
    const result=await response.json().catch(()=>null);
    if(response.ok&&typeof result?.id==='string'){
     await env.DB.prepare("UPDATE notification_outbox SET sent_at=CURRENT_TIMESTAMP,provider_id=?,last_error=NULL,next_attempt=NULL,ambiguous=0 WHERE inquiry_id=? AND kind=?").bind(result.id,row.inquiry_id,row.kind).run();
