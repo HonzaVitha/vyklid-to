@@ -132,3 +132,23 @@ test('private, QA, non-GET, unknown and error responses are never opened, includ
   const res=await request(url,{...envOpen,ASSETS:{fetch:()=>new Response(body,{status,headers})}});noindex(res);
  }
 });
+
+test('Seznam Webmaster: one host-specific tag on each public homepage only',async()=>{
+ const expected={
+  "zvladnem.to": "Sz1mRqTYMYPSmie8lw4dg8rAHk6InzWn",
+  "vyklizeni.zvladnem.to": "HOQlZ7uJiywIiwF946eBTNnB2TJpTc7M",
+  "stehovani.zvladnem.to": "UHLdXcIBAjq9SmYd7V7J7HyctjrEbh03"
+};
+ for(const host of SEO_HOSTS){
+  const base='https://'+host;
+  for(const path of host==='stehovani.zvladnem.to'?['/','/stehovani']:['/']){
+   const html=await (await request(base+path,envOpen)).text();
+   const head=html.match(/<head\b[^>]*>[\s\S]*?<\/head>/i)?.[0]||'';
+   assert.equal(html.split('seznam-wmt').length,2,host+path);
+   assert.ok(head.includes('<meta name="seznam-wmt" content="'+expected[host]+'" />'),host+path);
+  }
+  for(const [path,env] of [['/',{}],['/?qa=1',envOpen],['/en/',envOpen]]){
+   assert.doesNotMatch(await (await request(base+path,env)).text(),/seznam-wmt/);
+  }
+ }
+});
