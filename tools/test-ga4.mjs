@@ -43,6 +43,10 @@ export async function verifyGA(local=false){
   assert.equal(hits.filter(u=>u.searchParams.get('tid')==='G-17BKD2PP49'&&u.searchParams.get('en')==='page_view').length,1);
  }
  if(!local){
+   const params=hits.find(u=>u.searchParams.get('en')==='page_view').searchParams;
+   for(const key of ['service','source_group','page_kind','quote_mode','site_language'])assert(params.has('ep.'+key),'Missing GA4 dimension '+key);
+   assert.equal(params.get('ep.source_group'),'test');
+   console.log('TEST GA dimensions '+host+' '+['service','page_kind','quote_mode','site_language'].map(k=>params.get('ep.'+k)).join(' '));
    for(let i=0;i<20&&!responses.length;i++)await p.waitForTimeout(250);
    console.log('TEST GA response codes '+host+' '+responses.join(','));
    assert(responses.some(code=>code>=200&&code<300),'No successful GA response '+host);
