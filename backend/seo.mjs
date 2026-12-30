@@ -86,8 +86,16 @@ function robotPaths(){
 }
 function robots(host,open){
  if(!open)return 'User-agent: *\nDisallow: /\n';
- return ['User-agent: *','Disallow: /',...robotPaths().flatMap(path=>['Allow: '+path+'$','Allow: '+path+'?']),...resources.map(path=>'Allow: '+path+(path.endsWith('/')?'':'$')),
-  ...(SEO_HOSTS.includes(host)?['Allow: /'+indexNowKeys[host]+'.txt$', 'Allow: /sitemap.xml$','Sitemap: https://'+host+'/sitemap.xml']:[])].join('\n')+'\n';
+ // Exact public resources only. Keep host-specific proofs ahead of the long
+ // locality list. /api/pricing itself accepts GET only and stays noindex.
+ const publicFiles=SEO_HOSTS.includes(host)?[
+  'Allow: /'+indexNowKeys[host]+'.txt$', 'Allow: /sitemap.xml$',
+  'Allow: /api/pricing$', 'Allow: /api/pricing?v=2$',
+  'Sitemap: https://'+host+'/sitemap.xml'
+ ]:[];
+ return ['User-agent: *','Disallow: /',...publicFiles,
+  ...robotPaths().flatMap(path=>['Allow: '+path+'$','Allow: '+path+'?']),
+  ...resources.map(path=>'Allow: '+path+(path.endsWith('/')?'':'$'))].join('\n')+'\n';
 }
 const noindexHeaders=type=>({'Content-Type':type+'; charset=utf-8','X-Robots-Tag':'noindex','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
 const bodyFor=(request,body)=>request.method==='HEAD'?null:body;
@@ -123,9 +131,54 @@ function canonicalLocalLinks(headOrBody){
  return headOrBody.replace(/href="(?:\.\/lokalni\/|\.\.\/)(stehovani|vyklizeni)\/([a-z0-9-]+)\.html"/g,(match,service,id)=>locationIds.has(id)?'href="'+canonical(city(service,id))+'"':match)
   .replace(/href="(?:\.\/|\.\.\/\.\.\/)lokality\.html"/g,'href="https://'+apex+'/lokality"');
 }
+// Only link to verified translations whose canonical routes exist on this host.
+// The directory and city pages are Czech-only.
+function publicHead(route){
+ const origin='https://'+route.host;
+ const cs=route.path.replace(/^\/en\//,'/'),en='/en'+cs;
+ const alternate=(lang,path)=>'<link rel="alternate" hreflang="'+lang+'" href="'+origin+path+'">';
+ const links=core[route.host].includes(cs)&&core[route.host].includes(en)
+  ?alternate('cs',cs)+alternate('en',en)+alternate('x-default',cs):'';
+ const image=route.host===clearance?'clear':'hero';
+ return links+'<meta property="og:image" content="'+origin+'/assets/'+image+'.webp">';
+}
+
+function notFoundPage(en){
+ const home='https://'+apex+(en?'/en/':'/');
+ const move='https://'+moving+(en?'/en':'')+'/stehovani#rozsah';
+ const clear='https://'+clearance+(en?'/en/':'/')+'#kalkulace';
+ const title=en?'Page not found':'Stránku jsme nenašli';
+ return `<!doctype html><html lang="${en?'en':'cs'}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,follow">
+<title>404 · ${title} | Zvládnem.to</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6ef;color:#193e34;font:1.05rem/1.5 system-ui,sans-serif}
+main{width:min(42rem,100%);margin:clamp(2rem,12vh,8rem) auto;padding:1.5rem}
+a{color:inherit}header a{font-size:1.4rem;font-weight:800;text-decoration:none}
+h1{font-size:clamp(2rem,7vw,3rem);line-height:1.12;margin:.4rem 0 1rem}
+small{display:block;color:#076847;font-weight:bold;margin-top:3rem}
+nav{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:2rem}
+nav a{font-weight:650;padding:.9rem 1.15rem;border-radius:.65rem;background:#076847;color:white;text-decoration:none}
+nav a:hover{text-decoration:underline}a:focus-visible{outline:3px solid #a34a08;outline-offset:4px}
+</style></head><body><main><header><a href="${home}">Zvládnem.to</a></header>
+<small>404</small><h1>${title}</h1>
+<p>${en?'Check the address or choose a service to get an estimate.':'Zkontrolujte adresu nebo si rovnou spočítejte cenu služby.'}</p>
+<nav><a href="${move}">${en?'Moving estimate':'Spočítat stěhování'}</a>
+<a href="${clear}">${en?'Clearance estimate':'Spočítat vyklízení'}</a></nav>
+</main></body></html>`;
+}
+
 export async function seoAssetResponse(response,headers,request,url,env){
  const route=seoRoute(url),head=request.method==='HEAD';
  const unchanged=body=>new Response(head?null:body,{status:response.status,headers});
+ if(response.status===404&&seoEnabled(url,env)&&publicMethod(request.method)
+  &&!/^\/(?:api|staff|admin|partner|assets)(?:[\/.]|$)/i.test(url.pathname)
+  &&!/[.](?!html?$)[^./]+$/i.test(url.pathname)){
+  for(const name of ['Content-Length','Content-Encoding','ETag','Last-Modified','Content-MD5','Digest','Accept-Ranges','Content-Range','Location'])headers.delete(name);
+  for(const [name,value] of Object.entries(noindexHeaders('text/html')))headers.set(name,value);
+  headers.set('Referrer-Policy','no-referrer');
+  return unchanged(head?null:notFoundPage(url.pathname.startsWith('/en/')));
+ }
  if(!seoEnabled(url,env)||url.search||!publicMethod(request.method)||!exact(url,route)||response.status!==200||!/^text\/html(?:;|$)/i.test(headers.get('Content-Type')||''))return unchanged(response.body);
  const original=await response.text();
  // Rebuilt representation is decoded even if we fail closed below.
@@ -144,7 +197,8 @@ export async function seoAssetResponse(response,headers,request,url,env){
  const wmt=index&&(url.pathname==='/'||(url.hostname===moving&&url.pathname==='/stehovani'))&&seznamWmt[url.hostname];
  const updated=sourceHead.replace(marker,index?'<meta name="robots" content="index,follow">':'<meta name="robots" content="noindex,follow">')
   .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?\s*>/gi,'<meta property="og:url" content="'+target+'">')
-  .replace(/<\/head>/i,'<link rel="canonical" href="'+target+'">'+(wmt?'<meta name="seznam-wmt" content="'+wmt+'" />':'')+'</head>');
+  .replace(/<link\b(?=[^>]*\bhreflang=)[^>]*>|<meta\b(?=[^>]*\bproperty=["']og:image["'])[^>]*>/gi,tag=>index?'':tag)
+  .replace(/<\/head>/i,'<link rel="canonical" href="'+target+'">'+(index?publicHead(route):'')+(wmt?'<meta name="seznam-wmt" content="'+wmt+'" />':'')+'</head>');
  const html=canonicalLocalLinks(original.replace(sourceHead,updated));
  // Transformed bytes and canonical decision vary by host and flag. Never
  // retain stale validators/lengths or cache indexable content across rollback.

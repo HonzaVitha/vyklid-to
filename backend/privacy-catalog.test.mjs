@@ -42,7 +42,11 @@ test('Czech and English customer pages have functional shared privacy and proces
  const process=englishHtml(readFileSync(new URL('../jak-to-funguje.html',import.meta.url),'utf8'),'jak-to-funguje.html');
  assert.match(process,/From estimate to completion/);
  assert.match(process,/contract directly with the selected service provider/);
- assert.match(process,/mailto:poptavky.nakup@gmail.com/);
+ for(const source of [process,englishHtml(readFileSync(new URL('../privacy.html',import.meta.url),'utf8'),'privacy.html')]){
+  assert.ok(source.includes('href="mailto:poptavky.nakup@gmail.com"'));
+  assert.ok(source.includes('Phone: <a href="tel:+420607952811">+420 607 952 811</a>'));
+  assert.ok(!source.includes('info@zvladnem.to'));
+ }
 
 });
 test('AI catalogue reports real readiness, never claims bookings, and lists only active service types',async()=>{

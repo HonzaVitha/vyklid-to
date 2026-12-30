@@ -110,11 +110,16 @@ export async function verifyGA(local=false){
  const before=hits.length;
  await p.reload();await p.waitForTimeout(650);
  assert.equal(tags.length,1+others.length);assert.equal(hits.length,before);assert.equal((await cookies()).length,0);
- await p.goto(url+'?qa=1');await prompt.locator('.privacy-accept').click();await prompt.waitFor({state:'detached'});await p.waitForTimeout(500);
+ console.log('TEST reject, accept and revoke passed '+host);
+ await p.goto(url+'?qa=1');
+ await prompt.waitFor({state:'visible'});
+ await p.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+ await p.waitForFunction(()=>{const b=document.querySelector('[data-privacy-settings]')?.getBoundingClientRect(),a=document.querySelector('.privacy-prompt')?.getBoundingClientRect();return b&&a&&b.bottom<=a.top;},null,{timeout:7000});
+ await settings.click();await p.locator('dialog.privacy-dialog .privacy-accept').click();await prompt.waitFor({state:'detached'});await p.waitForTimeout(500);
  assert.equal(tags.length,1+others.length);assert.equal((await cookies()).length,0);
- if(local){
+ {
   await ctx.clearCookies();
-  const en=await ctx.newPage();await en.setViewportSize({width:320,height:640});await en.goto(url+'en/');
+  const en=await ctx.newPage();await en.setViewportSize({width:320,height:640});await en.goto(url+(host.startsWith('stehovani.')?'en/stehovani':'en/'));
   assert.equal(await en.getByRole('link',{name:'Details'}).getAttribute('href'),'/en/privacy.html');
   assert.ok(await en.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await en.close();

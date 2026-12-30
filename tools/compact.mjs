@@ -1,4 +1,13 @@
 import {readFile,writeFile} from 'node:fs/promises';
+// Static contacts are present even without JavaScript and in every generated area page.
+function contacts(html,en=false,local=false){
+ const number='+420 607 952 811',tel='tel:+420607952811',call=en?'Call':'Zavolat';
+ const action='<a class="call-link" href="'+tel+'" aria-label="'+call+' '+number+'"><span class="call-label">'+call+'</span><span class="call-number">'+number+'</span></a>';
+ const details='<span class="contact-links"><a href="'+tel+'">'+number+'</a><a href="mailto:poptavky.nakup@gmail.com">poptavky.nakup@gmail.com</a></span>';
+ html=local?html.replace(/(<body[^>]*><nav><a[^>]*>[^<]+<\/a>)/,'$1'+action)
+            :html.replace(/<a [^>]*class="language-switch"/,action+'$&');
+ return html.replace('</footer>',details+'</footer>');
+}
 const picture=id=>'<img alt="" class="scene" src="/assets/'+id+'.webp">';
 const card=(url,id,title,desc,cta,service)=>'<a class="service-card" href="'+url+'" '+(service?'data-service-link="'+service+'"':'')+'>'+picture(id)+'<strong>'+title+'</strong><small>'+desc+'</small><span class="jump">'+cta+' →</span></a>';
 const model=(moving,en)=>'<div><b>'+(moving?(en?'Moving · 2 rooms':'Stěhování · 2+kk'):(en?'Clearance · 3 rooms':'Vyklízení · 3+kk'))+'</b> &nbsp;<strong data-model="'+(moving?2:0)+'">—</strong><small>'+(moving?(en?'Van · 20 km · ground floor at both ends':'Dodávka · 20 km · obě adresy v přízemí'):(en?'Standard furnishing · ground floor · carry up to 10 m':'Běžné vybavení · přízemí · k autu do 10 m'))+'</small></div>';
@@ -20,7 +29,8 @@ export async function compact(out){
   if(['home','index','stehovani'].includes(name)){
    html=html.replace('</body>',script+'</body>').replace(/<div class="notice">[^<]*<\/div>/,'<div class="notice">'+t('Nezávazná kalkulace bez zadání kontaktu','Free estimate without contact details')+'</div>');
   }
-  if(name==='jak-to-funguje')html=html.replace('Předprodukční provoz – ceny a dostupnost nejsou potvrzené předem.','Firma vám předem potvrdí rozsah, cenu a dostupný termín.');
+  if(name==='jak-to-funguje')html=html.replace(t('Předprodukční provoz – ceny a dostupnost nejsou potvrzené předem.','Preproduction – prices and availability are not confirmed in advance.'),t('Firma vám předem potvrdí rozsah, cenu a dostupný termín.','The provider will confirm the scope, price and date in advance.'));
+  if(en&&name==='stehovani')html=html.replace('data-service-link="clearance">Property clearance</a>','data-service-link="clearance">Clearance</a>');
   if(name==='home'){
    const cards=card('./stehovani.html','hero',t('Stěhování','Moving'),t('Byty, domy a nábytek','Homes and furniture'),t('Spočítat cenu','Estimate cost'),'moving')+
     card('./','clear',t('Vyklízení','Clearance'),t('Od sklepa po celý dům','From cellars to entire homes'),t('Spočítat cenu','Estimate cost'),'clearance')+
@@ -43,11 +53,12 @@ export async function compact(out){
      .replace('</head>','<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org','@type':'Service',name:title,serviceType:m?'Stěhování':'Vyklízení',areaServed:['Praha','Jihočeský kraj','Středočeský kraj'],url:m?'https://stehovani.zvladnem.to/stehovani':'https://vyklizeni.zvladnem.to/'})+'</script></head>');
    }
   }
-  await writeFile(file,html);
+  if(en&&name!=='privacy')html=html.replace('</main>','<p class="coverage-note">We accept enquiries from across the Czech Republic. We confirm availability and dates individually.</p></main>');
+  await writeFile(file,contacts(html,en));
  }
 }
 export function localPage(html){
- return html.replace('</head>','<link rel="stylesheet" href="/assets/compact.css"></head>').replace('<body>','<body class="compact-local">');
+ return contacts(html.replace('</head>','<link rel="stylesheet" href="/assets/compact.css"></head>').replace('<body>','<body class="compact-local">'),false,true);
 }
 export function localModel(move){
  const sample=samples([move],false);

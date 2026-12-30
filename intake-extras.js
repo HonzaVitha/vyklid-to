@@ -29,10 +29,10 @@ export function photoPicker(anchor,onChange,forEstimate=false,maxPhotos=2){
  const label=element('label',tr('Přidat fotografie (max. ','Add photos (max. ')+maxPhotos+')');
  const input=document.createElement('input');input.type='file';input.accept='image/jpeg,image/png,image/webp';input.multiple=true;input.setAttribute('aria-describedby','photo-guide');label.append(input);
  const guide=element('p',tr('JPG, PNG nebo WebP do 12 MB za kus. Obrázky zmenšíme a odstraníme původní metadata. Nepřikládejte doklady, obličeje ani citlivé údaje. Fotografie odešleme pouze s poptávkou provozovateli.','JPG, PNG or WebP up to 12 MB each. We resize images and remove original metadata. Do not include identity documents, faces or sensitive information. Photos are sent only with your enquiry to the operator.'),'small');guide.id='photo-guide';
- const message=element('p',null,'small');message.setAttribute('role','status');
+ const message=element('p',null,'small');message.id='photo-status';message.setAttribute('role','status');
  const previews=element('div',null,'photo-previews');let photos=[],busy=false,generation=0;
  const counter=element('p',null,'small');counter.setAttribute('aria-live','polite');
- function render(){counter.textContent=photos.length+' / '+maxPhotos+' '+tr('fotografií','photos');previews.replaceChildren();photos.forEach((value,i)=>{const tile=element('div',null,'photo-tile'),img=document.createElement('img');img.src='data:image/jpeg;base64,'+value;img.alt=tr('Fotografie ','Photo ')+(i+1);tile.append(img,button(tr('Odebrat ','Remove ')+(i+1),()=>{if(busy)return;photos.splice(i,1);render();onChange();}));previews.append(tile);});}
+ function render(){counter.textContent=photos.length+' / '+maxPhotos+' '+tr('fotografií','photos');previews.replaceChildren();photos.forEach((value,i)=>{const tile=element('div',null,'photo-tile'),img=document.createElement('img');img.src='data:image/jpeg;base64,'+value;img.alt=tr('Fotografie ','Photo ')+(i+1);tile.append(img,button(tr('Odebrat ','Remove ')+(i+1),()=>{if(busy)return;photos.splice(i,1);message.textContent='';render();onChange();}));previews.append(tile);});}
  const clear=button(tr('Odebrat všechny','Remove all'),()=>{generation++;busy=false;photos=[];input.value='';input.disabled=false;message.textContent='';render();onChange();});
  input.addEventListener('change',async()=>{
   const files=Array.from(input.files||[]);if(!files.length)return;
@@ -46,7 +46,7 @@ export function photoPicker(anchor,onChange,forEstimate=false,maxPhotos=2){
  });
  if(forEstimate)guide.textContent=tr('JPG, PNG nebo WebP do 12 MB za kus. Obrázky zmenšíme a odstraníme původní metadata. Nepřikládejte doklady, obličeje ani citlivé údaje. Pro analýzu potřebujeme váš samostatný souhlas.','JPG, PNG or WebP up to 12 MB each. We resize images and remove original metadata. Do not include identity documents, faces or sensitive information. Analysis requires your separate consent.');
  section.append(legend,guide,label,counter,message,previews,clear);render();anchor.after(section);
- return {section,get photos(){return photos.slice()},get busy(){return busy},clear(){generation++;photos=[];busy=false;input.value='';section.remove();}};
+ return {section,input,get canCollapse(){return !busy&&!photos.length&&!message.textContent},get photos(){return photos.slice()},get busy(){return busy},clear(){generation++;photos=[];busy=false;input.value='';section.remove();}};
 }
 async function request(path,data,signal){
  const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,mapy_requested:true,language}),signal});

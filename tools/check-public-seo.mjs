@@ -11,13 +11,15 @@ for(const host of SEO_HOSTS)for(const addr of sitemapUrls(host,env)){
  const url=new URL(addr);
  const path=url.pathname.replace(/\/$/,host==='zvladnem.to'?'/home':'/index');
  const html=readFileSync('backend/public'+path+'.html','utf8');
+ assert.ok(html.includes('class="call-link" href="tel:+420607952811"'),addr);
+ assert.ok(html.includes('href="mailto:poptavky.nakup@gmail.com"')&&!html.includes('mailto:info@zvladnem.to'),addr);
+ assert.ok(html.includes(path.startsWith('/en/')?'We accept enquiries from across the Czech Republic.':'Poptávky přijímáme z celé ČR.'),addr);
  const raw=new Response(html,{headers:{'Content-Type':'text/html'}});
  const res=await seoAssetResponse(raw,new Headers(raw.headers),new Request(url),url,env);
  assert.equal(res.headers.get('x-robots-tag'),'index, follow',addr);
  assert.ok((await res.text()).includes('rel="canonical" href="'+addr+'"'),addr);
  if(path.includes('/lokalni/')){
   assert.ok(hub.includes('href="'+addr+'"'));
-  assert.ok(html.includes('Máme spolehlivé firmy po celé ČR.'));
   assert.equal(JSON.parse(html.match(/ld\+json">(.*?)<\/script>/)[1]).url,addr);
  }
  seen.add(addr);

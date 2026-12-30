@@ -1,4 +1,5 @@
-import {retainPhotos,retentionMode} from '../backend/photo-retention.mjs';
+import {indexNowKeys} from "../backend/seo.mjs";
+import {retainPhotos,retentionMode} from "../backend/photo-retention.mjs";
 import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,statSync,chmodSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -65,6 +66,7 @@ async function smoke(after,seo=false,compact=false){
     const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(15000)}),body=await r.text();
     if(compact){
      check(body.includes('/assets/compact.css')&&(body.match(/<h1[ >]/g)||[]).length===1,'Missing compact design '+url);
+     check(body.includes('href="tel:+420607952811"')&&body.includes('href="mailto:poptavky.nakup@gmail.com"')&&body.includes('property="og:image"'),'Contact or sharing metadata missing '+url);
      if(url.includes('/lokalni/'))check(body.includes('class="local-photo"')&&body.includes('data-model=')&&body.includes('models.js')&&body.includes('application/ld+json'),'Local content missing '+url);
     }
     check(r.status===200&&r.headers.get('x-robots-tag')==='index, follow'&&body.includes('rel="canonical" href="'+url+'"')&&body.includes('content="index,follow"'),'SEO check failed '+url);
@@ -113,6 +115,22 @@ async function verifyPublic(list){
   }
  }
  for(const host of hosts)check(isDeepStrictEqual(await getList(host),list),'Live pricing differs from pre-deploy revision.');
+ for(const host of hosts){
+  const rules=await (await get(host+'/robots.txt')).text();
+  check(rules.includes('Allow: /api/pricing?v=2$')&&rules.includes('Disallow: /\n')&&!rules.includes('Allow: /api/\n'),'Unexpected pricing policy');
+  for(const lang of ['','/en']){
+   const miss=await get(host+lang+'/test-404-zv3012',{redirect:'manual'}),html=await miss.text();
+   check(miss.status===404&&html.includes('noindex')&&html.includes('stehovani#rozsah')&&html.includes('/#kalkulace'),'Missing 404 links '+host+lang);
+  }
+  const enPath=host===hosts[2]?'/en/stehovani':'/en/',en=await (await get(host+enPath)).text();
+  check(en.includes('hreflang="cs"')&&en.includes('hreflang="en"')&&en.includes('hreflang="x-default"'),'Missing alternates '+host);
+  if(host===hosts[0])check(en.includes('/en/stehovani?firma=1#rozsah')&&en.includes('/en/?firma=1#kalkulace'),'Incorrect business links');
+  const privacy=await get(host+'/en/privacy.html');
+  check(privacy.ok&&(await privacy.text()).includes('Version 30 December 2026 (v5).'),'EN privacy unavailable '+host);
+  const proofKey=indexNowKeys[new URL(host).hostname],proof=await get(host+'/'+proofKey+'.txt',{redirect:'manual'});
+  console.log('IndexNow proof '+host+' HTTP '+proof.status+' exact='+(await proof.text()===proofKey));
+  console.log('Live TEST 404 CZ/EN, contacts, pricing robots, languages and EN privacy OK '+host);
+ }
  const privateRes=await get(hosts[0]+'/api/portal/pricing',{redirect:'manual'});check([302,303,307,401,403].includes(privateRes.status),'Pricing admin must be protected.');await privateRes.body?.cancel();
  const {chromium}=createRequire(import.meta.url)('playwright'),browser=await chromium.launch({headless:true});
  try {
@@ -144,7 +162,12 @@ async function verifyPublic(list){
       check((await p.locator('.route-stop input').inputValue()).includes('37001'),'Stop selection failed');
       await p.locator('.route-remove').click();
      }else check(!await p.locator('#carry').isVisible()&&!await p.locator('#locality').isVisible(),'Duplicate location fields');
-     await p.getByRole('button',{name:'Kalkulace z fotografií',exact:true}).click();
+     const photoToggle=p.getByRole('button',{name:'Kalkulace z fotografií',exact:true});
+     check(await photoToggle.getAttribute('aria-expanded')==='false'&&await p.locator('#photo-picker').isHidden(),'Unexpected open photo picker');
+     if(!moving)check((await p.locator('#clearance-plan').textContent()).includes('k autu do 10 m'),'Missing carry assumption');
+     await photoToggle.click();
+     await p.locator('#photo-picker input[type=file]').waitFor({state:'visible',timeout:12000});
+     check(await p.locator('.photo-quote-toggle').getAttribute('aria-expanded')==='true','Photo picker did not expand');
      check(await p.locator('#manual-photo-mode').isChecked(),'Photo mode not enabled');
      await p.locator('#photo-picker input[type=file]').setInputFiles({name:'TEST.webp',mimeType:'image/webp',buffer:readFileSync(resolve(path,'van.webp'))});
      await p.locator('.photo-previews img').first().waitFor({state:'visible',timeout:12000});
@@ -165,6 +188,8 @@ async function verifyPublic(list){
     await page.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
     const wanted=expected.min_czk+'–'+expected.max_czk;
     await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:15000});
+    const call=page.locator('a.estimate-call[href="tel:+420607952811"]');
+    check(await call.count()===1&&await call.isVisible(),'Missing estimate phone');
     if(x.service==='moving')check(await page.locator('#result a.moving-share-secondary[href^="mailto:"]').textContent({timeout:3500})==='Poslat kalkulaci e-mailem','Empty mail link');
     if(x===quoteCases[4].x){
      const floor=list.config.moving.minimum;

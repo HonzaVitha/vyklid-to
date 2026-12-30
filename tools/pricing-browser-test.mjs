@@ -39,18 +39,6 @@ try{
    assert.equal(await page.locator('[data-model]').first().textContent(),'Price on request');
   }finally{await page.close()}
  }
- const admin=await browser.newPage({viewport:{width:375,height:812}}),small=await browser.newPage(),large=await browser.newPage(),clear=await browser.newPage();
- const errors=[];for(const p of [admin,small,large,clear])p.on('pageerror',e=>errors.push(e.message));
- await admin.goto(origin+'/staff#pricing');await admin.getByRole('heading',{name:'Ceník kalkulaček'}).waitFor();
- assert.equal(await admin.getByLabel('Dodávka (Kč/km)',{exact:true}).inputValue(),'17');
- assert.equal(await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).inputValue(),'25');
- assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile admin overflow');
- assert.equal(await admin.getByLabel('Práce dvou pracovníků (Kč/h)',{exact:true}).inputValue(),'1400');
- assert.equal(await admin.getByLabel('Práce dvou pracovníků při vyklízení (Kč/h)',{exact:true}).inputValue(),'1200');
- assert.equal(await admin.getByLabel('Byty a domy · objemový tarif před slevou (Kč/m³)',{exact:true}).inputValue(),'776.6667');
- await small.goto(movingUrl(2));await large.goto(movingUrl(3));await clear.goto(origin+'/');
- await clear.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
- await clear.locator('.option[data-type=flat]').click();
  // TEST a suggestion must be explicitly selected. Typing, blur and plain Enter
  // leave the address and postcode alone, even when several numbers match.
  const demo=await browser.newPage({viewport:{width:375,height:812}});
@@ -82,6 +70,18 @@ try{
   await first.click();
   assert.equal(await demo.locator('[name=from]').inputValue(),'Vinohradská 1409/12, Vinohrady, Praha 2, 12000');
  }finally{await demo.close()}
+ const admin=await browser.newPage({viewport:{width:375,height:812}}),small=await browser.newPage(),large=await browser.newPage(),clear=await browser.newPage();
+ const errors=[];for(const p of [admin,small,large,clear])p.on('pageerror',e=>errors.push(e.message));
+ await admin.goto(origin+'/staff#pricing');await admin.getByRole('heading',{name:'Ceník kalkulaček'}).waitFor();
+ assert.equal(await admin.getByLabel('Dodávka (Kč/km)',{exact:true}).inputValue(),'17');
+ assert.equal(await admin.getByLabel('Velké auto (Kč/km)',{exact:true}).inputValue(),'25');
+ assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile admin overflow');
+ assert.equal(await admin.getByLabel('Práce dvou pracovníků (Kč/h)',{exact:true}).inputValue(),'1400');
+ assert.equal(await admin.getByLabel('Práce dvou pracovníků při vyklízení (Kč/h)',{exact:true}).inputValue(),'1200');
+ assert.equal(await admin.getByLabel('Byty a domy · objemový tarif před slevou (Kč/m³)',{exact:true}).inputValue(),'776.6667');
+ await small.goto(movingUrl(2));await large.goto(movingUrl(3));await clear.goto(origin+'/');
+ await clear.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
+ await clear.locator('.option[data-type=flat]').click();
  for(const input of [clear.locator('#note'),small.locator('[name=note]')]){
   assert.ok(await input.isVisible());assert.ok(await input.isEnabled());
   assert.equal(await input.getAttribute('required'),null);
@@ -143,6 +143,11 @@ try{
  for(const p of [small,large,clear])await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
  for(const [page,selector,wanted] of [[small,'#result','6100–8800'],[large,'#result','7800–11200'],[clear,'#price','18600–25800']]){
   await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:20000});
+ }
+ for(const p of [small,clear]){
+  const phone=p.locator('a.estimate-call[href="tel:+420607952811"]');
+  assert.equal(await phone.count(),1);
+  assert.equal(await phone.textContent(),'Zavolat +420 607 952 811');
  }
  assert.equal(await small.locator('#result a.moving-share-secondary[href^="mailto:"]').textContent({timeout:5000}),'Poslat kalkulaci e-mailem');
  await small.waitForFunction(()=>document.querySelector('#room-time')?.textContent.includes('1,5 h'));
