@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import worker,{PRIVACY_VERSION} from './worker.mjs';
-import {deliverVouchers,makeVoucherCode} from './lead-vouchers.mjs';
+import {deliverVouchers,makeVoucherCode,matchVoucher} from './lead-vouchers.mjs';
 import {portal} from './portal.mjs';
 import {guardKey} from './intake-guard.mjs';
 
@@ -38,7 +38,7 @@ test('TEST voucher capture atomic, guarded, normalized, no marketing opt-in, ded
  assert.equal(lead.email,'test@example.test');assert.equal(lead.verified_at,null);assert.equal(lead.consent_confirmed_at,null);
  const mail=[];await deliverVouchers(env,async(_url,opts)=>{mail.push(JSON.parse(opts.body));return Response.json({id:'simulated-provider'})});
  await deliverVouchers(env,async()=>assert.fail('duplicate email'));
- assert.equal(mail.length,1);assert.match(mail[0].text,/Platnost do/);assert.match(mail[0].text,/https:\/\/vyklizeni\.zvladnem\.to\/#voucher=ZV-/);
+ assert.equal(mail.length,1);assert.match(mail[0].text,/DEKUJEME10/);assert.match(mail[0].html,/>DEKUJEME10</);assert.match(mail[0].text,/Platnost do/);assert.match(mail[0].text,/https:\/\/vyklizeni\.zvladnem\.to\/#voucher=ZV-/);
  const code=await makeVoucherCode(env,lead.id);
  assert.ok(mail[0].text.includes(code));
  assert.equal((await send(env,'/api/voucher/confirm',{code,service:'clearance',marketing_confirm:true})).status,200);
@@ -86,8 +86,15 @@ test('TEST manual photo quotes preserve voucher reservation, no automatic price,
   const env={...base,PHOTOS_ENABLED:'true',PHOTO_ESTIMATE_ENABLED:'false'};
   await send(env,'/api/voucher/request',contact(await session(sql,env),{service}));
   const row=sql.prepare('SELECT * FROM lead_email_contacts').get(),code=await makeVoucherCode(env,row.id);
+  const shared='dekujeme10';
+  assert.equal((await send(env,'/api/voucher/confirm',{code:shared,service,marketing_confirm:true})).status,400);
+  assert.equal((await send(env,'/api/voucher/revoke',{code:shared,service})).status,400);
+  assert.equal(await matchVoucher(env,shared,row.email,service),null);
+  assert.equal((await send(env,'/api/voucher/confirm',{code,service})).status,200);
+  assert.equal(await matchVoucher(env,shared,'wrong@example.test',service),null);
+  assert.equal(await matchVoucher(env,shared,row.email,service==='moving'?'clearance':'moving'),null);
   const moving=service==='moving';
-  const x={service:moving?'moving':'flat',manual_photo_quote:true,photos:Array(10).fill(TEST_JPEG),...(moving?{from:{floor:0,lift:0},to:{floor:1,lift:1},km:30,from_address:'TEST Třeboň',to_address:'TEST ČB'}:{floor:3,elevator:'small',carry:1,address:'TEST Třeboň'}),locality:'trebon',postcode:'37901',name:'TEST photo voucher',phone:'+420000000001',email:row.email,timing:'flexible',note:'TEST',privacy_ack:true,privacy_version:PRIVACY_VERSION,request_key:crypto.randomUUID(),guard_token:await session(sql,env),voucher_code:code};
+  const x={service:moving?'moving':'flat',manual_photo_quote:true,photos:Array(10).fill(TEST_JPEG),...(moving?{from:{floor:0,lift:0},to:{floor:1,lift:1},km:30,from_address:'TEST Třeboň',to_address:'TEST ČB'}:{floor:3,elevator:'small',carry:1,address:'TEST Třeboň'}),locality:'trebon',postcode:'37901',name:'TEST photo voucher',phone:'+420000000001',email:row.email,timing:'flexible',note:'TEST',privacy_ack:true,privacy_version:PRIVACY_VERSION,request_key:crypto.randomUUID(),guard_token:await session(sql,env),voucher_code:shared};
   const saved=await send(env,'/api/inquiries',x);assert.equal(saved.status,201,await saved.clone().text());const id=(await saved.json()).inquiry_id;
   assert.equal(sql.prepare('SELECT voucher_inquiry_id FROM lead_email_contacts').get().voucher_inquiry_id,id);
   assert.equal(count(sql,'partner_jobs'),0);assert.equal(count(sql,'inquiry_photos'),10);

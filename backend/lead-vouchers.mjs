@@ -29,6 +29,11 @@ async function codeRow(env,code){
  return env.DB.prepare("SELECT * FROM lead_email_contacts WHERE id=? AND review_state='clear' AND voucher_issued_at IS NOT NULL").bind(id).first();
 }
 export async function matchVoucher(env,code,email,service){
+ if(vouchersReady(env)&&typeof code==='string'&&code.trim().toUpperCase()==='DEKUJEME10'){
+  const address=normalizedEmail(email);
+  if(!address)return null;
+  return env.DB.prepare("SELECT * FROM lead_email_contacts WHERE email=? AND service=? AND verified_at IS NOT NULL AND review_state='clear' AND voucher_issued_at IS NOT NULL").bind(address,serviceFor(service)).first();
+ }
  const row=await codeRow(env,code);
  return row&&row.email===normalizedEmail(email)&&row.service===serviceFor(service)?row:null;
 }
@@ -108,8 +113,8 @@ export async function deliverVouchers(env,fetcher=fetch){
   const subject=(row.is_test?'TEST – ':'')+(en?'Your Zvládnem.to 10% voucher':'Váš poukaz na 10% slevu – Zvládnem.to');
   const minimumNote=row.service==='moving'?(en?' The minimum moving charge applies after the discount.':' I po slevě platí minimální cena stěhování podle ceníku.'):'';
   const body=(en
-   ?'Your requested voucher code: '+code+'\nValid until '+expires+' (Prague time).\nConfirm or use the code on your first eligible enquiry: '+base+'#voucher='+encodeURIComponent(code)+'\n10% off the individually agreed ordinary price of your first eligible job, one voucher per email, cannot be combined. Send the enquiry before expiry; the job may take place later. Availability and final price are confirmed individually. The voucher is independent of marketing consent.'+minimumNote+'\nPrivacy information: https://zvladnem.to/en/privacy.html'
-   :'Váš vyžádaný slevový kód: '+code+'\nPlatnost do '+expires+' (čas Praha).\nPotvrďte poukaz nebo využijte kód u první způsobilé poptávky: '+base+'#voucher='+encodeURIComponent(code)+'\nSleva 10 % ze skutečné běžné individuálně dohodnuté ceny první způsobilé zakázky, jeden poukaz na e-mail, nelze kombinovat. Poptávku odešlete před koncem platnosti; realizace může být později. Dostupnost a konečnou cenu potvrdíme individuálně. Poukaz není podmíněn marketingovým souhlasem.'+minimumNote+'\nInformace o soukromí: https://zvladnem.to/privacy.html')+(en?'\n\nThank you. The Zvládnem.to team':'\n\nDěkujeme. Tým Zvládnem.to')+'\nJan Vitha · IČO 88542190\n'+env.OPERATOR_EMAIL;
+   ?'Your requested voucher code: '+'DEKUJEME10'+'\nValid until '+expires+' (Prague time).\nOpen the calculator and confirm your voucher using the same email: '+base+'#voucher='+encodeURIComponent(code)+'\n10% off the individually agreed ordinary price of your first eligible job, one voucher per email, cannot be combined. Send the enquiry before expiry; the job may take place later. Availability and final price are confirmed individually. The voucher is independent of marketing consent.'+minimumNote+'\nPrivacy information: https://zvladnem.to/en/privacy.html'
+   :'Váš vyžádaný slevový kód: '+'DEKUJEME10'+'\nPlatnost do '+expires+' (čas Praha).\nV kalkulačce potvrďte poukaz a použijte stejný e-mail: '+base+'#voucher='+encodeURIComponent(code)+'\nSleva 10 % ze skutečné běžné individuálně dohodnuté ceny první způsobilé zakázky, jeden poukaz na e-mail, nelze kombinovat. Poptávku odešlete před koncem platnosti; realizace může být později. Dostupnost a konečnou cenu potvrdíme individuálně. Poukaz není podmíněn marketingovým souhlasem.'+minimumNote+'\nInformace o soukromí: https://zvladnem.to/privacy.html')+(en?'\n\nThank you. The Zvládnem.to team':'\n\nDěkujeme. Tým Zvládnem.to')+'\nJan Vitha · IČO 88542190\n'+env.OPERATOR_EMAIL;
   try{
    const res=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':'voucher/'+row.lead_id},body:JSON.stringify({from:env.MAIL_FROM.replace(/^Vyřešíme\.to(?=\s*<)/,'Zvládnem.to'),to:[row.email],reply_to:env.OPERATOR_EMAIL,subject,text:body,html:voucherHtml(en,row.service==='moving',code,expires,base,minimumNote)}),signal:AbortSignal.timeout(15000)});
    const r=await res.json().catch(()=>null);

@@ -15,6 +15,6 @@ for(const lang of ['cs','en']){
  });
  test('voucher: expiry, code, CTA and signature '+lang,()=>{
   const html=voucherHtml(lang==='en',true,'ZV-TEST','01.01.2027','https://stehovani.zvladnem.to/','');
-  for(const x of ['01.01.2027','href="https://stehovani.zvladnem.to/#voucher=ZV-TEST"','>ZV-TEST<','mail-logo.png',lang==='en'?'The Zvládnem.to team':'Tým Zvládnem.to'])assert.ok(html.includes(x),x);
+  for(const x of ['01.01.2027','href="https://stehovani.zvladnem.to/#voucher=ZV-TEST"','>DEKUJEME10<','mail-logo.png',lang==='en'?'The Zvládnem.to team':'Tým Zvládnem.to'])assert.ok(html.includes(x),x);
  });
 }
