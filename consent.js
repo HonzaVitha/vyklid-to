@@ -69,8 +69,21 @@ function stopGoogle(){
  if(!publicPage())return;
  window['ga-disable-'+GA]=true;
  clearTimeout(expiry);
- if(!document.cookie.split(';').some(v=>v.trim().startsWith('_ga')))return;
- for(const key of ['_ga','_ga_'+GA.slice(2)])document.cookie=key+'=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+ // Expire host-only and Domain cookies (distinct even for the same host).
+ const clear=()=>{
+  if(!window['ga-disable-'+GA])return;
+  try{
+   for(const cookie of document.cookie.split(';')){
+    const name=cookie.trim().split('=')[0];
+    if(!/^_ga(?:_[A-Za-z0-9_-]+)?$/.test(name))continue;
+    for(const scope of new Set(['','; Domain='+location.hostname,'; Domain=zvladnem.to'])){
+     document.cookie=name+'=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax'+scope;
+    }
+   }
+  }catch{}
+ };
+ clear();
+ if(started){setTimeout(clear,100);setTimeout(clear,600);}
 }
 function syncGoogle(){
  if(!publicPage())return;
@@ -93,7 +106,7 @@ function measure(name,service){
    const test=new URLSearchParams(location.search).get('ga_test')==='1';
    const page=canonical&&new URL(canonical).origin===location.origin?new URL(canonical).pathname:location.pathname;
    tag('config',GA,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,
-    cookie_domain:'none',cookie_expires:MAX_AGE/1000,cookie_update:false,cookie_flags:'SameSite=Lax;Secure',
+    cookie_domain:location.hostname,cookie_expires:MAX_AGE/1000,cookie_update:false,cookie_flags:'SameSite=Lax;Secure',
     page_location:location.origin+page,page_referrer:'',page_title:(test?'TEST | ':'')+'Zvládnem.to | '+pageService(),ignore_referrer:true,
     ...(test?{debug_mode:true,campaign_source:'TEST',campaign_medium:'test'}:currentSource()==='direct'?{}:{campaign_source:currentSource(),campaign_medium:({paid:'cpc',google:'organic',seznam:'organic',bing:'organic',social:'social'})[currentSource()]||'referral'})});
    const script=document.createElement('script');script.async=true;script.referrerPolicy='no-referrer';

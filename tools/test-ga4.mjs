@@ -33,6 +33,7 @@ export async function verifyGA(local=false){
  await prompt.getByText('Pouze nezbytné',{exact:true}).click();
  await p.reload();await p.waitForTimeout(700);assert.equal(await prompt.count(),0);
  assert.equal(tags.length+hits.length+(await cookies()).length+metrics.length,0);
+ console.log('TEST '+host+' no measurement before consent or on reject/reload');
  await settings.click();
  await p.locator('dialog.privacy-dialog .privacy-accept').click();
  await p.waitForFunction(()=>document.cookie.includes('_ga='),null,{timeout:12000});
@@ -44,9 +45,12 @@ export async function verifyGA(local=false){
  if(!local){
    for(let i=0;i<20&&!responses.length;i++)await p.waitForTimeout(250);
    console.log('TEST GA response codes '+host+' '+responses.join(','));
+   assert(responses.some(code=>code>=200&&code<300),'No successful GA response '+host);
   }
   await settings.click();await p.locator('dialog.privacy-dialog').getByText('Pouze nezbytné',{exact:true}).click();
- assert.equal((await cookies()).length,0);
+ for(let i=0;i<10&&(await cookies()).length;i++)await p.waitForTimeout(100);
+ const left=await cookies();
+ assert.equal(left.length,0,'TEST '+host+' residual names only '+left.map(c=>c.name+' @ '+c.domain+c.path).join(','));
  const before=hits.length;
  await p.reload();await p.waitForTimeout(650);
  assert.equal(tags.length,1);assert.equal(hits.length,before);assert.equal((await cookies()).length,0);
