@@ -26,6 +26,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: TEST responsive protected staff UI at 320–1280 px (synthetic records only)
         run: node tools/staff-mobile-browser-test.mjs
+      - name: TEST partner profile, activation, contract and identity updates (synthetic)
+        run: node tools/partner-profile-browser-test.mjs
       - name: TEST photo estimates through both real UI forms (isolated SQLite, simulated providers)
         run: node tools/photo-browser-test.mjs
       - name: TEST 5+5 voucher captures and confirmations (isolated SQLite, simulated mail)

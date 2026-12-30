@@ -41,6 +41,7 @@ test('TEST voucher capture atomic, guarded, normalized, no marketing opt-in, ded
  assert.equal(mail.length,1);assert.match(mail[0].text,/DEKUJEME10/);assert.match(mail[0].html,/>DEKUJEME10</);assert.match(mail[0].text,/Platnost do/);assert.match(mail[0].text,/https:\/\/vyklizeni\.zvladnem\.to\/#voucher=ZV-/);
  const code=await makeVoucherCode(env,lead.id);
  assert.ok(mail[0].text.includes(code));
+ for(const part of [mail[0].text,mail[0].html])assert.match(part,/Samotný kód nestačí/);
  assert.equal((await send(env,'/api/voucher/confirm',{code,service:'clearance',marketing_confirm:true})).status,200);
  assert.equal(sql.prepare('SELECT consent_confirmed_at FROM lead_email_contacts').get().consent_confirmed_at,null);
  assert.ok(sql.prepare('SELECT verified_at FROM lead_email_contacts').get().verified_at);
@@ -61,6 +62,12 @@ test('TEST voucher applies only to matching inquiry, one reservation and discoun
  await send(env,'/api/voucher/request',contact(await session(sql,env)));
  const row=sql.prepare('SELECT * FROM lead_email_contacts').get(),code=await makeVoucherCode(env,row.id);
  const x={service:'flat',size:15,fill:1,floor:3,elevator:'small',carry:1,locality:'trebon',address:'TEST ulice 1, Třeboň',postcode:'37901',name:'TEST 01',phone:'+420 000 000 001',email:row.email,timing:'flexible',note:'TEST',privacy_ack:true,privacy_version:PRIVACY_VERSION,request_key:crypto.randomUUID(),guard_token:await session(sql,env),voucher_code:code};
+ for(const language of ['cs','en']){
+  const invalid=await send(env,'/api/inquiries',{...x,language,voucher_code:'DEKUJEME10'});
+  assert.equal(invalid.status,400);
+  assert.match((await invalid.json()).error,language==='en'?/Confirm voucher/:/Potvrdit poukaz/);
+  assert.equal(count(sql,'inquiries'),0);
+ }
  assert.equal((await send(env,'/api/inquiries',{...x,email:'wrong@example.test'})).status,400);
  const saved=await send(env,'/api/inquiries',x);assert.equal(saved.status,201,await saved.clone().text());const id=(await saved.json()).inquiry_id;
  assert.equal(sql.prepare('SELECT voucher_inquiry_id FROM lead_email_contacts').get().voucher_inquiry_id,id);

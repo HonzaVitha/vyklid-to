@@ -1,8 +1,18 @@
-// GitHub Pages serves the old test address but cannot process inquiries.
-// Preserve the requested page, calculator parameters and section on the live Worker.
+// GitHub Pages is a legacy entry. Only route to fixed first-party hosts.
 if(location.hostname==='honzavitha.github.io'&&location.pathname.startsWith('/vyklid-to/')){
- const path=location.pathname.slice('/vyklid-to'.length);
- location.replace('https://vyresime-to-preprod.honzavitha.workers.dev'+path+location.search+location.hash);
+ const path=location.pathname.slice('/vyklid-to'.length).replace(/\.html$/,'');
+ const locale=/^\/en(?:\/|$)/.test(path)?'/en':'';
+ const page=path.slice(locale.length)||'/';
+ const local=/^\/lokalni\/(vyklizeni|stehovani)\/[a-z0-9-]+$/.exec(page);
+ const root=page==='/'||page==='/index';
+ const clearance=root&&(page==='/index'||location.hash==='#kalkulace'||location.hash.startsWith('#voucher=')||
+  ['service','size','fill','floor','lift','carry','firma','locality'].some(key=>new URL(location.href).searchParams.has(key)));
+ let target='https://zvladnem.to'+locale+'/';
+ if(local)target='https://'+local[1]+'.zvladnem.to'+page;
+ else if(page==='/stehovani'||(root&&location.hash==='#rozsah'))target='https://stehovani.zvladnem.to'+locale+'/stehovani';
+ else if(clearance)target='https://vyklizeni.zvladnem.to'+locale+'/';
+ else if(['/privacy','/jak-to-funguje','/lokality'].includes(page))target='https://zvladnem.to'+locale+page;
+ location.replace(target+location.search+location.hash);
 }
 
 // Keep cross-service navigation inside the same preview; switch hosts only on the owned domain.

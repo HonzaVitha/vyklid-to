@@ -1,9 +1,10 @@
 import {estimate,getPriceList,watchPricing} from './pricing.js';
+import {translate as t} from './i18n.js';
 const nodes=document.querySelectorAll('[data-model]');
 function update(){
  const list=getPriceList();
  for(const node of nodes){
-  node.textContent='Cena na dotaz';
+  node.textContent=t('Cena na dotaz');
   if(!list)continue;
   const rooms=Number(node.dataset.model),entry={floor:0,lift:0};
   try{

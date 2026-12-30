@@ -54,3 +54,22 @@ test('hub page view is excluded from legacy v2 and uses distinct v3 category',()
  assert.equal(eventPayload('page_view','hub',null,{analytics:true},{analytics:true}),null);
  assert.equal(eventPayload('page_view','hub',null,{analytics:true},{analytics:true,policy:'2026-12-29-first-party-v3'}).service,'hub');
 });
+test('TEST legacy Pages uses the live hub, canonical service and local URLs',()=>{
+ const script=readFileSync(new URL('../hosting.js',import.meta.url),'utf8');
+ for(const [suffix,expected] of [
+  ['/?utm_source=old','https://zvladnem.to/?utm_source=old'],
+  ['/en/home.html','https://zvladnem.to/en/'],
+  ['/index.html?size=15#kalkulace','https://vyklizeni.zvladnem.to/?size=15#kalkulace'],
+  ['/en/?service=flat','https://vyklizeni.zvladnem.to/en/?service=flat'],
+  ['/stehovani.html?rooms=3#rozsah','https://stehovani.zvladnem.to/stehovani?rooms=3#rozsah'],
+  ['/en/stehovani.html','https://stehovani.zvladnem.to/en/stehovani'],
+  ['/lokalni/vyklizeni/trebon.html','https://vyklizeni.zvladnem.to/lokalni/vyklizeni/trebon'],
+  ['//other.example','https://zvladnem.to/'],
+  ['/staff','https://zvladnem.to/']
+ ]){
+  const location=new URL('https://honzavitha.github.io/vyklid-to'+suffix);
+  let redirect;location.replace=url=>{redirect=url};
+  vm.runInNewContext(script,{URL,location,document:{querySelectorAll:()=>[]}});
+  assert.equal(redirect,expected);
+ }
+});

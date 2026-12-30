@@ -82,9 +82,16 @@ async function scenario(i){
    const code=await makeVoucherCode(env,lead.id);
    await p.goto(url+'#voucher='+encodeURIComponent(code));await p.reload();
    const panel=p.locator('.voucher-confirm');await panel.waitFor();
+   assert.equal(await p.locator('#voucher-code').inputValue(),'');
+   assert.match(await p.locator('#voucher-hint').textContent(),en?/Confirm voucher/:/Potvrdit poukaz/);
+   assert.equal(sql.prepare('SELECT verified_at FROM lead_email_contacts WHERE email=?').get(email).verified_at,null);
+   assert.equal(new URL(p.url()).hash,'');
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
    if(i%2===1)await panel.locator('input[type=checkbox]').check();
    const [confirmed]=await Promise.all([p.waitForResponse(r=>r.url()===origin+'/api/voucher/confirm'),panel.locator('button.cta').click()]);
-   assert.equal(confirmed.status(),200);assert.equal(await p.locator('#voucher-code').inputValue(),'DEKUJEME10');
+   assert.equal(confirmed.status(),200);
+   await panel.getByText(en?'Voucher confirmed.':'Poukaz potvrzen.',{exact:false}).waitFor();
+   assert.equal(await p.locator('#voucher-code').inputValue(),'DEKUJEME10');
    assert.ok(sql.prepare('SELECT verified_at FROM lead_email_contacts WHERE email=?').get(email).verified_at);
   }
   console.log('PASS TEST '+service+' '+(mobile?'mobile':'desktop')+' '+(en?'EN':'CZ'));

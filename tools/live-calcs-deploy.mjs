@@ -1,3 +1,4 @@
+import {retainPhotos} from '../backend/photo-retention.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,statSync,chmodSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -85,7 +86,7 @@ const quoteCases=[
 const get=(url,options={})=>fetch(url,{cache:'no-store',signal:AbortSignal.timeout(20000),...options});
 const liveRevision=async()=>Number((await sql('SELECT COALESCE(MAX(revision),0) AS revision FROM price_lists'))[0]?.revision);
 async function getList(host,legacy=false){
- const r=await get(host+'/api/pricing',{redirect:'error'});check(r.ok&&/no-store/i.test(r.headers.get('cache-control')||'')&&!['HIT','STALE','UPDATING','EXPIRED','REVALIDATED'].includes((r.headers.get('cf-cache-status')||'').toUpperCase())&&Number(r.headers.get('age')||0)===0,'Public pricing response not fresh.');
+ const r=await get(host+'/api/pricing?v=2',{redirect:'error'});check(r.ok&&/no-store/i.test(r.headers.get('cache-control')||'')&&!['HIT','STALE','UPDATING','EXPIRED','REVALIDATED'].includes((r.headers.get('cf-cache-status')||'').toUpperCase())&&Number(r.headers.get('age')||0)===0,'Public pricing response not fresh.');
  const list=await r.json();check(Number.isSafeInteger(list.revision)&&list.revision>=0,'Invalid pricing revision.');
  return {revision:list.revision,config:legacy?list.config:validatePricing(list.config)};
 }
@@ -122,6 +123,13 @@ async function verifyPublic(list){
      check(await p.locator('#company-job').isChecked(),'Missing company mode '+url);
      await p.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
      const moving=url.includes('stehovani.'),field=p.locator(moving?'input[name=from]':'#address');
+     for(const [typed,exact] of [['Seifertova 10 Praha','2871/10'],['Vinohradská 12 Praha','1409/12'],['Korunní 5 Praha','716/5']]){
+      await field.fill(typed);
+      await p.waitForFunction(number=>document.querySelector('.adr-choice')?.textContent.includes(number+','),exact,{timeout:20000});
+      await field.press('Enter');
+      check(await field.inputValue()===typed,'Unselected address changed');
+     }
+     console.log('Live TEST three exact Prague addresses and Enter OK '+new URL(url).hostname);
      await field.fill('Masarykovo namesti Trebon');
      await p.locator('.adr-choice').first().click({timeout:20000});
      check((await field.inputValue()).includes('37901'),'Address selection failed');
@@ -154,6 +162,7 @@ async function verifyPublic(list){
     await page.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
     const wanted=expected.min_czk+'–'+expected.max_czk;
     await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:15000});
+    if(x.service==='moving')check(await page.locator('#result a.moving-share-secondary[href^="mailto:"]').textContent({timeout:3500})==='Poslat kalkulaci e-mailem','Empty mail link');
     if(x===quoteCases[4].x){
      const floor=list.config.moving.minimum;
      const low=Math.max(floor,Math.round(expected.min_czk*.9)),high=Math.max(floor,Math.round(expected.max_czk*.9));
@@ -188,6 +197,8 @@ try{
  check(applied.every(n=>files.includes(n))&&(!pending.length||(pending.join(',')===migration&&spawnSync('git',['log','-1','--format=%s'],{encoding:'utf8'}).stdout.includes('[partners-0108]'))),'Unexpected migration');
  check(applied.includes('0104_lead_marketing_delivery.sql')&&applied.includes('0106_price_lists.sql'),'Required prior deployment not finished.');
  priorList=await getList(hosts[0],true);
+ // Compare equivalent tariff documents during rollout without editing any stored revision.
+ if(Object.hasOwn(priorList.config.clearance,'targetAfterVoucher'))priorList.config=readStoredPricing(priorList.config);
  // Apply only the agreed revision-zero tariff. Never overwrite an admin edit.
  const previous=structuredClone(DEFAULT_PRICE_LIST);
  previous.config.moving.hourly=1200;
@@ -206,7 +217,7 @@ try{
  check(await active()===before,'Concurrent Worker change before deploy.');
  const latest=spawnSync('git',['ls-remote','origin','refs/heads/main'],{cwd:root,encoding:'utf8',timeout:20000});
  check(latest.status===0&&latest.stdout.trim().split(/\s+/)[0]===e.GITHUB_SHA,'Main advanced before deployment.');
- if(pending.length){
+ if(pending.length||spawnSync('git',['log','-1','--format=%s'],{encoding:'utf8'}).stdout.includes('[p0-safe]')){
  temp=mkdtempSync(resolve(tmpdir(),'zvladnem-partner-recovery-'));chmodSync(temp,0o700);
  const dump=resolve(temp,'production.sql');
  wrangler('Private D1 export',['d1','export','DB','--remote','--output',dump]);
@@ -224,13 +235,18 @@ try{
   check(integrity(),'restore integrity');
   const history=restored.prepare('SELECT name FROM d1_migrations ORDER BY id').all().map(row=>row.name);
   check(JSON.stringify(history)===JSON.stringify(applied),'restore migration history');
+  const audit=await retainPhotos({prepare:q=>({first:async()=>restored.prepare(q).get()})},'audit');
+  check(audit.removed===0&&Number.isSafeInteger(audit.ready)&&Number.isSafeInteger(audit.held),'invalid photo audit');
+  console.log('Restored DB photo audit over 30 days: ready='+audit.ready+' held='+audit.held+' removed='+audit.removed);
+  if(pending.length){
   const snapshot=tables.map(([table,key])=>hashTable(restored,table,key));
   restored.exec('BEGIN;\n'+readFileSync(resolve(root,'backend/migrations',migration),'utf8')+'\nCOMMIT;');
   check(integrity(),'migration integrity');
   check(JSON.stringify(snapshot)===JSON.stringify(tables.map(([table,key])=>hashTable(restored,table,key))),'migration changed existing data');
   check(restored.prepare('SELECT count(*) n FROM partner_logins').get().n===0&&restored.prepare('SELECT count(*) n FROM partner_links').get().n===0&&restored.prepare('SELECT count(*) n FROM partner_sessions').get().n===0,'new tables');
+  }
  }catch{throw Error('Private restore or migration rehearsal failed; production untouched (private data withheld).');}
- console.log('Production export restored in isolated SQLite: integrity, FK and exact history verified. Migration rehearsal preserved all inquiry, photo and outbox row counts AND hashes. Private snapshot not logged or uploaded.');
+ console.log('Production export restored in isolated SQLite: integrity, FK and exact history verified. Private snapshot not logged or uploaded.');
  check(await active()===before,'Concurrent Worker change before migration.');
  const currentHistory=(await sql('SELECT name FROM d1_migrations ORDER BY id')).map(r=>r.name);
  check(JSON.stringify(currentHistory)===JSON.stringify(applied),'Concurrent migration; no changes made.');
@@ -238,8 +254,10 @@ try{
  check(migrationHead.status===0&&migrationHead.stdout.trim().split(/\s+/)[0]===e.GITHUB_SHA,'Main advanced before deployment.');
 
  check(await liveRevision()===priorList.revision,'Concurrent pricing revision');
+ if(pending.length){
  wrangler('Apply approved partner profile schema 0108',['d1','migrations','apply','DB','--remote']);
  check(isDeepStrictEqual((await sql('SELECT name FROM d1_migrations ORDER BY id')).map(r=>r.name),[...applied,migration]),'Unexpected migration state');
+ }
  check(await active()===before,'Concurrent Worker');
  check(spawnSync('git',['ls-remote','origin','refs/heads/main'],{cwd:root,encoding:'utf8',timeout:20000}).stdout.trim().split(/\s+/)[0]===e.GITHUB_SHA,'Main advanced');
  }
