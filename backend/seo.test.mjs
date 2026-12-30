@@ -172,3 +172,82 @@ test('IndexNow proofs are host specific and unavailable in preview',async()=>{
   for(const other of SEO_HOSTS.filter(x=>x!==host))assert.equal((await request('https://'+other+path,envOpen)).status,404);
  }
 });
+
+test('TEST: exact pricing reads and host-specific IndexNow files are crawlable, no other API is allowed',async()=>{
+ for(const host of SEO_HOSTS){
+  const origin='https://'+host;
+  const rules=(await (await request(origin+'/robots.txt',envOpen)).text()).split('\n');
+  assert.deepEqual(rules.filter(x=>x.startsWith('Allow: /api')),['Allow: /api/pricing$','Allow: /api/pricing?v=2$']);
+  assert.ok(rules.indexOf('Allow: /'+indexNowKeys[host]+'.txt$')>0);
+  assert.ok(rules.indexOf('Allow: /'+indexNowKeys[host]+'.txt$')<10);
+  assert.ok(rules.includes('Disallow: /'));
+  assert.ok(!rules.some(x=>/^Allow: \/(?:partner|staff|admin)/.test(x)));
+  for(const path of ['/api/pricing','/api/pricing?v=2']){
+   const price=await request(origin+path,envOpen);
+   assert.equal(price.status,200);noindex(price);
+   assert.ok((await price.json()).config.moving);
+   const post=await request(origin+path,envOpen,{method:'POST'});
+   assert.equal(post.status,405);assert.equal(post.headers.get('Allow'),'GET');
+  }
+  const proof=await request(origin+'/'+indexNowKeys[host]+'.txt',envOpen,{method:'HEAD'});
+  assert.equal(proof.status,200);assert.equal(await proof.text(),'');
+  assert.match(proof.headers.get('Content-Type'),/^text\/plain/);
+ }
+});
+
+test('TEST: reciprocal Czech and English alternates, x-default and an existing public image',async()=>{
+ const pairs=[
+  ['https://zvladnem.to/','https://zvladnem.to/en/'],
+  ['https://zvladnem.to/jak-to-funguje','https://zvladnem.to/en/jak-to-funguje'],
+  ['https://stehovani.zvladnem.to/stehovani','https://stehovani.zvladnem.to/en/stehovani'],
+  ['https://vyklizeni.zvladnem.to/','https://vyklizeni.zvladnem.to/en/']
+ ];
+ for(const host of SEO_HOSTS)for(const url of sitemapUrls(host,envOpen)){
+  const html=await (await request(url,envOpen)).text();
+  const head=html.match(/<head\b[^>]*>[\s\S]*?<\/head>/i)[0];
+  const set=pairs.find(pair=>pair.includes(url));
+  const links=[...head.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(x=>x.slice(1));
+  assert.deepEqual(links,set?[['cs',set[0]],['en',set[1]],['x-default',set[0]]]:[],url);
+  const pictures=[...head.matchAll(/<meta property="og:image" content="([^"]+)">/g)];
+  assert.equal(pictures.length,1,url);
+  const picture=new URL(pictures[0][1]);
+  assert.equal(picture.origin,new URL(url).origin);
+  assert.ok(['/assets/hero.webp','/assets/clear.webp'].includes(picture.pathname));
+  const bytes=readFileSync(new URL(picture.pathname.slice(1),root));
+  assert.equal(bytes.subarray(8,12).toString(),'WEBP');
+ }
+ for(const url of ['https://zvladnem.to/?qa=1','https://preview.workers.dev/','https://zvladnem.to/staff']){
+  const page=await request(url,envOpen);noindex(page);
+  assert.doesNotMatch(await page.text(),/<link rel="alternate" hreflang=/);
+ }
+});
+
+test('TEST: unknown public pages return a real bilingual 404 with working calculator targets',async()=>{
+ for(const host of SEO_HOSTS)for(const en of [false,true]){
+  const url='https://'+host+(en?'/en/':'/')+'missing.html?private=never-reflect-this';
+  const page=await request(url,envOpen);
+  assert.equal(page.status,404);noindex(page);
+  assert.match(page.headers.get('Content-Type'),/^text\/html/);
+  assert.equal(page.headers.get('Cache-Control'),'no-store');
+  assert.equal(page.headers.get('Referrer-Policy'),'no-referrer');
+  const html=await page.text();
+  assert.ok(html.includes('<html lang="'+(en?'en':'cs')+'">'));
+  assert.doesNotMatch(html,/never-reflect-this|rel="canonical"|<script|<form/);
+  const links=[...html.matchAll(/<a href="([^"]+)"/g)].map(x=>new URL(x[1]));
+  assert.deepEqual(links.map(x=>x.hostname),['zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to']);
+  for(const link of links){
+   const dest=await request(link.origin+link.pathname,envOpen);
+   assert.equal(dest.status,200,link.href);
+   assert.equal(link.pathname.startsWith('/en/'),en);
+   if(link.hash)assert.ok((await dest.text()).includes('id="'+link.hash.slice(1)+'"'),link.href);
+  }
+  assert.deepEqual(links.map(x=>x.hash),['','#rozsah','#kalkulace']);
+  const head=await request(url,envOpen,{method:'HEAD'});
+  assert.equal(head.status,404);noindex(head);assert.equal(await head.text(),'');
+ }
+ for(const path of ['/api/missing','/assets/missing.webp','/staff/unknown','/partner/unknown','/private.js']){
+  const missing=await request('https://zvladnem.to'+path,envOpen);
+  assert.equal(missing.status,404);noindex(missing);
+  assert.doesNotMatch(await missing.text(),/<nav>/);
+ }
+});

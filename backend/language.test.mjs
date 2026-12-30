@@ -161,3 +161,13 @@ test('price list errors and example fallback respect the selected language',()=>
   assert.equal(translate(cs,'cs'),cs);
  }
 });
+
+test('English business links keep the language, firm mode and calculator anchor',()=>{
+ const cs=readFileSync(new URL('../home.html',import.meta.url),'utf8'),en=englishHtml(cs,'home.html');
+ for(const [service,path] of [['stehovani','stehovani?firma=1#rozsah'],['vyklizeni','?firma=1#kalkulace']]){
+  const base='https://'+service+'.zvladnem.to/';
+  assert.ok(cs.includes('href="'+base+path+'"'));
+  assert.ok(en.includes('href="'+base+'en/'+path+'"'));
+  assert.ok(!en.includes('href="'+base+path+'"'));
+ }
+});

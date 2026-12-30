@@ -51,16 +51,40 @@ async function scenario(i){
   await p.locator('#manual-photo-mode').waitFor({state:'attached'});
   assert.equal(await p.locator('#photo-estimate').count(),0);
   assert.equal(await p.locator('#photo-estimate-unavailable').count(),0);
-  await p.getByRole('button',{name:en?'Quote from photos':'Kalkulace z fotografií',exact:true}).click();
+  const toggle=p.getByRole('button',{name:en?'Quote from photos':'Kalkulace z fotografií',exact:true});
+  const section=p.locator('#photo-picker'),button=p.locator('.photo-quote-toggle');
+  assert.equal(await button.getAttribute('aria-expanded'),'false');
+  assert.ok(await section.isHidden());
+  if(!moving){
+   await p.locator('#clearance-plan').waitFor();
+   assert.match(await p.locator('#clearance-plan').textContent(),en?/up to 10 m/:/k autu do 10 m/);
+  }
+  await toggle.press('Enter');
+  assert.ok(await section.isVisible());
+  assert.equal(await button.getAttribute('aria-expanded'),'true');
+  assert.equal(await p.locator('#photo-picker input[type=file]').evaluate(el=>el===document.activeElement),true);
+  await button.click();
+  assert.ok(await section.isHidden());assert.equal(await button.getAttribute('aria-expanded'),'false');
+  await toggle.click();
   assert.ok(await p.locator('#manual-photo-mode').isChecked());if(!moving){assert.ok(await p.locator('#clearance-plan').isHidden());assert.ok(await p.locator('#clearance-breakdown').isHidden());}
   const field=name=>p.locator(moving?'#moving [name="'+name+'"]':'#'+name);
   const picker=p.locator('input[type=file]'),previews=p.locator('.photo-previews img');
   if(count===10){
    // Invalid original MIME, oversized original and valid PNG/WebP exercise actual file picker.
-   for(const file of [{name:'TEST.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-TEST')},{name:'TEST-too-big.jpg',mimeType:'image/jpeg',buffer:Buffer.alloc(12*1024*1024+1)}]){
-    await picker.setInputFiles(file);
+   // Construct the oversized file locally rather than sending a 16 MiB base64 payload over CDP.
+   for(const oversize of [false,true]){
+    if(oversize)await picker.evaluate(input=>{
+     const items=new DataTransfer();
+     items.items.add(new File([new Uint8Array(12*1024*1024+1)],'TEST-too-big.jpg',{type:'image/jpeg'}));
+     input.files=items.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    else await picker.setInputFiles({name:'TEST.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-TEST')});
     await p.waitForFunction(()=>/12 MB/.test(document.querySelector('.intake-extras [role=status]')?.textContent||''));
     assert.equal(await previews.count(),0);
+    await button.click();
+    assert.ok(await p.locator('#photo-status').isVisible());
+    assert.match(await p.locator('#photo-status').textContent(),/12 MB/);
+    await toggle.click();
    }
    const b64=await p.evaluate(()=>Array.from({length:11},(_,i)=>{const c=document.createElement('canvas');c.width=32;c.height=32;const g=c.getContext('2d');g.fillStyle='rgb('+i*23+',100,150)';g.fillRect(0,0,32,32);return c.toDataURL(i===0?'image/png':i===1?'image/webp':'image/jpeg').split(',')[1]}));
    const files=b64.map((data,j)=>({name:'TEST-foto-'+j+(j===0?'.png':j===1?'.webp':'.jpg'),mimeType:j===0?'image/png':j===1?'image/webp':'image/jpeg',buffer:Buffer.from(data,'base64')}));
@@ -71,6 +95,11 @@ async function scenario(i){
    await picker.setInputFiles({name:'TEST-foto.jpg',mimeType:'image/jpeg',buffer:Buffer.from(TEST_JPEG,'base64')});
    await previews.waitFor();
   }
+  await button.click();
+  assert.equal(await field('email').evaluate(e=>e.required),false);
+  assert.ok(await picker.isVisible());assert.equal(await previews.count(),count);
+  if(count===10)assert.match(await p.locator('#photo-status').innerText(),/Limit je 10|The limit is 10/);
+  await toggle.click();
   assert.ok(await field('email').evaluate(e=>e.required));
   if(moving){
    assert.ok(await field('rooms').isHidden());

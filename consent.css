@@ -10,3 +10,7 @@ body:has(.adr-wrap:focus-within,.adr-list:not(:empty)) .privacy-prompt{display:n
  .privacy-prompt button{min-width:0;font-size:clamp(12px,3.55vw,14px);padding:5px 2px;overflow-wrap:anywhere}
  body:has(input:focus,textarea:focus,select:focus) .privacy-prompt{display:none}
 }
+
+/* Keep the last footer row reachable while the fixed prompt is visible. */
+body:has(> .privacy-prompt)::after{content:"";display:block;flex:none;height:calc(10rem + env(safe-area-inset-bottom,0px))}
+html:has(.privacy-prompt){scroll-padding-bottom:calc(10rem + env(safe-area-inset-bottom,0px))}

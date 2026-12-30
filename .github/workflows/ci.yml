@@ -519,7 +519,7 @@ jobs:
             assert.equal(await get('/'+key+'.txt'),key);
             const xml=await get('/sitemap.xml');
             const urlList=Array.from(xml.matchAll(/<loc>([^<]+)<\/loc>/g),m=>m[1]);
-            assert.equal(urlList.length,host==='zvladnem.to'?5:196);
+            assert.equal(urlList.length,host==='zvladnem.to'?5:240);
             assert.equal(new Set(urlList).size,urlList.length);
             for(const url of urlList){
               assert.ok(url.startsWith(base+'/'));

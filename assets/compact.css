@@ -91,3 +91,35 @@ body .photo-entry .photo-quote-toggle{background:#08744b;color:#fff;border:1px s
 body .photo-entry .photo-quote-toggle[aria-pressed=true]{background:white;color:#08744b}
 body #photo-picker{margin:8px 0;background:white;min-width:0}
 body #photo-picker input[type=file]{max-width:100%;font-size:14px}
+
+/* Shared main, service and area contacts. */
+body .call-link,body .site-header nav .call-link{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;min-height:40px;padding:0 12px;border-radius:6px;color:#fff;background:var(--green);font:700 15px/1.2 Arial,sans-serif;white-space:nowrap;text-decoration:none}
+body .call-link:hover,body .site-header nav .call-link:hover{background:var(--green-hover);text-decoration:underline}
+body .call-label{display:none}
+body .privacy-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+body .privacy-header>a:first-child{margin-right:auto}
+body .contact-links{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;font-weight:650;font-size:15px;margin-block:6px}
+body .contact-links a{white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+body .coverage-note{max-width:70ch;margin:1.5rem auto;padding:0 1rem}
+body.compact-local>nav{align-items:center}
+@media(max-width:720px){
+ body .call-link,body .site-header nav .call-link{padding-inline:10px;font-size:14px}
+ body .call-number{display:none}body .call-label{display:inline}
+ body header:has(.service-brand){flex-wrap:nowrap;gap:6px}
+ body header .service-brand{flex-basis:auto}
+ body header .service-brand img{max-width:100%;height:auto}
+ body .site-header nav{flex-wrap:nowrap;gap:6px}
+ body .site-header nav .language-switch{padding:7px 6px;font-size:13px}
+ body header .brand{font-size:20px}
+ body.compact-local>nav{gap:4px 12px;padding-block:10px}
+}
+@media(max-width:380px){
+ body .call-link,body .site-header nav .call-link{font-size:13px;padding-inline:7px}
+ body header .brand{font-size:18px}
+ body header .language-switch{font-size:12px;padding-inline:5px}
+ body .site-header .wordmark{font-size:18px}
+}
+
+body .estimate-call{display:inline-flex;align-items:center;justify-content:center;min-height:44px;font-weight:650;font-size:15px;text-decoration:underline;text-underline-offset:3px;white-space:normal}
+body .moving-share-actions .estimate-call{color:var(--green)}
+body .quote-actions .estimate-call{color:inherit}

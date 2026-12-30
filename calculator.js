@@ -17,6 +17,9 @@ function showTransport(x,list){
  const name=vehicle==='large'?(en?'Large truck':'Velké auto'):(en?'Van':'Dodávka');
  const unit=en?(trips===1?'trip':'trips'):(trips===1?'jízda':trips<5?'jízdy':'jízd');
  transport.textContent=(en?'Suggested vehicle · ':'Doporučujeme · ')+name+' · '+volume.toLocaleString(numberLocale,{maximumFractionDigits:4})+' m³ · '+trips+' '+unit;
+ // Shared estimates can still specify a longer carry than today's default.
+ const distance=carry.selectedOptions[0].textContent.toLocaleLowerCase(numberLocale);
+ transport.textContent+=(en?' · Entrance to vehicle: ':' · Od vchodu k autu ')+distance;
  transport.dataset.vehicle=vehicle;transport.dataset.trips=String(trips);transport.hidden=false;
  const money=n=>n.toLocaleString(numberLocale,{maximumFractionDigits:2})+' Kč';
  const number=n=>n.toLocaleString(numberLocale,{maximumFractionDigits:4});

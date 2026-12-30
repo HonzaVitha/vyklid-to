@@ -9,7 +9,7 @@ const link=(url,txt)=>'<a href="'+url+'">'+txt+'</a>';
 const path=(k,a)=>'/lokalni/'+k+'/'+a.id;
 const url=(k,a)=>'https://'+k+'.zvladnem.to'+path(k,a);
 const hub='https://zvladnem.to/lokality';
-const promise='Máme spolehlivé firmy po celé ČR.';
+const promise='Poptávky přijímáme z celé ČR.';
 const byId=new Map(areas.map(a=>[a.id,a]));
 const names=(a)=>a.name.replace(/^Praha – /,'');
 const sort=(a,b)=>a.name.localeCompare(b.name,'cs',{numeric:true});

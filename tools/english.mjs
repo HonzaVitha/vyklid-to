@@ -11,6 +11,9 @@ export function englishHtml(html,page){
  // Keep script/style content, IDs, field values and business data untouched.
  let result=html.split(/(<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>)/gi).map(chunk=>/^<(script|style)\b/i.test(chunk)?chunk:chunk.split(/(<[^>]+>)/g).map(part=>part.startsWith('<')?part.replace(/(\b(?:alt|title|placeholder|aria-label|label|content)=)(["'])(.*?)\2/g,(_m,key,q,v)=>key+q+localizeText(v)+q):localizeText(part)).join('')).join('');
  result=result.replace('<html lang="cs">','<html lang="en">').replace('property="og:locale" content="cs_CZ"','property="og:locale" content="en_GB"');
+ // Keep the business flag and calculator fragment on the English service hosts.
+ result=result.replace('https://stehovani.zvladnem.to/stehovani?firma=1#rozsah','https://stehovani.zvladnem.to/en/stehovani?firma=1#rozsah')
+  .replace('https://vyklizeni.zvladnem.to/?firma=1#kalkulace','https://vyklizeni.zvladnem.to/en/?firma=1#kalkulace');
  result=result.replace(/url\((["']?)\.\/assets\//g,'url($1../assets/');
  result=result.replace(/(src|href)="\.\/(assets\/[^"#]*|lokalni\/local\.css|(?:hosting|calculator|intake|i18n|service-entry|consent)\.js|(?:intake|consent|service-pages|home)\.css|brand\.svg|agent-info\.json)"/g,'$1="../$2"');
  result=result.replace(/href="\.\/lokality\.html"/g,'href="./#lokality"');
