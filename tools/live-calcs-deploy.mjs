@@ -80,7 +80,7 @@ async function smoke(after,seo=false,compact=false){
     const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(15000)}),body=await r.text();
     if(compact){
      check(body.includes('/assets/compact.css')&&(body.match(/<h1[ >]/g)||[]).length===1,'Missing compact design '+url);
-     check(body.includes('href="tel:+420607952811"')&&body.includes('href="mailto:poptavky.nakup@gmail.com"')&&body.includes('property="og:image"'),'Contact or sharing metadata missing '+url);
+     check(body.includes('href="tel:+420607952811"')&&body.includes('href="mailto:info@zvladnem.to"')&&body.includes('property="og:image"'),'Contact or sharing metadata missing '+url);
      if(url.includes('/sluzby/'))check(body.includes('class="steps-guide"')&&body.includes('application/ld+json')&&body.includes('Spočítat orientační cenu'),'Guide content missing '+url);
      if(url.includes('/lokalni/'))check(body.includes('class="local-photo"')&&body.includes('data-model=')&&body.includes('models.js')&&body.includes('application/ld+json'),'Local content missing '+url);
     }
