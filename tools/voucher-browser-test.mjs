@@ -51,7 +51,7 @@ async function scenario(i){
    assert.equal(await p.locator('.voucher-dialog[open]').count(),0);
    assert.equal(await note.inputValue(),'TEST complication');
   }
-  if(i===0&&!live)await p.locator('.voucher-dialog[open]').waitFor();else await p.locator('.voucher-open').click();
+  await p.locator('.voucher-open').click();
   const dialog=p.locator('.voucher-dialog[open]');await dialog.waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'horizontal overflow');
   if(!live){
