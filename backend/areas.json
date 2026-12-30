@@ -1162,5 +1162,709 @@
     "name": "Praha – Žižkov",
     "group": "Praha • čtvrti",
     "tip": "Žižkov zasahuje do více městských částí. Pro příjezd rozlišujte například adresy Hartigova (Praha 3) a Vinohradská (Praha 10)."
+  },
+  {
+    "id": "benesov",
+    "name": "Benešov",
+    "group": "Okres Benešov",
+    "population": 17025,
+    "code": 529303,
+    "zip": "25601",
+    "streets": [
+      "Malé náměstí",
+      "Husovo náměstí",
+      "Masarykovo náměstí",
+      "Konopiště"
+    ],
+    "tip": "Při stěhování z centra domluvte předání klíčů až po poslední cestě ze sklepa.",
+    "clearTip": "U domu se zahradou rozlište, co patří do vyklízení kůlny a co má zůstat venku."
+  },
+  {
+    "id": "tynec-nad-sazavou",
+    "name": "Týnec nad Sázavou",
+    "group": "Okres Benešov",
+    "population": 5732,
+    "code": 530841,
+    "zip": "25741",
+    "streets": [
+      "Pražská",
+      "Pěší",
+      "Luční",
+      "K. H. Máchy"
+    ],
+    "tip": "U trasy přes Sázavu pošlete adresy obou vchodů, ať lze naplánovat přejezd autem.",
+    "clearTip": "U chaty upřesněte, kde končí sjízdná cesta a kolik metrů se věci ponesou."
+  },
+  {
+    "id": "vlasim",
+    "name": "Vlašim",
+    "group": "Okres Benešov",
+    "population": 11329,
+    "code": 530883,
+    "zip": "25801",
+    "streets": [
+      "Husovo nám.",
+      "Žižkovo nám.",
+      "Palackého nám.",
+      "Karlova"
+    ],
+    "tip": "U rodinného domu spočítejte i kusy z podkroví, které je třeba rozložit před snesením.",
+    "clearTip": "Při vyklízení dílny uveďte počet regálů a zvlášť hmotnost strojů."
+  },
+  {
+    "id": "beroun",
+    "name": "Beroun",
+    "group": "Okres Beroun",
+    "population": 21744,
+    "code": 531057,
+    "zip": "26601",
+    "streets": [
+      "Husovo nám.",
+      "Školní nám.",
+      "Seydlovo nám.",
+      "Lomená"
+    ],
+    "tip": "U cesty mezi břehy Berounky si označte místo pro vyložení na správné straně řeky.",
+    "clearTip": "U provozovny na náměstí zjistěte, zda lze použít zásobovací vstup i po zavírací době."
+  },
+  {
+    "id": "horovice",
+    "name": "Hořovice",
+    "group": "Okres Beroun",
+    "population": 8245,
+    "code": 531189,
+    "zip": "26801",
+    "streets": [
+      "Husovo náměstí",
+      "Vísecké náměstí",
+      "náměstí Svobody",
+      "Malinová"
+    ],
+    "tip": "U vysokých skříní změřte kromě dveří také výšku stropu nad schodištěm.",
+    "clearTip": "Má-li sklep vlastní vstup ze zahrady, vyfoťte i schody k brance."
+  },
+  {
+    "id": "kraluv-dvur",
+    "name": "Králův Dvůr",
+    "group": "Okres Beroun",
+    "population": 10677,
+    "code": 533203,
+    "zip": "26701",
+    "streets": [
+      "nám. 1. máje",
+      "náměstí Míru",
+      "Preislerovo nám.",
+      "Na Horizontu"
+    ],
+    "tip": "Při přesunu do novostavby si ověřte, kdy bude dostupný výtah a předané klíče.",
+    "clearTip": "U dvou garáží označte každou zvlášť a přiložte samostatný seznam věcí."
+  },
+  {
+    "id": "kladno",
+    "name": "Kladno",
+    "group": "Okres Kladno",
+    "population": 69728,
+    "code": 532053,
+    "zip": "27201",
+    "streets": [
+      "náměstí Sítná",
+      "náměstí Svobody",
+      "Poštovní náměstí",
+      "Josefa Lesáka"
+    ],
+    "tip": "U bytového domu na Sítné si kromě čísla domu poznamenejte konkrétní vchod a podlaží výtahu.",
+    "clearTip": "U více sklepních kójí označte číslo té správné a zajistěte přístup do společných prostor."
+  },
+  {
+    "id": "slany",
+    "name": "Slaný",
+    "group": "Okres Kladno",
+    "population": 17247,
+    "code": 532819,
+    "zip": "27401",
+    "streets": [
+      "Smetanovo náměstí",
+      "Hlaváčkovo náměstí",
+      "Komenského náměstí",
+      "Lázeňská"
+    ],
+    "tip": "U bytu nad obchodem zjistěte, zda má schodiště samostatný vchod z boční ulice.",
+    "clearTip": "Při vyklízení domu s průjezdem změřte nejnižší bod vrat včetně otevřených křídel."
+  },
+  {
+    "id": "stochov",
+    "name": "Stochov",
+    "group": "Okres Kladno",
+    "population": 5362,
+    "code": 532860,
+    "zip": "27303",
+    "streets": [
+      "Mírové náměstí",
+      "náměstí u dubu",
+      "Honické náměstí",
+      "Marie Majerové"
+    ],
+    "tip": "Při přesunu mezi byty ve stejném bloku porovnejte cestu pěšky s nutností přejezdu autem.",
+    "clearTip": "Vyfoťte přístup ke kontejnerovému stání, pokud odtud chcete odvézt vlastní vybavení."
+  },
+  {
+    "id": "unhost",
+    "name": "Unhošť",
+    "group": "Okres Kladno",
+    "population": 5324,
+    "code": 533017,
+    "zip": "27351",
+    "streets": [
+      "Václavské nám.",
+      "Tyršovo náměstí",
+      "nám. T. G. Masaryka",
+      "Markův Mlýn"
+    ],
+    "tip": "Chystáte cestu do Prahy? Domluvte čas převzetí pražského bytu s rezervou na dojezd.",
+    "clearTip": "Na půdě označte trámy a nízké průlezy, které komplikují snášení rozměrných kusů."
+  },
+  {
+    "id": "cesky-brod",
+    "name": "Český Brod",
+    "group": "Okres Kolín",
+    "population": 7355,
+    "code": 533271,
+    "zip": "28201",
+    "streets": [
+      "náměstí Husovo",
+      "nám. Arnošta z Pardubic",
+      "Školní",
+      "Lukavského"
+    ],
+    "tip": "U bytu na náměstí ověřte, zda lze v době nakládky projet dvorem do vedlejší ulice.",
+    "clearTip": "U staršího nábytku předem vyberte kusy, které chcete zachovat bez demontáže."
+  },
+  {
+    "id": "kolin",
+    "name": "Kolín",
+    "group": "Okres Kolín",
+    "population": 33392,
+    "code": 533165,
+    "zip": "28002",
+    "streets": [
+      "K Dílnám",
+      "Husovo náměstí",
+      "Karlovo náměstí",
+      "Kovářská"
+    ],
+    "tip": "Při přesunu přes Labe počítejte trasu mezi skutečnými místy pro auto, ne mezi středy ulic.",
+    "clearTip": "U skladu s rampou uveďte její výšku a možnost přistavit vůz přímo ke hraně."
+  },
+  {
+    "id": "caslav",
+    "name": "Čáslav",
+    "group": "Okres Kutná Hora",
+    "population": 10387,
+    "code": 534005,
+    "zip": "28601",
+    "streets": [
+      "Kostelní náměstí",
+      "Komenského náměstí",
+      "nám. Jana Žižky z Trocnova",
+      "Jarmily Kratochvílové"
+    ],
+    "tip": "U rozkládacího stolu pošlete rozměr po sejmutí desky i délku nejdelšího dílu.",
+    "clearTip": "U pozůstalosti dejte stranou dokumenty a klíče ještě před tříděním knih a skříní."
+  },
+  {
+    "id": "kutna-hora",
+    "name": "Kutná Hora",
+    "group": "Okres Kutná Hora",
+    "population": 21787,
+    "code": 533955,
+    "zip": "28401",
+    "streets": [
+      "Na Náměti",
+      "K Mokřinám",
+      "Jánské náměstí",
+      "Lučanská"
+    ],
+    "tip": "V historickém centru si předem ověřte příjezd k domu a rozměry průjezdu do dvora.",
+    "clearTip": "U sklepa pod historickým domem vyfoťte nejužší zatáčku schodiště i výšku pod klenbou."
+  },
+  {
+    "id": "kralupy-nad-vltavou",
+    "name": "Kralupy nad Vltavou",
+    "group": "Okres Mělník",
+    "population": 19138,
+    "code": 534951,
+    "zip": "27801",
+    "streets": [
+      "Lidové nám.",
+      "Dvořákovo nám.",
+      "Palackého nám.",
+      "Masarykova"
+    ],
+    "tip": "Při cestě mezi částmi města přes Vltavu doplňte přesný cíl na druhém břehu.",
+    "clearTip": "Pokud kromě bytu vyklízíte garáž na jiné adrese, uveďte ji jako druhé místo."
+  },
+  {
+    "id": "melnik",
+    "name": "Mělník",
+    "group": "Okres Mělník",
+    "population": 20301,
+    "code": 534676,
+    "zip": "27601",
+    "streets": [
+      "náměstí Míru",
+      "Zborovské nám.",
+      "náměstí Karla IV.",
+      "Macharova"
+    ],
+    "tip": "Při stěhování v kopci uveďte sklon cesty od místa zastavení až ke vchodu.",
+    "clearTip": "U domu se svažitou zahradou popište, zda lze nábytek vynést i spodní brankou."
+  },
+  {
+    "id": "neratovice",
+    "name": "Neratovice",
+    "group": "Okres Mělník",
+    "population": 16279,
+    "code": 535087,
+    "zip": "27711",
+    "streets": [
+      "nám. Republiky",
+      "Hlavní",
+      "Školní",
+      "Krátká"
+    ],
+    "tip": "U panelového domu změřte hloubku kabiny výtahu včetně prostoru pro zavření dveří.",
+    "clearTip": "U chodby se dvěma požárními dveřmi změřte menší z obou průchodů."
+  },
+  {
+    "id": "bakov-nad-jizerou",
+    "name": "Bakov nad Jizerou",
+    "group": "Okres Mladá Boleslav",
+    "population": 5355,
+    "code": 535427,
+    "zip": "29401",
+    "streets": [
+      "Mírové náměstí",
+      "Školní",
+      "Pražská",
+      "Konečná"
+    ],
+    "tip": "Při stěhování z domu s vedlejší stavbou přidejte seznam věcí z každé budovy.",
+    "clearTip": "U zahradního domku rozlište odvoz vybavení a případnou demontáž samotné stavby."
+  },
+  {
+    "id": "benatky-nad-jizerou",
+    "name": "Benátky nad Jizerou",
+    "group": "Okres Mladá Boleslav",
+    "population": 7963,
+    "code": 535451,
+    "zip": "29471",
+    "streets": [
+      "Husovo náměstí",
+      "náměstí 17. listopadu",
+      "Pražská",
+      "Lipnická"
+    ],
+    "tip": "U přesunu mezi horní a dolní částí města uveďte, z které ulice je přístup ke vchodu.",
+    "clearTip": "Na svažité parcele označte nejkratší bezpečnou cestu od sklepa k autu."
+  },
+  {
+    "id": "kosmonosy",
+    "name": "Kosmonosy",
+    "group": "Okres Mladá Boleslav",
+    "population": 5437,
+    "code": 570826,
+    "zip": "29306",
+    "streets": [
+      "náměstí Míru",
+      "Tyršova",
+      "Lípy",
+      "Jižní"
+    ],
+    "tip": "Při krátkém přesunu do Mladé Boleslavi může práci prodloužit čekání na klíče. Slaďte obě předání.",
+    "clearTip": "U nájemního bytu ověřte, které spotřebiče a skříně patří pronajímateli."
+  },
+  {
+    "id": "mlada-boleslav",
+    "name": "Mladá Boleslav",
+    "group": "Okres Mladá Boleslav",
+    "population": 47874,
+    "code": 535419,
+    "zip": "29301",
+    "streets": [
+      "náměstí Míru",
+      "náměstí Republiky",
+      "Komenského náměstí",
+      "Krajířova"
+    ],
+    "tip": "U kanceláře s recepcí domluvte průjezd závorou a rezervaci nákladního výtahu.",
+    "clearTip": "Při rušení kanceláře oddělte techniku a dokumenty od běžného nábytku."
+  },
+  {
+    "id": "mnichovo-hradiste",
+    "name": "Mnichovo Hradiště",
+    "group": "Okres Mladá Boleslav",
+    "population": 9123,
+    "code": 536326,
+    "zip": "29501",
+    "streets": [
+      "Masarykovo náměstí",
+      "Školní",
+      "Nádražní",
+      "Křemenská"
+    ],
+    "tip": "Při převážení vybavení z více podlaží označte krabice podle místností v novém domě.",
+    "clearTip": "U stodoly pošlete i pohled na zadní část za první řadou uložených věcí."
+  },
+  {
+    "id": "lysa-nad-labem",
+    "name": "Lysá nad Labem",
+    "group": "Okres Nymburk",
+    "population": 10072,
+    "code": 537454,
+    "zip": "28922",
+    "streets": [
+      "Školní nám.",
+      "Husovo náměstí",
+      "Havlíčkovo nám.",
+      "Králíčkova"
+    ],
+    "tip": "Pokud se termín kryje s akcí na výstavišti, ověřte dostupnost příjezdové ulice.",
+    "clearTip": "U stánku nebo provozovny upřesněte čas předání vyklizeného prostoru a přístup k rampě."
+  },
+  {
+    "id": "milovice",
+    "name": "Milovice",
+    "group": "Okres Nymburk",
+    "population": 14609,
+    "code": 537501,
+    "zip": "28924",
+    "streets": [
+      "Nám. 30. června",
+      "Tyršova",
+      "Nádražní",
+      "Konečná"
+    ],
+    "tip": "U delšího bytového bloku upřesněte číslo vchodu a zda se dá přijet z obou stran.",
+    "clearTip": "U sklepa přístupného jen přes dům popište každé schodiště až k výstupu na ulici."
+  },
+  {
+    "id": "nymburk",
+    "name": "Nymburk",
+    "group": "Okres Nymburk",
+    "population": 15795,
+    "code": 537004,
+    "zip": "28802",
+    "streets": [
+      "Kostelní náměstí",
+      "Náměstí Přemyslovců",
+      "Školní",
+      "Kovanická"
+    ],
+    "tip": "Při přejezdu přes Labe ověřte automobilovou trasu, pěší spojení nemusí být použitelné.",
+    "clearTip": "U nemovitosti se zadním dvorem vyznačte, kterým vjezdem smí odjet naložené auto."
+  },
+  {
+    "id": "podebrady",
+    "name": "Poděbrady",
+    "group": "Okres Nymburk",
+    "population": 15238,
+    "code": 537683,
+    "zip": "29001",
+    "streets": [
+      "Jiřího náměstí",
+      "Riegrovo náměstí",
+      "nám. T.G.Masaryka",
+      "Krátká"
+    ],
+    "tip": "V okolí lázeňské kolonády ověřte, zda lze přijet až k domu v plánovanou hodinu.",
+    "clearTip": "Při odvozu z penzionu sepište vybavení po pokojích a určete čas mezi pobyty."
+  },
+  {
+    "id": "brandys-nad-labem-stara-boleslav",
+    "name": "Brandýs nad Labem-Stará Boleslav",
+    "group": "Okres Praha-východ",
+    "population": 20926,
+    "code": 538094,
+    "zip": "25001",
+    "streets": [
+      "Komenského nám.",
+      "nám. sv. Václava",
+      "Krajířské náměstí",
+      "Labská"
+    ],
+    "tip": "U každé adresy rozlište Brandýs nad Labem a Starou Boleslav, zejména při přejezdu přes Labe.",
+    "clearTip": "Rozdělte soupis podle břehu Labe, pokud je byt v Brandýse a další věci ve Staré Boleslavi."
+  },
+  {
+    "id": "celakovice",
+    "name": "Čelákovice",
+    "group": "Okres Praha-východ",
+    "population": 12507,
+    "code": 538132,
+    "zip": "25088",
+    "streets": [
+      "Mírové náměstí",
+      "náměstí 5. května",
+      "Pražská",
+      "Květinová"
+    ],
+    "tip": "U domu za železniční tratí přidejte do poznámky příjezdovou ulici pro dodávku.",
+    "clearTip": "U zahrádky ověřte šířku společné příjezdové cesty a přístup přes bránu kolonie."
+  },
+  {
+    "id": "odolena-voda",
+    "name": "Odolena Voda",
+    "group": "Okres Praha-východ",
+    "population": 6639,
+    "code": 538574,
+    "zip": "25070",
+    "streets": [
+      "Dolní náměstí",
+      "Horní náměstí",
+      "Náměstí Vítězslava Hálka",
+      "Lipová"
+    ],
+    "tip": "Dolní náměstí a Horní náměstí rozlišujte i v pokynech pro předání klíčů.",
+    "clearTip": "Když se vchod z náměstí liší od vjezdu do dvora, přidejte k fotkám popis obou."
+  },
+  {
+    "id": "ricany",
+    "name": "Říčany",
+    "group": "Okres Praha-východ",
+    "population": 17314,
+    "code": 538728,
+    "zip": "25101",
+    "streets": [
+      "Masarykovo nám.",
+      "Komenského náměstí",
+      "nám. Československé armády",
+      "Legií"
+    ],
+    "tip": "U trasy do Prahy uveďte také přesné patro vykládky a možnost rezervovat výtah v cíli.",
+    "clearTip": "U domu před prodejem upřesněte, zda má zůstat kuchyňská linka a vestavěné vybavení."
+  },
+  {
+    "id": "uvaly",
+    "name": "Úvaly",
+    "group": "Okres Praha-východ",
+    "population": 7507,
+    "code": 538957,
+    "zip": "25082",
+    "streets": [
+      "nám. Svobody",
+      "Pražská",
+      "Tyršova",
+      "Jugoslávská"
+    ],
+    "tip": "Při stěhování za trať ověřte průjezdnost zvolené trasy pro vyšší auto.",
+    "clearTip": "U bytu nad provozovnou si dohodněte čas odvozu mimo zásobování obchodu."
+  },
+  {
+    "id": "cernosice",
+    "name": "Černošice",
+    "group": "Okres Praha-západ",
+    "population": 7781,
+    "code": 539139,
+    "zip": "25228",
+    "streets": [
+      "Náměstí 5. května",
+      "Školní",
+      "Pražská",
+      "Ke Švarcavě"
+    ],
+    "tip": "U domu ve svahu změřte počet venkovních schodů mezi ulicí a vstupem.",
+    "clearTip": "U chaty poblíž Berounky popište povrch příjezdu a místo, kde se může vůz otočit."
+  },
+  {
+    "id": "hostivice",
+    "name": "Hostivice",
+    "group": "Okres Praha-západ",
+    "population": 9266,
+    "code": 539244,
+    "zip": "25301",
+    "streets": [
+      "nám. 1. máje",
+      "Husovo náměstí",
+      "náměstí Jana IV. z Dražic",
+      "Komenského"
+    ],
+    "tip": "Při stěhování z areálu uveďte číslo brány a případnou povinnost ohlásit vůz předem.",
+    "clearTip": "U skladu rozlište paletované zboží a volně uložené věci, které je nutné ručně naložit."
+  },
+  {
+    "id": "chyne",
+    "name": "Chýně",
+    "group": "Okres Praha-západ",
+    "population": 5168,
+    "code": 539309,
+    "zip": "25303",
+    "streets": [
+      "Hlavní",
+      "Pražská",
+      "Boční",
+      "Liliová"
+    ],
+    "tip": "U čerstvě dokončeného domu pošlete polohu vjezdu, pokud ho navigace ještě neukazuje.",
+    "clearTip": "U novostavby oddělte krabice a obaly od zbytků stavebního materiálu."
+  },
+  {
+    "id": "jesenice",
+    "name": "Jesenice",
+    "group": "Okres Praha-západ",
+    "population": 10625,
+    "code": 539325,
+    "zip": "25242",
+    "streets": [
+      "Hlavní",
+      "Školní",
+      "Pražská",
+      "Krajní"
+    ],
+    "tip": "Do adresy napište Jesenice u Prahy a správné PSČ, aby se trasa nezaměnila s Jesenicí u Rakovníka.",
+    "clearTip": "U řadového domu ověřte, zda lze projít ze zahrady k autu bez průchodu obytnými místnostmi."
+  },
+  {
+    "id": "jilove-u-prahy",
+    "name": "Jílové u Prahy",
+    "group": "Okres Praha-západ",
+    "population": 5301,
+    "code": 539333,
+    "zip": "25401",
+    "streets": [
+      "K Pastvinám",
+      "Masarykovo náměstí",
+      "Pražská",
+      "Kamenná vrata"
+    ],
+    "tip": "U domu s vchodem z vyšší ulice rozlište podlaží vůči silnici a vůči zahradě.",
+    "clearTip": "U vybavení z podkroví změřte otvor půdních schodů ještě před odhadem objemu."
+  },
+  {
+    "id": "mnisek-pod-brdy",
+    "name": "Mníšek pod Brdy",
+    "group": "Okres Praha-západ",
+    "population": 6377,
+    "code": 540765,
+    "zip": "25210",
+    "streets": [
+      "Malé náměstí",
+      "Skalecké náměstí",
+      "náměstí F. X. Svobody",
+      "Na Kvíkalce"
+    ],
+    "tip": "Při cestě směrem na Prahu domluvte nakládku podle doby, kdy bude připravený cílový byt.",
+    "clearTip": "U rekreačního objektu popište vzdálenost od zamčené závory a kdo ji otevře."
+  },
+  {
+    "id": "roztoky",
+    "name": "Roztoky",
+    "group": "Okres Praha-západ",
+    "population": 9147,
+    "code": 539627,
+    "zip": "25263",
+    "streets": [
+      "Husovo nám.",
+      "Školní nám.",
+      "Tyršovo nám.",
+      "Masarykova"
+    ],
+    "tip": "Zkontrolujte PSČ pro Roztoky u Prahy, zejména pokud navigace nabízí i Roztoky u Křivoklátu.",
+    "clearTip": "Pokud má dům vstup z horní i dolní ulice, vyfoťte obě cesty od sklepa k vozu."
+  },
+  {
+    "id": "rudna",
+    "name": "Rudná",
+    "group": "Okres Praha-západ",
+    "population": 5560,
+    "code": 531723,
+    "zip": "25219",
+    "streets": [
+      "nám. Svobody",
+      "Havlíčkovo nám.",
+      "Hořelické náměstí",
+      "Konečná"
+    ],
+    "tip": "U firemního stěhování si vyžádejte čas pro vjezd do areálu a číslo vykládacího místa.",
+    "clearTip": "U provozovny sepište zvlášť demontáž regálů a odvoz jejich obsahu."
+  },
+  {
+    "id": "dobris",
+    "name": "Dobříš",
+    "group": "Okres Příbram",
+    "population": 8882,
+    "code": 540111,
+    "zip": "26301",
+    "streets": [
+      "Mírové náměstí",
+      "Tyršovo náměstí",
+      "náměstí Svobody",
+      "Knížecí studánky"
+    ],
+    "tip": "Při stěhování větší knihovny rozdělte knihy do malých krabic a police označte podle dílů.",
+    "clearTip": "U domu s přístavbou vyznačte, kde končí věci k odvozu a začíná vybavení další domácnosti."
+  },
+  {
+    "id": "pribram",
+    "name": "Příbram",
+    "group": "Okres Příbram",
+    "population": 32917,
+    "code": 539911,
+    "zip": "26101",
+    "streets": [
+      "Alšovo náměstí",
+      "Hornické náměstí",
+      "Východní náměstí",
+      "Klaudova"
+    ],
+    "tip": "Při přesunu mezi centrem a Březovými Horami upřesněte část města i číslo domu.",
+    "clearTip": "U bytu se sklepem a samostatnou garáží uveďte, zda se mezi nimi musí přejíždět."
+  },
+  {
+    "id": "sedlcany",
+    "name": "Sedlčany",
+    "group": "Okres Příbram",
+    "population": 6784,
+    "code": 541281,
+    "zip": "26401",
+    "streets": [
+      "Sukovo náměstí",
+      "Komenského náměstí",
+      "Novoměstské náměstí",
+      "Na Morávce"
+    ],
+    "tip": "Při nakládce na náměstí zjistěte, zda majitel domu zpřístupní dvůr po celou dobu práce.",
+    "clearTip": "Pokud má zůstat jen několik kusů po rodině, označte je před focením barevnou páskou."
+  },
+  {
+    "id": "nove-straseci",
+    "name": "Nové Strašecí",
+    "group": "Okres Rakovník",
+    "population": 5710,
+    "code": 542164,
+    "zip": "27101",
+    "streets": [
+      "Tyršovo náměstí",
+      "Žižkovo náměstí",
+      "náměstí 5. května",
+      "Myslivečkova"
+    ],
+    "tip": "Při přesunu směrem na Kladno přidejte adresu případné zastávky pro další nábytek.",
+    "clearTip": "U samostatné dílny uveďte, které stroje jsou připevněné k podlaze a zda jsou odpojené."
+  },
+  {
+    "id": "rakovnik",
+    "name": "Rakovník",
+    "group": "Okres Rakovník",
+    "population": 15745,
+    "code": 541656,
+    "zip": "26901",
+    "streets": [
+      "Žižkovo nám.",
+      "Wintrovo nám.",
+      "Husovo náměstí",
+      "Malinovského"
+    ],
+    "tip": "Při nakládce z domu u náměstí ověřte, zda vede k bytu kratší cesta přes zadní vchod.",
+    "clearTip": "U staršího domu přidejte fotku průchodu z dvora na ulici a rozměry největší skříně."
   }
 ]
