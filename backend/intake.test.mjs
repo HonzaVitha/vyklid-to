@@ -741,7 +741,7 @@ test('TEST standard commission uses agreed total after a single voucher, without
 });
 
 test('TEST partner profiles, scoped offer email, partner acceptance, completion and one commission',async t=>{
- const {portal,testOfferAction}=await import('./portal.mjs');
+ const {portal}=await import('./portal.mjs');
  const db=database(),env={...environment(db),PORTALS_ENABLED:'true',INTAKE_GUARD_SECRET:'only-for-this-test-1234567890123456789'};
  t.after(()=>db.sql.close());
  const admin={role:'admin',subject:'TEST-admin'},partner={role:'partner',subject:'TEST-partner',partner_id:'TEST-mail-partner'};
@@ -764,14 +764,39 @@ test('TEST partner profiles, scoped offer email, partner acceptance, completion 
  assert.equal(r.status,200);assert.equal((await r.json()).sent,true);
  }finally{globalThis.fetch=original}
  assert.deepEqual(email.to,[env.OPERATOR_EMAIL]);assert.ok(!email.text.includes('operator+'));
- const key=email.text.split('#')[1].split('\n')[0];
- const act=(action,k=key)=>testOfferAction(post('test-nabidka',{key:k,action}),env);
- assert.equal((await act('show')).status,200);
- assert.notEqual((await act('accept',key+'x')).status,200);
+ assert.ok(email.text.includes('https://zvladnem.to/partner'));
+ Object.assign(env,{MAIL_FROM:'TEST <test@example.com>'});
+ const mail=[],pending=[];
+ const ctx={waitUntil(task){pending.push(task)}};
+ const auth=(op,data,session='')=>worker.fetch(new Request('https://zvladnem.to/api/partner/auth/'+op,{method:'POST',headers:{Origin:'https://zvladnem.to','Content-Type':'application/json',Cookie:session},body:JSON.stringify(data)}),env,ctx);
+ const go=(op,session,data)=>worker.fetch(new Request('https://zvladnem.to/api/partner/jobs/'+op,{method:data?'POST':'GET',headers:{Origin:'https://zvladnem.to','Content-Type':'application/json',Cookie:session},body:data?JSON.stringify(data):undefined}),env,ctx);
+ const address=env.OPERATOR_EMAIL,credentials={email:address,proof:'a'.repeat(64)};
+ const send=async f=>{try{globalThis.fetch=async(_,opts)=>{mail.push(JSON.parse(opts.body));return Response.json({id:'sim'})};await f();await Promise.all(pending)}finally{globalThis.fetch=original}};
+ await send(async()=>{assert.equal((await call('partners/invite',{id:partner.partner_id})).status,200)});
+ assert.equal(mail[0].to[0],address);
+ const token=mail[0].text.match(/pozvanka=([a-f0-9]{64})/)[1];
+ assert.equal((await auth('set',{...credentials,token,email:'other@example.invalid'})).status,401);
+ assert.equal((await auth('set',{...credentials,token})).status,200);
+ assert.equal((await auth('set',{...credentials,token})).status,401);
+ assert.equal((await auth('login',{...credentials,proof:'b'.repeat(64)})).status,401);
+ const login=await auth('login',credentials);assert.equal(login.status,200);
+ const cookie=login.headers.get('Set-Cookie').split(';')[0];
+ assert.equal((await go('jobs','')).status,401);
+ assert.equal((await go('partners',cookie)).status,403);
+ assert.equal((await go('jobs',cookie)).status,200);
+ const act=op=>go('jobs/'+op,cookie,{id:job});
  assert.equal((await act('complete')).status,409);
  assert.equal((await act('accept')).status,200);
  assert.equal((await act('accept')).status,409);
  assert.equal((await act('complete')).status,200);
+ await send(async()=>{assert.equal((await auth('forgot',{email:address})).status,202)});
+ const reset=mail[1].text.match(/obnova=([a-f0-9]{64})/)[1],next={email:address,proof:'c'.repeat(64)};
+ assert.equal((await auth('set',{...next,token:reset})).status,200);
+ assert.equal((await go('jobs',cookie)).status,401);
+ assert.equal((await auth('login',credentials)).status,401);
+ const second=(await auth('login',next)).headers.get('Set-Cookie').split(';')[0];
+ assert.equal((await auth('logout',{},second)).status,200);
+ assert.equal((await go('jobs',second)).status,401);
  const confirm=()=>call('jobs/confirm',{id:job,customer_confirmation_verified:true,evidence:'TEST customer verified'});
  assert.equal((await confirm()).status,200);assert.equal((await confirm()).status,409);
  assert.equal(db.sql.prepare('SELECT fee_czk FROM commission_invoices WHERE job_id=?').get(job).fee_czk,1800);

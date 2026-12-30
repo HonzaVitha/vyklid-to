@@ -1,7 +1,5 @@
-import {saveProfile,TEST_ID,testOffer,notifyOffer,testAction} from './partner-profiles.mjs';
-export async function testOfferAction(req,env){
- try{return await testAction(req,env,reply,(action,id,actor)=>portal(new Request('https://zvladnem.to/api/portal/jobs/'+action,{method:'POST',headers:{Origin:'https://zvladnem.to','Content-Type':'application/json'},body:JSON.stringify({id})}),env,actor))}catch{return reply({},400)}
-}
+import {invite} from './partner-login.mjs';
+import {saveProfile,TEST_ID,testOffer,notifyOffer} from './partner-profiles.mjs';
 import {voucherPrice} from '../pricing.js';
 import {activePricing,pricingAdmin} from './price-admin.mjs';
 import {behaviorReady,makeReport,storeWeeklyReport,reportStatus} from './behavior.mjs';
@@ -88,7 +86,7 @@ export async function portal(req,env,actorOverride){
   if(behaviorReady(env))try{behavior=await makeReport(env.DB);behavior_status=await reportStatus(env.DB)}catch{behavior_error=true}
   return reply({summary,metrics:metrics.results||[],sources:sources.results||[],behavior,behavior_status,behavior_error,behavior_enabled:behaviorReady(env)})
  }
- if(path==='/api/portal/partners'&&admin){const r=await env.DB.prepare("SELECT p.id,company_name,company_id,email,status,contract_accepted_at,f.profile_json,f.revision FROM partners p LEFT JOIN partner_profiles f ON f.partner_id=p.id ORDER BY company_name LIMIT 200").all();return reply({partners:r.results||[]})}
+ if(path==='/api/portal/partners'&&admin){const r=await env.DB.prepare("SELECT p.id,company_name,company_id,email,status,contract_accepted_at,f.profile_json,f.revision,EXISTS(SELECT 1 FROM partner_logins a WHERE a.partner_id=p.id AND a.verifier IS NOT NULL AND a.email=lower(p.email)) AS activated FROM partners p LEFT JOIN partner_profiles f ON f.partner_id=p.id ORDER BY company_name LIMIT 200").all();return reply({partners:r.results||[]})}
  if(path==='/api/portal/invoices'){const r=admin?await env.DB.prepare("SELECT id,job_id,partner_id,(SELECT i.name FROM partner_jobs j JOIN inquiries i ON j.inquiry_id=i.id WHERE j.id=commission_invoices.job_id) AS customer,fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=commission_invoices.job_id AND e.event_type='commission_standard20') AS standard_fee,status,invoice_number,due_at FROM commission_invoices ORDER BY id LIMIT 200").all():await env.DB.prepare("SELECT id,job_id,fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=commission_invoices.job_id AND e.event_type='commission_standard20') AS standard_fee,status,invoice_number,due_at FROM commission_invoices WHERE partner_id=? ORDER BY id LIMIT 200").bind(actor.partner_id).all();return reply({invoices:r.results||[]})}
  return reply({error:'Not found'},404)
  }
@@ -98,6 +96,16 @@ export async function portal(req,env,actorOverride){
  if(path==='/api/portal/behavior/report'&&admin){if(!behaviorReady(env))return reply({error:'Measurement disabled'},409);const created=await storeWeeklyReport(env.DB);return reply({created,...await reportStatus(env.DB)});}
  if(path==='/api/portal/partners/save'&&admin)return await saveProfile(env,x,actor,reply);
  const id=typeof x.id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(x.id)?x.id:null;if(!id)return reply({error:'Invalid ID'},400);
+ if(path==='/api/portal/partners/invite'&&admin){
+  return await invite(env,id,actor.subject)?reply({ok:true}):reply({error:'Pozvánku nelze odeslat. Ověřte stav účtu nebo zkuste později.'},400);
+ }
+ if(path==='/api/portal/partners/approve'&&admin){
+  if(id===TEST_ID||typeof x.evidence!=='string'||x.evidence.trim().length<5||x.evidence.length>300)return reply({},400);
+  const r=await env.DB.batch([
+   env.DB.prepare("UPDATE partners SET status='approved',contract_accepted_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending' AND contract_accepted_at IS NULL AND EXISTS(SELECT 1 FROM partner_logins a WHERE a.partner_id=partners.id AND a.email=lower(partners.email) AND a.verifier IS NOT NULL)").bind(id),
+   env.DB.prepare('UPDATE partner_logins SET approval_note=?,approved_by=? WHERE partner_id=? AND changes()=1').bind(x.evidence.trim(),actor.subject,id)]);
+  return r[1].meta.changes===1?reply({ok:true}):reply({},409);
+ }
  if(path==='/api/portal/review/decide'&&admin){
   if(!['clear','rejected'].includes(x.decision)||typeof x.evidence!=='string'||x.evidence.trim().length<5||x.evidence.length>500)return reply({error:'Review evidence required'},400);
   const r=await env.DB.batch([

@@ -17,7 +17,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
  const el=(tag,txt,parent)=>{const a=document.createElement(tag);if(txt!==undefined)a.textContent=String(txt);if(parent)parent.append(a);return a;};
  const feeInfo=net=>'Provize bez DPH '+money(net)+' · DPH 21 % '+money(net*21/100)+' · včetně DPH '+money(net*121/100);
  const money=n=>Number.isFinite(n)?n.toLocaleString('cs-CZ')+' Kč':'—';
- async function api(path,data){const r=await fetch('/api/portal/'+path,{cache:'no-store',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});if(!r.ok&&(path==='pricing'||path==='partners/save')&&r.status===400){const body=await r.json();throw Error(body.error||'Neplatný ceník.');}if(!r.ok)throw Error(r.status===401?'Přihlášení není platné.':r.status===409?'Stav se mezitím změnil. Obnovte seznam.':'Operace nebyla potvrzena ('+r.status+').');return r.json();}
+ async function api(path,data){const r=await fetch('/api/portal/'+path,{cache:'no-store',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});if(!r.ok&&(path==='pricing'||path==='partners/save'||path==='partners/invite')&&r.status===400){const body=await r.json();throw Error(body.error||'Neplatný ceník.');}if(!r.ok)throw Error(r.status===401?'Přihlášení není platné.':r.status===409?'Stav se mezitím změnil. Obnovte seznam.':'Operace nebyla potvrzena ('+r.status+').');return r.json();}
  function button(parent,txt,fn){const b=el('button',txt,parent);b.type='button';b.addEventListener('click',async()=>{if(busy)return;busy=true;b.disabled=true;const picker=$('section-select');if(parent===nav&&picker)picker.disabled=true;try{await fn();if(parent!==nav)status.textContent='Operace potvrzena.';}catch(e){status.textContent=e.message;}finally{busy=false;b.disabled=false;if(parent===nav&&picker)picker.disabled=false;syncNavigation();}});return b;}
  function syncNavigation(){
   const selected=navTabs.find(([id])=>id===active),picker=$('section-select');
@@ -279,7 +279,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
  function partnerList(rows){
   partners=rows;
   el('h2','Partneři',root);
-  el('p','Uložení profilu nezakládá přístup. Pro skutečné zakázky je nutné schválení a potvrzená smlouva.',root);
+  el('p','Po uložení rozbalte profil a pošlete pozvánku k nastavení hesla. Pro skutečné zakázky je nutné schválení a potvrzená smlouva.',root);
   const regions='Praha|Středočeský|Jihočeský|Plzeňský|Karlovarský|Ústecký|Liberecký|Královéhradecký|Pardubický|Vysočina|Jihomoravský|Olomoucký|Zlínský|Moravskoslezský'.split('|');
   function editor(x={}){
    const info=JSON.parse(x.profile_json||'{}');
@@ -289,6 +289,19 @@ export const STAFF_JS=String.raw`(function browserApp(){
    if(x.id){
     el('p',[x.email,info.phone,x.company_id?'IČO '+x.company_id:'',info.address].filter(Boolean).join(' · '),d);
     el('p',[info.fleet,info.radius?info.radius+' km od sídla':(info.regions||[]).join(', ')].filter(Boolean).join(' · '),d);
+    el('p',x.activated?'Heslo nastaveno · přihlášení e-mailem':'Heslo zatím nenastaveno',d);
+    if(!x.activated&&x.status!=='suspended')button(d,'Poslat pozvánku k nastavení hesla',async()=>{
+     if(!confirm('Poslat jednorázovou pozvánku na '+x.email+'?'))return;
+     await api('partners/invite',{id:x.id});el('p','Pozvánka odeslána. Platnost 24 hodin.',d);
+    });
+    if(x.activated&&x.status==='pending'&&x.id!=='TEST-mail-partner'){
+     const evidence=field(d,'Doklad o přijetí smlouvy (datum a reference)');evidence.maxLength=300;
+     button(d,'Schválit partnera',async()=>{
+      if(evidence.value.trim().length<5)throw Error('Doplňte doklad o přijetí smlouvy.');
+      if(!confirm('Je smlouva s '+x.company_name+' uzavřena a identita ověřena? Zpřístupnit přidělené zakázky?'))return;
+      await api('partners/approve',{id:x.id,evidence:evidence.value});await show('partners');
+     });
+    }
     if(x.id==='TEST-mail-partner'||!x.profile_json)return;
    }
    const inputs={};
