@@ -75,7 +75,7 @@ function robotPaths(){
 function robots(host,open){
  if(!open)return 'User-agent: *\nDisallow: /\n';
  return ['User-agent: *','Disallow: /',...robotPaths().flatMap(path=>['Allow: '+path+'$','Allow: '+path+'?']),...resources.map(path=>'Allow: '+path+(path.endsWith('/')?'':'$')),
-  ...(SEO_HOSTS.includes(host)?['Sitemap: https://'+host+'/sitemap.xml']:[])].join('\n')+'\n';
+  ...(SEO_HOSTS.includes(host)?['Allow: /sitemap.xml$','Sitemap: https://'+host+'/sitemap.xml']:[])].join('\n')+'\n';
 }
 const noindexHeaders=type=>({'Content-Type':type+'; charset=utf-8','X-Robots-Tag':'noindex','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
 const bodyFor=(request,body)=>request.method==='HEAD'?null:body;

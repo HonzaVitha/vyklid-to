@@ -52,6 +52,7 @@ test('each sitemap lists only final canonical same-host URLs; all entries are 20
   assert.ok(urls.length>=2);
   const robots=await request('https://'+host+'/robots.txt',envOpen);
   const rules=await robots.text();
+  assert.ok(rules.split('\n').includes('Allow: /sitemap.xml$'));
   assert.ok(rules.includes('Sitemap: https://'+host+'/sitemap.xml'));
   for(const url of urls){
    assert.equal(new URL(url).hostname,host);assert.ok(!all.has(url));all.add(url);
