@@ -174,7 +174,7 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const password=crypto.randomUUID(),token='f'.repeat(64);let proof,logged=false;
   await page.route('**/*',async route=>{
-   const request=route.request(),u=new URL(request.url);
+   const request=route.request(),u=new URL(request.url());
    if(u.origin!==origin)return route.abort();
    if(u.pathname.startsWith('/partner')){
     const response=partnerPage(u.pathname,{ready:true});
