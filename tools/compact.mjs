@@ -50,5 +50,6 @@ export function localPage(html){
  return html.replace('</head>','<link rel="stylesheet" href="/assets/compact.css"></head>').replace('<body>','<body class="compact-local">');
 }
 export function localModel(move){
- return samples([move],false)+'<script type="module" src="../../models.js"></script>';
+ const sample=samples([move],false);
+ return (move?sample:sample.slice(0,-6)+'<div><b>Odvoz sedačky</b><strong data-model="sofa">—</strong><small>Jeden kus · přízemí</small></div></div>')+'<script type="module" src="../../models.js"></script>';
 }

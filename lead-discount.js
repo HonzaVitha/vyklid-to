@@ -88,5 +88,12 @@ export function initDiscount({moving,form,live,send}){
   if(shown||Date.now()-started>90000){clearInterval(tick);return;}
   if(Date.now()-started>=15000&&document.visibilityState==='visible'&&!document.querySelector('dialog[open],.privacy-prompt')&&!form.contains(document.activeElement)&&!(moving?!live.hidden:form.style.display==='block'))open('popup');
  },1000);
+ const monitor=new AbortController();
+ const cancelPrompt=e=>{
+  if(e.target.closest?.('.privacy-prompt'))return;
+  clearInterval(tick);monitor.abort();
+ };
+ for(const action of ['pointerdown','keydown','input','focusin'])document.addEventListener(action,cancelPrompt,{capture:true,signal:monitor.signal});
+ if(document.activeElement?.matches('input,textarea,select'))cancelPrompt();
  return code;
 }

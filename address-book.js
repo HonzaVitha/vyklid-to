@@ -86,7 +86,7 @@ export function stopNote(){
  return stops().map((s,i)=>tr('Zastávka ','Stop ')+(i+1)+': '+s.querySelector('input').value.trim()+' · '+[...s.querySelectorAll('select')].map(e=>e.selectedOptions[0].textContent).join(', ')+'\n').join('');
 }
 export function addresses(form,moving){
- const source=el('small','adr-source',tr('Adresy ČÚZK · RÚIAN 11/2026. Lze zadat i ručně.','Addresses ČÚZK · RÚIAN 11/2026. Manual entry available.'));
+ const source=el('small','adr-source',tr('Zadejte ulici, číslo a město. Adresy ČÚZK · RÚIAN 11/2026. Lze zadat i ručně.','Enter street, house number and town. Addresses ČÚZK · RÚIAN 11/2026. Manual entry available.'));
  if(!moving){
   const addr=document.querySelector('#address'),local=document.querySelector('#locality');
   local.value='';local.closest('label').hidden=true;
@@ -159,7 +159,7 @@ export function addresses(form,moving){
     if(data.id!==id||seq!==id)return;
     if(data.failed)return fail(id);
     const detail=data.legs.length>1?' ('+data.legs.map(m=>(m/1000).toLocaleString(language==='en'?'en':'cs',{maximumFractionDigits:1})).join(' + ')+' km)':'';
-    report(data.km,tr('Trasa jedním směrem přibližně ','Estimated one-way route ')+data.km+' km'+detail+' · '+data.minutes+' min','ready',data.minutes);
+    report(data.km,tr('Trasa jedním směrem přibližně ','Estimated one-way route ')+data.km+' km'+detail+' · '+data.minutes+' min'+(detail?tr('. Celou trasu zaokrouhlujeme nahoru na km, úseky na desetiny.','. Total rounded up to full km, legs to tenths.') : ''),'ready',data.minutes);
    };
    worker.postMessage({id,points});
   }).catch(()=>fail(id));

@@ -7,7 +7,7 @@ function update(){
   if(!list)continue;
   const rooms=Number(node.dataset.model),entry={floor:0,lift:0};
   try{
-   const q=estimate(node.dataset.model==='office'?{service:'item',size:4,fill:1,floor:0,elevator:'none',carry:0}:rooms?{service:'moving',rooms,vehicle:'van',km:20,from:entry,to:entry}:{service:'flat',size:15,fill:1,floor:0,elevator:'none',carry:0},list);
+   const q=estimate(node.dataset.model==='sofa'?{service:'item',size:2.5,fill:1,floor:0,elevator:'none',carry:0}:node.dataset.model==='office'?{service:'item',size:4,fill:1,floor:0,elevator:'none',carry:0}:rooms?{service:'moving',rooms,vehicle:'van',km:20,from:entry,to:entry}:{service:'flat',size:15,fill:1,floor:0,elevator:'none',carry:0},list);
    const fmt=n=>n.toLocaleString(document.documentElement.lang==='en'?'en-GB':'cs-CZ');
    node.textContent=fmt(q.min_czk)+'–'+fmt(q.max_czk)+' Kč';
   }catch{ /* A changed tariff must never leave a stale price visible. */ }

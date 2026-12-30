@@ -12,7 +12,50 @@ const form=document.getElementById(moving?'moving':'result');
 addresses(form,moving);
 const company=document.getElementById('company-job');
 const companyPrefix=()=>company.checked?(language==='en'?'Business enquiry – ':'Firemní zakázka – '):'';
+const englishPage=language==='en';
+const noteLabel=document.querySelector('textarea[name="note"],textarea#note').closest('label');
+function question(anchor,id,cs,en,kind='text'){
+ const label=document.createElement('label'),input=document.createElement('input');
+ input.type=kind;input.id=input.name=id;
+ if(kind==='checkbox')label.append(input,' '+(englishPage?en:cs));
+ else{input.maxLength=90;label.append(englishPage?en:cs,input);}
+ anchor.before(label);return input;
+}
+const businessInfo=document.getElementById('business-info');
+const firmName=question(businessInfo,'firm-name','Název firmy (nepovinné)','Company name (optional)');
+const preferred=question(noteLabel,'time-window','Preferovaný čas (např. dopoledne)','Preferred time (e.g. morning)');
+const cleaning=!moving&&question(noteLabel,'clean-up','Následný úklid – cenu potvrdíme zvlášť','Cleaning afterwards – quoted separately','checkbox');
+const beforeEstimate=moving&&form.querySelector('.terms');
+const heavy=moving&&question(beforeEstimate,'heavy','Těžké břemeno (pianino, trezor) – cenu potvrdíme zvlášť','Heavy item (piano, safe) – quoted separately','checkbox');
+const weight=moving&&question(beforeEstimate,'heavy-details','Předmět, hmotnost a rozměry','Item, weight and dimensions');
+if(moving){
+ weight.parentElement.hidden=true;
+ heavy.addEventListener('change',()=>{weight.parentElement.hidden=!heavy.checked;});
+}
+const comment=noteLabel.querySelector('textarea');
+comment.required=false;
+comment.rows=2;
+comment.placeholder=englishPage?'E.g. narrow stairs, restricted parking or a fragile item':'Např. úzké schody, obtížné parkování nebo křehký nábytek';
+noteLabel.replaceChildren(englishPage?'Notes or possible complications (optional)':'Poznámka nebo možné komplikace (nepovinné)',comment);
+if(!moving)comment.setAttribute('form',form.id);
+(moving?beforeEstimate:document.getElementById('next').closest('.estimate')).before(noteLabel);
+function preferences(){
+ return [company.checked&&firmName.value.trim(),preferred.value.trim()&&(englishPage?'Preferred time: ':'Preferovaný čas: ')+preferred.value.trim(),cleaning.checked&&(englishPage?'Cleaning requested':'Prosím o následný úklid'),heavy.checked&&(englishPage?'Heavy item: ':'Těžké břemeno: ')+weight.value.trim()].filter(Boolean).map(x=>x+'\n').join('');
+}
+const originalTitle=document.title;
+const examples=[...document.querySelectorAll('.price-example h3')];
+const originalExamples=examples.map(x=>x.textContent);
+const office=document.querySelector('[data-type="house"]')?.lastChild;
+const originalOffice=office?.textContent;
 const syncBusiness=()=>{
+ firmName.parentElement.hidden=!company.checked;
+ document.title=company.checked?(moving?(englishPage?'Office moving':'Stěhování firem'):(englishPage?'Office clearance':'Vyklízení kanceláří'))+' | Zvládnem.to':originalTitle;
+ if(office){
+  office.textContent=company.checked?(englishPage?'Offices':'Kanceláře'):originalOffice;
+  businessInfo.textContent=englishPage?'Select Offices and enter the number of rooms, or choose individual items.':'Vyberte Kanceláře a počet místností, případně jednotlivé kusy nábytku.';
+ }
+ if(moving)examples.forEach((h,i)=>h.textContent=company.checked?(englishPage?['One office','Two offices','Three offices']:['Jedna kancelář','Dvě kanceláře','Tři kanceláře'])[i]||originalExamples[i]:originalExamples[i]);
+
  document.getElementById('business-info').hidden=!company.checked;
  const note=document.querySelector('textarea[name="note"],textarea#note');
  note.maxLength=1000-companyPrefix().length;
@@ -98,7 +141,7 @@ function selectedPlan(list){
 function scope(){
  if(moving){const access=i=>({floor:Number(value('floor'+i)),lift:pick('lift'+i)});return {service:'moving',rooms:Number(value('rooms')),vehicle:selectedPlan(getPriceList()).vehicle,minutes:duration(),km:value('km')===''?null:Number(value('km')),from:access(0),to:access(1),from_address:value('from'),to_address:value('to'),locality:'',extras:[...form.querySelectorAll('input[name=extras]:checked')].map(e=>e.value)};}
  const service=document.querySelector('.option.active').dataset.type;
- return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:false,locality:value('locality'),address:value('address')};
+ return {service,size:Number(value('volume')),fill:['flat','house','cellar'].includes(service)?Number(value('fill')):1,floor:Number(value('floor')),elevator:value('access'),carry:Number(value('carry')),combined:cleaning.checked,locality:value('locality'),address:value('address')};
 }
 function allowedService(){const id=moving?'moving':document.querySelector('.option.active').dataset.type;return config?.services.includes(id);}
 const manualPhotoActive=()=>manualPhotoCheck?.checked===true;
@@ -182,7 +225,7 @@ if(moving){
  calculateButton.type='button';
  const timing=field('timing');
  timing.onchange=()=>{const specific=pick('timing')===2;date.disabled=!specific;date.required=specific;document.getElementById('date-label').hidden=!specific;if(!specific)date.value='';};
- const contactNames=['customer','phone','email','postcode','note','privacy'];
+ const contactNames=['customer','phone','email','postcode','privacy'];
  contactNames.forEach(name=>field(name).disabled=true);
  const result=document.getElementById('result');
  const renderQuote=()=>{
@@ -201,12 +244,19 @@ if(moving){
    preview.textContent=(language==='en'?'With a valid 10% voucher, approx. ':'S platným 10% poukazem orientačně ')+low.toLocaleString(numberLocale)+(low===high?'':'–'+high.toLocaleString(numberLocale))+t(' Kč')+'. Minimum '+minimum.toLocaleString(numberLocale)+t(' Kč')+'.';
    result.append(preview);
   }
+  const extraLabels=[...form.querySelectorAll('input[name="extras"]:checked')].map(e=>e.closest('label').textContent.trim());
+  if(heavy.checked)extraLabels.unshift(englishPage?'heavy item handling':'manipulace s těžkým břemenem');
+  if(extraLabels.length){
+   const warning=document.createElement('strong');warning.style.display='block';
+   warning.textContent=(englishPage?'Excluded from the estimate and quoted separately: ':'Mimo odhad, naceníme individuálně: ')+extraLabels.join(', ')+'.';
+   result.prepend(warning);
+  }
   const actions=document.createElement('div');actions.className='moving-share-actions';
   const copy=document.createElement('button');copy.type='button';copy.className='cta';copy.textContent=t('Zkopírovat odkaz');
   const email=document.createElement('a');email.className='cta moving-share-secondary';email.href='mailto:?subject='+encodeURIComponent(t('Orientační kalkulace – Zvládnem.to'))+'&body='+encodeURIComponent(t('Posílám odkaz na orientační kalkulaci stěhování:')+' '+movingShareUrl()+'\n\n'+t('Odhad je nezávazný. Přesné adresy a kontaktní údaje odkaz neobsahuje.'));
   const shareStatus=document.createElement('p');shareStatus.className='small';shareStatus.setAttribute('role','status');shareStatus.setAttribute('aria-live','polite');
   copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(movingShareUrl());shareStatus.textContent=t('Odkaz zkopírován.');}catch{shareStatus.textContent=t('Kopírování se nepodařilo. Odkaz:')+' '+movingShareUrl();}});
-  actions.append(copy,email,shareStatus);result.append(actions);
+  if(!heavy.checked)actions.append(copy,email,shareStatus);result.append(actions);
   if(sharedMovingUrl){const inquiry=document.createElement('button');inquiry.type='button';inquiry.className='cta';inquiry.textContent=t('Pokračovat k nezávazné poptávce');inquiry.addEventListener('click',()=>{if(config)openInquiry();else status(t('Online odesílání je nyní nedostupné. Vyplněné údaje ponechte na stránce a zkuste znovu načíst připojení.'),'error');});result.append(inquiry);}
   updateSend();return true;
  };
@@ -216,7 +266,7 @@ if(moving){
  };
  const openInquiry=()=>{live.hidden=false;contactNames.forEach(name=>field(name).disabled=false);['customer','phone','postcode','privacy'].forEach(name=>field(name).required=true);ensureWidget();event('inquiry_start','moving');};
  onConfigReady=()=>{if(!result.hidden&&quoteValid&&!sharedMovingUrl&&live.hidden)openInquiry();};
- const scopeNames=new Set(['rooms','vehicle','km','floor0','lift0','floor1','lift1','extras']);
+ const scopeNames=new Set(['rooms','vehicle','km','floor0','lift0','floor1','lift1','extras','heavy']);
  const refreshQuote=e=>{
   if(['rooms','vehicle','km'].includes(e.target.name))showPlan();
   if(e.target.name==='km'){
@@ -390,7 +440,7 @@ async function submit(e){
  const token=firstParty?guardToken:widget!==null?window.turnstile.getResponse(widget):'';
  if(!token){event('submit_error',currentService());status(t('Počkejte prosím na dokončení ověření proti spamu.'),'error');return;}
  if(!consent.checked){event('validation_error',currentService());status(t('Potvrďte seznámení s informacemi o zpracování údajů.'),'error');consent.focus();return;}
- const payload={...scope(),language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:companyPrefix()+stopNote()+value('note'),timing:moving?['asap','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked')?.value||'flexible',privacy_ack:true,privacy_version:config.privacy_version,website:form.querySelector('[name="website"]')?.value||''};
+ const payload={...scope(),business:company.checked,heavy:!!heavy.checked,cleaning:!!cleaning.checked,language,name:value(moving?'customer':'name'),phone:value('phone'),email:value('email'),postcode:value('postcode').replace(/\s/g,''),note:companyPrefix()+preferences()+stopNote()+value('note'),timing:moving?['asap','flexible','specific'][pick('timing')]:form.querySelector('input[name=timing]:checked')?.value||'flexible',privacy_ack:true,privacy_version:config.privacy_version,website:form.querySelector('[name="website"]')?.value||''};
  if(payload.note.length>1000){status(language==='en'?'Shorten notes or stop details to 1,000 characters.':'Zkraťte poznámku včetně zastávek na nejvýše 1 000 znaků.','error');return;}
  const code=document.getElementById('voucher-code')?.value.trim();if(code)payload.voucher_code=code;
  if(config.photos_enabled===true&&photoControl?.photos.length){payload.photos=photoControl.photos;if(photoAnalysis?.applied)payload.photo_estimate=photoAnalysis.applied;}
@@ -406,6 +456,11 @@ async function submit(e){
   complete=true;photoControl?.clear();
   if(result.review_pending)status(t('Poptávka byla uložena ke kontrole. Číslo: ')+result.inquiry_id+t('. E-mail zatím nebyl odeslán.'),'success');
   else status(t('Děkujeme, poptávku jsme přijali. Číslo: ')+result.inquiry_id+t('. Ozveme se s upřesněním ceny a termínu.')+(payload.email?t(' Potvrzení Vám pošleme také e-mailem.'):''),'success');
+  if(!result.review_pending){
+   const next=document.createElement('strong');next.style.display='block';
+   next.textContent=(englishPage?'Reference ':'Číslo pro komunikaci ')+result.inquiry_id.slice(0,8)+(englishPage?' · Date pending confirmation. Check spam if needed.':' · Termín ještě není rezervovaný. Zkontrolujte i spam.');
+   receipt.prepend(next);
+  }
   if(result.new_inquiry&&!result.review_pending)event('generate_lead',payload.service,result.inquiry_id);
   const another=document.createElement('a');another.href=moving?'./stehovani.html#rozsah':'./#kalkulace';another.textContent=t('Zadat další poptávku');another.onclick=()=>location.reload();receipt.after(another);
   receipt.focus({preventScroll:true});receipt.scrollIntoView({block:'nearest'});
