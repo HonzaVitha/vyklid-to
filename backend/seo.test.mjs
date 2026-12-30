@@ -141,7 +141,13 @@ test('Seznam Webmaster: one host-specific tag on each public homepage only',asyn
 };
  for(const host of SEO_HOSTS){
   const base='https://'+host;
-  for(const path of host==='stehovani.zvladnem.to'?['/','/stehovani']:['/']){
+  const home=await request(base+'/',envOpen);
+  const path=host==='stehovani.zvladnem.to'?'/stehovani':'/';
+  if(path!=='/'){
+   assert.equal(home.status,301);
+   assert.equal(home.headers.get('Location'),base+path);
+  }
+  {
    const html=await (await request(base+path,envOpen)).text();
    const head=html.match(/<head\b[^>]*>[\s\S]*?<\/head>/i)?.[0]||'';
    assert.equal(html.split('seznam-wmt').length,2,host+path);
