@@ -10,6 +10,18 @@ import locations from '../locations.json' with {type:'json'};
 // previews, static source/GitHub Pages and query-string URLs never get index.
 export const SEO_HOSTS=Object.freeze(['zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to']);
 const [apex,moving,clearance]=SEO_HOSTS;
+// Public verification tags for Seznam Webmaster, scoped to the production homepages.
+const seznamWmt=Object.freeze({
+  "zvladnem.to": "Sz1mRqTYMYPSmie8lw4dg8rAHk6InzWn",
+  "vyklizeni.zvladnem.to": "HOQlZ7uJiywIiwF946eBTNnB2TJpTc7M",
+  "stehovani.zvladnem.to": "UHLdXcIBAjq9SmYd7V7J7HyctjrEbh03"
+});
+// IndexNow proof files are public and unique to each production hostname.
+export const indexNowKeys=Object.freeze({
+  "zvladnem.to": "96107da1df54a9ee345d4743ed7058c5",
+  "vyklizeni.zvladnem.to": "8d7166ebcdf872fba8ee65bfe7bdc4af",
+  "stehovani.zvladnem.to": "a6e968e9a9f8e0c7edaa1e148aa45184"
+});
 const owned=new Set([...SEO_HOSTS,'www.zvladnem.to']);
 const locationIds=new Set([...locations.locations,...areas].map(x=>x.id));
 const serviceHost={stehovani:moving,vyklizeni:clearance};
@@ -75,7 +87,7 @@ function robotPaths(){
 function robots(host,open){
  if(!open)return 'User-agent: *\nDisallow: /\n';
  return ['User-agent: *','Disallow: /',...robotPaths().flatMap(path=>['Allow: '+path+'$','Allow: '+path+'?']),...resources.map(path=>'Allow: '+path+(path.endsWith('/')?'':'$')),
-  ...(SEO_HOSTS.includes(host)?['Allow: /sitemap.xml$','Sitemap: https://'+host+'/sitemap.xml']:[])].join('\n')+'\n';
+  ...(SEO_HOSTS.includes(host)?['Allow: /'+indexNowKeys[host]+'.txt$', 'Allow: /sitemap.xml$','Sitemap: https://'+host+'/sitemap.xml']:[])].join('\n')+'\n';
 }
 const noindexHeaders=type=>({'Content-Type':type+'; charset=utf-8','X-Robots-Tag':'noindex','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
 const bodyFor=(request,body)=>request.method==='HEAD'?null:body;
@@ -84,6 +96,11 @@ const bodyFor=(request,body)=>request.method==='HEAD'?null:body;
 export function seoControl(request,url,env){
  const open=seoEnabled(url,env)&&!url.search,method=publicMethod(request.method);
  if(url.pathname==='/robots.txt')return new Response(bodyFor(request,method?robots(url.hostname,open):'Method not allowed'),{status:method?200:405,headers:noindexHeaders('text/plain')});
+ if(/^\/[a-f0-9]{32}\.txt$/.test(url.pathname)){
+  const key=indexNowKeys[url.hostname];
+  const ok=method&&open&&SEO_HOSTS.includes(url.hostname)&&url.pathname==='/'+key+'.txt';
+  return new Response(bodyFor(request,ok?key:'Not found'),{status:ok?200:404,headers:noindexHeaders('text/plain')});
+ }
  if(url.pathname==='/sitemap.xml'){
   if(!method||!open||!SEO_HOSTS.includes(url.hostname))return new Response(bodyFor(request,method?'Not found':'Method not allowed'),{status:method?404:405,headers:noindexHeaders('text/plain')});
   const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+sitemapUrls(url.hostname,env).map(url=>'  <url><loc>'+url+'</loc></url>').join('\n')+'\n</urlset>\n';
@@ -124,9 +141,10 @@ export async function seoAssetResponse(response,headers,request,url,env){
  if([...sourceHead.matchAll(marker)].length!==1||[...sourceHead.matchAll(/<meta\b[^>]*\bname=["']robots["']/gi)].length!==1||/<link\b[^>]*\brel=["']canonical["']/i.test(sourceHead)||/<meta\b[^>]*\bname=["'](?:googlebot|bingbot|seznambot)["']/i.test(sourceHead))return unchanged(original);
  const index=eligible(route,env);
  const target=canonical(route);
+ const wmt=index&&(url.pathname==='/'||(url.hostname===moving&&url.pathname==='/stehovani'))&&seznamWmt[url.hostname];
  const updated=sourceHead.replace(marker,index?'<meta name="robots" content="index,follow">':'<meta name="robots" content="noindex,follow">')
   .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?\s*>/gi,'<meta property="og:url" content="'+target+'">')
-  .replace(/<\/head>/i,'<link rel="canonical" href="'+target+'"></head>');
+  .replace(/<\/head>/i,'<link rel="canonical" href="'+target+'">'+(wmt?'<meta name="seznam-wmt" content="'+wmt+'" />':'')+'</head>');
  const html=canonicalLocalLinks(original.replace(sourceHead,updated));
  // Transformed bytes and canonical decision vary by host and flag. Never
  // retain stale validators/lengths or cache indexable content across rollback.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import worker from './worker.mjs';
-import {SEO_HOSTS,seoRoute,sitemapUrls} from './seo.mjs';
+import {indexNowKeys,SEO_HOSTS,seoRoute,sitemapUrls} from './seo.mjs';
 import {englishHtml} from '../tools/english.mjs';
 import catalog from '../locations.json' with {type:'json'};
 
@@ -130,5 +130,45 @@ test('private, QA, non-GET, unknown and error responses are never opened, includ
   ['<head><meta name="robots" content="noindex,follow"></head>',200,{'Content-Type':'application/json'}]
  ]){
   const res=await request(url,{...envOpen,ASSETS:{fetch:()=>new Response(body,{status,headers})}});noindex(res);
+ }
+});
+
+test('Seznam Webmaster: one host-specific tag on each public homepage only',async()=>{
+ const expected={
+  "zvladnem.to": "Sz1mRqTYMYPSmie8lw4dg8rAHk6InzWn",
+  "vyklizeni.zvladnem.to": "HOQlZ7uJiywIiwF946eBTNnB2TJpTc7M",
+  "stehovani.zvladnem.to": "UHLdXcIBAjq9SmYd7V7J7HyctjrEbh03"
+};
+ for(const host of SEO_HOSTS){
+  const base='https://'+host;
+  const home=await request(base+'/',envOpen);
+  const path=host==='stehovani.zvladnem.to'?'/stehovani':'/';
+  if(path!=='/'){
+   assert.equal(home.status,301);
+   assert.equal(home.headers.get('Location'),base+path);
+  }
+  {
+   const html=await (await request(base+path,envOpen)).text();
+   const head=html.match(/<head\b[^>]*>[\s\S]*?<\/head>/i)?.[0]||'';
+   assert.equal(html.split('seznam-wmt').length,2,host+path);
+   assert.ok(head.includes('<meta name="seznam-wmt" content="'+expected[host]+'" />'),host+path);
+  }
+  for(const [path,env] of [['/',{}],['/?qa=1',envOpen],['/en/',envOpen]]){
+   assert.doesNotMatch(await (await request(base+path,env)).text(),/seznam-wmt/);
+  }
+ }
+});
+
+test('IndexNow proofs are host specific and unavailable in preview',async()=>{
+ for(const host of SEO_HOSTS){
+  const key=indexNowKeys[host],base='https://'+host;
+  const path='/'+key+'.txt';
+  const proof=await request(base+path,envOpen);
+  assert.equal(proof.status,200);
+  assert.equal(await proof.text(),key);
+  assert.ok((await (await request(base+'/robots.txt',envOpen)).text()).includes('Allow: '+path+'$'));
+  assert.equal((await request(base+path,{})).status,404);
+  assert.equal((await request(base+path+'?qa=1',envOpen)).status,404);
+  for(const other of SEO_HOSTS.filter(x=>x!==host))assert.equal((await request('https://'+other+path,envOpen)).status,404);
  }
 });
