@@ -1,5 +1,7 @@
-import {testOfferAction} from './portal.mjs';
-import {testPage} from './test-offer-page.mjs';
+import {partnerSession,loginApi} from './partner-login.mjs';
+import {partnerPage} from './partner-page.mjs';
+
+
 import * as generatedPages from './calculator-html.mjs';
 const {CALCULATOR_HTML,PUBLIC_BUNDLE={}}=generatedPages;
 import {activePricing} from './price-admin.mjs';
@@ -87,8 +89,20 @@ export default {
   const u=new URL(req.url),servicePath=serviceSubdomainPath(u.hostname,u.pathname);
   if(servicePath!==u.pathname){u.pathname=servicePath;req=new Request(u,req)}
   if(u.hostname==='zvladnem.to'&&env.PORTALS_ENABLED==='true'){
-   if(u.pathname==='/api/test-nabidka')return testOfferAction(req,env);
-   if(u.pathname==='/test-nabidka'||u.pathname==='/test-nabidka.js')return testPage(u.pathname.endsWith('.js'));
+   if(u.pathname==='/partner'||u.pathname.startsWith('/partner/')||u.pathname.startsWith('/api/partner/')){
+    try{
+     if(u.pathname.startsWith('/api/partner/auth/'))return await loginApi(req,env,ctx,u.pathname.slice('/api/partner/auth/'.length));
+     if(req.method==='GET'&&['/partner','/partner/login.js'].includes(u.pathname))return partnerPage(u.pathname);
+     const account=await partnerSession(req,env);
+     if(req.method==='GET'&&['/partner/zakazky','/partner/jobs.js'].includes(u.pathname))return partnerPage(u.pathname,account);
+     if(!account?.ready)return json({error:'Přihlášení vyžadováno.'},401);
+     const action=u.pathname.slice('/api/partner/jobs/'.length);
+     if(!u.pathname.startsWith('/api/partner/jobs/')||!(req.method==='GET'?['me','jobs']:['jobs/accept','jobs/complete']).includes(action))return json({},403);
+     return await portal(new Request('https://zvladnem.to/api/portal/'+action,req),env,account);
+    }catch{return json({error:'Přihlášení dočasně nedostupné.'},503)}
+   }
+   if(u.pathname==='/api/test-nabidka')return json({},410);
+   if(u.pathname==='/test-nabidka'||u.pathname==='/test-nabidka.js')return Response.redirect('https://zvladnem.to/partner#login',303);
   }
   if(u.pathname.startsWith('/api/portal/'))return portal(req,env);
   if(['/staff','/staff/','/staff.js'].includes(u.pathname)){

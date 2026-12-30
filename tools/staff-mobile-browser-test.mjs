@@ -167,4 +167,44 @@ try{
   assert.deepEqual(requests.map(x=>x.path),['me','jobs']);assert.deepEqual(errors,[]);
   await page.close();
  }
+ {
+  // Synthetic partner only. No external traffic or production credentials.
+  const {partnerPage}=await import('../backend/partner-page.mjs');
+  const page=await browser.newPage({viewport:{width:360,height:800}});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const password=crypto.randomUUID(),token='f'.repeat(64);let proof,logged=false;
+  await page.route('**/*',async route=>{
+   const request=route.request(),u=new URL(request.url());
+   if(u.origin!==origin)return route.abort();
+   if(u.pathname.startsWith('/partner')){
+    const response=partnerPage(u.pathname,{ready:true});
+    return route.fulfill({status:200,headers:Object.fromEntries(response.headers),body:await response.text()});
+   }
+   if(u.pathname.startsWith('/api/partner/auth/')){
+    const body=request.postDataJSON();
+    if(u.pathname.endsWith('/set')){assert.equal(body.token,token);assert.match(body.proof,/^[a-f0-9]{64}$/);proof=body.proof}
+    if(u.pathname.endsWith('/login')){assert.equal(body.proof,proof);logged=true}
+    if(u.pathname.endsWith('/logout'))logged=false;
+    return route.fulfill({json:{ok:true}});
+   }
+   if(u.pathname==='/api/partner/jobs/me'&&logged)return route.fulfill({json:{role:'partner'}});
+   if(u.pathname==='/api/partner/jobs/jobs'&&logged)return route.fulfill({json:{jobs:[job]}});
+   return route.abort();
+  });
+  await page.goto(origin+'/partner#pozvanka='+token);
+  await page.locator('#email').fill('test@example.invalid');
+  await page.locator('#pass').fill(password);await page.locator('#check').fill(password);
+  await checkOverflow(page,'partner setup');
+  await page.getByRole('button',{name:'Nastavit heslo'}).click();
+  await page.getByText('Heslo je nastavené.',{exact:false}).waitFor();
+  await page.locator('#pass').fill(password);
+  await page.getByRole('button',{name:'Přihlásit se'}).click();
+  await page.getByText('Moje zakázky',{exact:true}).waitFor();
+  await page.locator('.record-row-toggle').first().click();
+  assert.ok(await page.getByRole('button',{name:'Přijmout nabídku',exact:true}).isVisible());
+  await page.getByText('Odhlásit se',{exact:true}).click();
+  await page.getByRole('button',{name:'Přihlásit se'}).waitFor();
+  assert.equal(logged,false);assert.deepEqual(errors,[]);await page.close();
+  console.log('PASS isolated TEST partner activation, password login, jobs and logout');
+ }
 }finally{await browser.close();}
