@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import worker from './worker.mjs';
-import {SEO_HOSTS,seoRoute,sitemapUrls} from './seo.mjs';
+import {indexNowKeys,SEO_HOSTS,seoRoute,sitemapUrls} from './seo.mjs';
 import {englishHtml} from '../tools/english.mjs';
 import catalog from '../locations.json' with {type:'json'};
 
@@ -156,5 +156,19 @@ test('Seznam Webmaster: one host-specific tag on each public homepage only',asyn
   for(const [path,env] of [['/',{}],['/?qa=1',envOpen],['/en/',envOpen]]){
    assert.doesNotMatch(await (await request(base+path,env)).text(),/seznam-wmt/);
   }
+ }
+});
+
+test('IndexNow proofs are host specific and unavailable in preview',async()=>{
+ for(const host of SEO_HOSTS){
+  const key=indexNowKeys[host],base='https://'+host;
+  const path='/'+key+'.txt';
+  const proof=await request(base+path,envOpen);
+  assert.equal(proof.status,200);
+  assert.equal(await proof.text(),key);
+  assert.ok((await (await request(base+'/robots.txt',envOpen)).text()).includes('Allow: '+path+'$'));
+  assert.equal((await request(base+path,{})).status,404);
+  assert.equal((await request(base+path+'?qa=1',envOpen)).status,404);
+  for(const other of SEO_HOSTS.filter(x=>x!==host))assert.equal((await request('https://'+other+path,envOpen)).status,404);
  }
 });
