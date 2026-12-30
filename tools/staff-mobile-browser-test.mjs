@@ -88,7 +88,8 @@ try{
   await page.getByText('Zadat dohodnutou cenu',{exact:true}).first().click();
   await page.locator('.record-row-toggle').nth(1).click();
   await page.getByText('Zadat dohodnutou cenu',{exact:true}).nth(1).click();
-  assert.ok(await page.getByText('Platný poukaz:',{exact:false}).isVisible());
+  assert.ok(await page.locator('.record-card').nth(1).getByText('Platný poukaz:',{exact:false}).isVisible());
+  assert.equal(await page.getByText('Platný poukaz:',{exact:false}).count(),voucher?2:1);
   assert.equal(await page.getByRole('button',{name:'Vytvořit zakázku',exact:true}).count(),2);
   await checkOverflow(page,'open forms '+width);
   async function section(id,txt){

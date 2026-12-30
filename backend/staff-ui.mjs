@@ -366,7 +366,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
       let scope={};try{scope=JSON.parse(row.scope_json||'{}');}catch{}
       const discount=scope?.voucher?.percent===10;
       const minimum=row.service==='moving'?(data.moving_minimum??2500):0;
-      if(discount)el('aside','Zadejte cenu před 10% slevou.'+(minimum?' I po slevě zákazník zaplatí minimálně '+money(minimum)+'.':''),action);
+      if(discount)el('aside','Platný poukaz: 10 %. Zadejte cenu před slevou.'+(minimum?' I po slevě zákazník zaplatí minimálně '+money(minimum)+'.':''),action);
       const fields=el('div',undefined,action);fields.className='quote-fields';
       const price=field(fields,discount?'Běžná dohodnutá cena před slevou (Kč)':'Dohodnutá cena (Kč)','number');price.min=Math.max(1,minimum);price.step=1;
       const preview=el('p','Provize 20 % z konečné ceny + DPH. Základ provize zaokrouhlujeme na celé Kč.',action);
