@@ -1,12 +1,12 @@
+import {noTest,testInquiry,testLabel} from './inquiry-kind.mjs';
 import {leadWindow} from './lead-dashboard.mjs';
 import {pragueDay} from './metrics.mjs';
 import {behaviorReady,BEHAVIOR_POLICY} from './behavior.mjs';
 import {TEST_ID} from './partner-profiles.mjs';
 const ads=['google_ads','sklik'],services=['moving','clearance'];
 const validDay=(v,today)=>typeof v==='string'&&/^20\d\d-\d\d-\d\d$/.test(v)&&v<=today&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
-const synthetic=row=>[row.name,row.note,row.email].some(s=>/(?:^|[^a-z0-9])(?:test|reg)\d*(?:$|[^a-z0-9])/i.test(s||''));
 export function attribution(env,x,data){
- if(!behaviorReady(env)||x.analytics_consent!==true||x.analytics_policy!==BEHAVIOR_POLICY||x.ad_scope!=='cost-v1'||x.analytics_mode!=='live'||synthetic(data))return '{}';
+ if(!behaviorReady(env)||x.analytics_consent!==true||x.analytics_policy!==BEHAVIOR_POLICY||x.ad_scope!=='cost-v1'||x.analytics_mode!=='live'||testInquiry(data)||testLabel.test(data.email||''))return '{}';
  const channel=ads.includes(x.ad_channel)?x.ad_channel:'other';
  return JSON.stringify({scope:'cost-v1',channel});
 }
@@ -27,7 +27,7 @@ export async function adResults(db,days=7,end=pragueDay(),today=pragueDay()){
  const dates=leadWindow(days===1?7:days,end).dates.slice(-days),start=dates[0].day;
  const costs=(await db.prepare('SELECT day,channel,service,halere FROM ad_spend WHERE day BETWEEN ? AND ? ORDER BY day DESC,channel,service').bind(start,end).all()).results;
  // One inquiry per row. Both joins use a UNIQUE foreign key. Never send customer fields to the browser.
- const query=`SELECT i.name,i.note,i.email,i.service,i.attribution_json,j.partner_id,j.status,
+ const query=`SELECT ${noTest} AS live,i.email,i.service,i.attribution_json,j.partner_id,j.status,
  j.price_czk,c.fee_czk,c.status AS invoice,
  EXISTS(SELECT 1 FROM lead_email_contacts l WHERE l.is_test=1 AND (l.voucher_inquiry_id=i.id OR l.email=lower(trim(i.email)))) AS test_contact
  FROM inquiries i LEFT JOIN partner_jobs j ON j.inquiry_id=i.id LEFT JOIN commission_invoices c ON c.job_id=j.id AND c.partner_id=j.partner_id
@@ -40,7 +40,7 @@ export async function adResults(db,days=7,end=pragueDay(),today=pragueDay()){
  let excluded=0;
  const {results}=await db.prepare(query).bind(dates[0].start,dates.at(-1).end).all();
  for(const x of results){
-  if(x.partner_id===TEST_ID||/^(TEST|REG)-/i.test(x.partner_id||'')||x.test_contact||synthetic(x)){excluded++;continue}
+  if(x.partner_id===TEST_ID||/^(TEST|REG)-/i.test(x.partner_id||'')||x.test_contact||!x.live||testLabel.test(x.email||'')){excluded++;continue}
   let source;try{source=JSON.parse(x.attribution_json)}catch{}
   const channel=source?.scope==='cost-v1'&&[...ads,'other'].includes(source.channel)?source.channel:'unknown';
   const r=rows.find(r=>r.channel===channel&&r.service===(x.service==='moving'?'moving':'clearance'));

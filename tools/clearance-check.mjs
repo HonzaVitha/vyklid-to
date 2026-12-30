@@ -29,3 +29,46 @@ export async function testClearance(page,list){
   console.log('TEST clearance '+total+' Kč '+service+' '+await output.innerText()+' '+q.min_czk+'–'+q.max_czk+' Kč');
  }
 }
+
+// TEST only. Use the local Worker even for links whose published host is absolute.
+export async function testLocalEntry(page,site){
+ assert.match(site,/^http:\/\/127\.0\.0\.1:\d+$/);
+ const city='ceske-budejovice';
+ async function clearance(path,service,size){
+  await page.goto(site+path);
+  await page.locator('#company-job').waitFor({state:'attached'});
+  assert.equal(await page.locator('.option[aria-pressed=true]').getAttribute('data-type'),service,path);
+  assert.equal(await page.locator('#volume').inputValue(),size,path);
+  assert.equal(await page.locator('#address').inputValue(),'');
+  assert.equal(await page.locator('#postcode').inputValue(),'');
+  if(path.includes(city))assert.match(await page.locator('.area-hint').innerText(),/České Budějovice/);
+ }
+ const pathOf=u=>u.pathname+u.search+u.hash;
+ for(const lang of ['/','/en/']){
+  await clearance(lang+'?qa=1','flat','15');
+  await clearance(lang+'?qa=1&service=item&size=1','item','1');
+ }
+ await page.goto(site+'/lokalni/vyklizeni/'+city+'?qa=1');
+ const direct=new URL(await page.locator('.cta a').first().getAttribute('href'));
+ assert.equal(direct.hostname,'vyklizeni.zvladnem.to');
+ assert.equal(direct.searchParams.get('locality'),city);
+ await clearance(pathOf(direct),'flat','15');
+ await page.goto(site+'/home.html?qa=1&locality='+city+'&service=house&size=36&rooms=2&phone=TEST&address=TEST');
+ const card=async selector=>new URL(await page.locator(selector).evaluate(a=>a.href));
+ await page.waitForFunction(id=>new URL(document.querySelector('[data-service-link=clearance]').href).searchParams.get('locality')===id,city,{timeout:5000});
+ const clear=await card('[data-service-link=clearance]'),move=await card('[data-service-link=moving]'),language=await card('[data-language-switch]');
+ for(const url of [clear,move,language]){
+  assert.equal(url.searchParams.get('locality'),city);
+  assert.equal(url.searchParams.get('qa'),'1');
+  assert.doesNotMatch(url.href,/phone|address|TEST/);
+ }
+ assert.equal(clear.searchParams.has('rooms'),false);
+ assert.equal(move.searchParams.get('rooms'),'2');
+ assert.equal(move.searchParams.has('service')||move.searchParams.has('size'),false);
+ assert.equal(language.searchParams.get('service'),'house');
+ await clearance(pathOf(clear),'house','36');
+ const english=await card('[data-language-switch]');
+ assert.equal(english.pathname,'/en/');
+ await clearance(pathOf(english),'house','36');
+ console.log('PASS TEST generic clearance defaults to flat, explicit item, ČB and CZ/EN hub presets');
+}

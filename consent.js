@@ -140,8 +140,18 @@ function observeSteps(){
   seen.add(name);
   measure(name,pageService());
  };
+ // A user may leave after choosing a property type or typing an address.
+ // Keep the existing per-page milestone, without reading any field value.
+ const startEstimate=e=>{
+  if(!e.isTrusted||document.querySelector('#manual-photo-mode')?.checked)return;
+  emitDetailedEvent('estimate_start',pageService());
+ };
+ document.addEventListener('click',e=>{
+  if(e.target.closest?.('#kalkulace .option[data-type]'))startEstimate(e);
+ },true);
  document.addEventListener('input',e=>{
   if(!e.isTrusted)return;
+  if(e.target.matches?.('#moving .adr-wrap input[role=combobox],#kalkulace .adr-wrap input[role=combobox]'))startEstimate(e);
   if(e.target.closest?.('#moving-live,#result,.call-request')&&e.target.matches('input,textarea,select'))record('inquiry_edit_start');
   else if(e.target.closest?.('#moving,#kalkulace')&&e.target.matches('input,select,textarea'))record('calculator_edit_start');
  },true);
@@ -181,7 +191,10 @@ function measure(name,service){
  }catch{/* Measurement must never disrupt the calculator. */}
 }
 export function confirmedLead(result,payload){
- if(new URLSearchParams(location.search).get('ga_test')==='1'||result?.new_inquiry!==true||result.review_pending!==false||/\b(?:test|reg)\d*\b/i.test([payload.name,payload.note,payload.email].join(' ')))return;
+ if(new URLSearchParams(location.search).get('ga_test')==='1'||result?.new_inquiry!==true||result.review_pending!==false)return;
+ // Fall back to the conservative label check when a previous Worker responds.
+ const marker=/\b(?:retest|test|reg)\d*\b/i;
+ if((result.test_inquiry??marker.test([payload.name,payload.note].join(' ')))||marker.test(payload.email||''))return;
  measure('generate_lead',pageService());
 }
 function qaMode(){
@@ -237,7 +250,14 @@ export function costConsent(){
  }catch{return {}}
 }
 export function analyticsConsent(){
- return active.analytics&&loadChoice()?.analytics===true?{analytics_consent:true,analytics_policy:policy(active),analytics_source:currentSource(),...(detailed(active)?analyticsDimensions():{})}:{};
+ if(!active.analytics||!loadChoice()?.analytics)return {};
+ const dimensions=detailed(active)?analyticsDimensions():{};
+ // Debug traffic stays visible to the GA verifier but out of internal live totals.
+ if(new URLSearchParams(location.search).get('ga_test')==='1'){
+  if(!detailed(active))return {};
+  dimensions.analytics_mode='qa';
+ }
+ return {analytics_consent:true,analytics_policy:policy(active),analytics_source:currentSource(),...dimensions};
 }
 const emitted=new Set();
 export function emitEvent(name,service,id){

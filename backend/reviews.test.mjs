@@ -63,9 +63,9 @@ test('TEST reviews require a separate affirmative choice, email and a production
 test('TEST verified completion count is a single cached number, excludes TEST/REG and unconfirmed work',async t=>{
  const env=setup(t);
  assert.deepEqual(await (await counts(env)).json(),{completed:0});
- seed(env,'01',{scope:{}});seed(env,'02',{status:'archive',service:'moving'});
+ seed(env,'01',{note:'test nosnosti',scope:{test_context:'prose-v1'}});seed(env,'02',{status:'archive',service:'moving'});
  for(const [index,row] of [{status:'confirm'},{status:'new'},{evidence:null},{status:'archive',evidence:'x'},{state:'review'},{state:'rejected'},
-  {company:'REG Partner'},{partner:'TEST-mail-partner'},{name:'TEST01'},{note:'REG - ověření'},{email:'someone+test-02@ukazka.example'},{service:'garden'}].entries())seed(env,'x'+index,row);
+  {company:'REG Partner'},{partner:'TEST-mail-partner'},{name:'TEST01'},{note:'test nosnosti'},{note:'RETEST 01'},{scope:{test_context:'qa-v1'}},{note:'REG - ověření'},{email:'someone+test-02@ukazka.example'},{service:'garden'}].entries())seed(env,'x'+index,row);
  env.DB.sql.exec("INSERT INTO job_events SELECT 'second','02',actor_subject,event_type,created_at,detail_json FROM job_events WHERE id='02'");
  for(const domain of ['https://zvladnem.to','https://stehovani.zvladnem.to',origin]){
   const res=await counts(env,domain);
@@ -81,9 +81,9 @@ test('TEST verified completion count is a single cached number, excludes TEST/RE
 test('TEST review requests select only opted-in confirmed customers, once per job across concurrent runs',async t=>{
  const env=setup(t),{DB}=env;
  seed(env,'a',{service:'moving',scope:{review_request:'v1',language:'en'}});
- seed(env,'b',{status:'archive'});
+ seed(env,'b',{status:'archive',note:'test zařízení',scope:{review_request:'v1',test_context:'prose-v1'}});
  for(const [index,x] of [{scope:{}},{scope:{review_request:'old'}},{status:'confirm'},{evidence:null},{name:'TEST 04'},{partner:'REG-Dummy'},
-  {note:'REG-123'},{state:'review'},{sent:false},{email:null},{email:env.OPERATOR_EMAIL},{scope:{quote_mode:'callback',review_request:'v1'}},
+  {note:'REG-123'},{note:'test zařízení'},{note:'RETEST 01'},{state:'review'},{sent:false},{email:null},{email:env.OPERATOR_EMAIL},{scope:{quote_mode:'callback',review_request:'v1'}},
   {email:'blocked@ukazka.example'},{email:'hidden@ukazka.example'}].entries())seed(env,'x'+index,x);
  DB.sql.exec("INSERT INTO lead_email_suppressions(email,reason,actor_subject) VALUES('blocked@ukazka.example','manual','admin')");
  DB.sql.exec("INSERT INTO lead_email_contacts(id,email,service,language,source,is_test) VALUES('1','hidden@ukazka.example','moving','en','popup',1)");

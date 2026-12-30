@@ -1,3 +1,5 @@
+import {noTest,testInquiry} from './inquiry-kind.mjs';
+export {noTest,testInquiry};
 import {livePartnerSQL,liveInvoiceSQL} from './partner-profiles.mjs';
 import {sourceCategory,pragueDay,metricsReady} from './metrics.mjs';
 export const BEHAVIOR_POLICY='2026-12-29-first-party-v3';
@@ -9,7 +11,6 @@ const screens=new Set(['narrow','wide','unknown']);
 export const south=new Set(['ceske-budejovice','tabor','pisek','strakonice','jindrichuv-hradec','cesky-krumlov','prachatice','trebon','milevsko','tyn-nad-vltavou','kaplice','vodnany','vimperk','sezimovo-usti','dacice','sobeslav','blatna','veseli-nad-luznici','hluboka-nad-vltavou','trhove-sviny']);
 export const coarseRegion=locality=>typeof locality==='string'&&locality?(/^praha(?:-|$)/.test(locality)?'prague':south.has(locality)?'south_bohemia':'other'):'unknown';
 export const metricService=service=>['item','flat','house','cellar','removal','clearance'].includes(service)?'clearance':service;
-export const testInquiry=(data)=>[data?.name,data?.note].some(v=>typeof v==='string'&&/\b(?:TEST|REG)\b/i.test(v));
 export function behaviorEvent(x,lead=null){
  if(!x||x.analytics_consent!==true||x.analytics_policy!==BEHAVIOR_POLICY)return null;
  const service=metricService(lead?.service??x.service),event=lead?'generate_lead':x.event;
@@ -47,8 +48,6 @@ export function summarize(rows,window){
 // Operational totals are separate from consented analytics; no cross-user matching.
 // Date intervals use explicit Prague-local midnight converted to UTC; even across DST.
 function midnightUtc(day){const target=Date.parse(day+'T00:00:00Z');const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});let m=target;for(let i=0;i<2;i++){const local=fmt.format(new Date(m)).replace(' ','T')+'Z';m+=target-Date.parse(local);}return new Date(m).toISOString().slice(0,19).replace('T',' ');}
-const mark=field=>"(' '||upper(replace(replace(replace(coalesce(i."+field+",''),'-',' '),'–',' '),':',' '))||' ')";
-export const noTest="NOT ("+['name','note'].flatMap(field=>['TEST','REG'].map(word=>mark(field)+" LIKE '% "+word+" %'")).join(' OR ')+")";
 export async function makeReport(db,today=pragueDay()){
  const window=period(today);
  const r=await db.prepare('SELECT day,event,service,source,region,screen,mode,total FROM daily_behavior_metrics WHERE day>=? AND day<?').bind(window.previousStart,window.end).all();

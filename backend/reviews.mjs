@@ -1,3 +1,4 @@
+import {noTest,unmarkedSQL} from './inquiry-kind.mjs';
 import {SEO_HOSTS} from './seo.mjs';
 import {reviewHtml} from './mail-view.mjs';
 
@@ -11,8 +12,7 @@ export const profile='https://www.firmy.cz/detail/12730806-jan-vitha-autodoprava
 
 // Match standalone TEST / REG labels including TEST01, TEST-mail and +test-
 // aliases. Count each verified job once even if the audit has multiple rows.
-const notTest=['i.name','i.note','i.email','p.id','p.company_name','p.email'].flatMap(column=>
- ['test','reg'].map(label=>"(' '||lower(coalesce("+column+",''))||' ') NOT GLOB '*[^a-z0-9]"+label+"[^a-z]*'")).join(' AND ');
+const notTest=noTest+' AND '+unmarkedSQL('i.email','p.id','p.company_name','p.email');
 const verified=`FROM partner_jobs j
  JOIN inquiries i ON i.id=j.inquiry_id JOIN partners p ON p.id=j.partner_id
  WHERE j.status IN ('done','archive') AND j.completed_at IS NOT NULL

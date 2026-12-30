@@ -1,3 +1,4 @@
+import {testLabel} from './inquiry-kind.mjs';
 import {pragueDay} from './metrics.mjs';
 export const TEST_ID='TEST-mail-partner';
 // Internal partner IDs are assigned server-side. Production profiles use UUIDs.
@@ -7,12 +8,11 @@ export const livePartnerSQL="j.partner_id NOT GLOB 'TEST-*'";
 export const liveInvoiceSQL=livePartnerSQL+" AND c.partner_id=j.partner_id";
 const regions='Praha|Středočeský|Jihočeský|Plzeňský|Karlovarský|Ústecký|Liberecký|Královéhradecký|Pardubický|Vysočina|Jihomoravský|Olomoucký|Zlínský|Moravskoslezský'.split('|');
 const clean=(v,n=160)=>typeof v==='string'&&v.trim().length<=n?v.trim():'';
-const label=/(?:^|\s)(?:TEST|REG)(?:[\s–—:#-]|$)/i;
 export async function saveProfile(env,x,actor,reply){
  const db=env.DB,test=x.test===true,id=test?TEST_ID:x.id||crypto.randomUUID();
  const email=test?env.OPERATOR_EMAIL:clean(x.email,254).toLowerCase();
  const company=test?'TEST Partner':clean(x.company_name),ico=test?null:clean(x.company_id);
- if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!company||(!test&&(label.test(company)||!/^\d{8}$/.test(ico)||email===env.OPERATOR_EMAIL?.toLowerCase()||id===TEST_ID)))return reply({error:'Zkontrolujte firmu, osmimístné IČO a e-mail.'},400);
+ if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!company||(!test&&(testLabel.test(company)||!/^\d{8}$/.test(ico)||email===env.OPERATOR_EMAIL?.toLowerCase()||id===TEST_ID)))return reply({error:'Zkontrolujte firmu, osmimístné IČO a e-mail.'},400);
  const p={};
  for(const k of ['name','phone','dic','address','billing','fleet','notes'])p[k]=clean(x[k],k==='fleet'||k==='notes'?1200:220);
  p.regions=regions.filter(r=>Array.isArray(x.regions)&&x.regions.includes(r));
@@ -25,7 +25,7 @@ export async function saveProfile(env,x,actor,reply){
  if(edits){
   if(test||typeof id!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(id)||!Number.isSafeInteger(x.revision)||x.revision<0)return reply({error:'Neplatná revize.'},400);
   const old=await db.prepare("SELECT company_name,company_id,email,COALESCE(f.revision,0) revision FROM partners p LEFT JOIN partner_profiles f ON f.partner_id=p.id WHERE p.id=?").bind(id).first();
-  if(!old||old.revision!==x.revision||label.test(old.company_name))return reply({error:'Conflict'},409);
+  if(!old||old.revision!==x.revision||testLabel.test(old.company_name))return reply({error:'Conflict'},409);
   identityChanged=old.email.toLowerCase()!==email||old.company_id!==ico;
  }
  if(await db.prepare("SELECT id FROM partners WHERE id<>? AND (lower(email)=lower(?) OR company_id=?) UNION ALL SELECT partner_id FROM partner_logins WHERE partner_id<>? AND email=?").bind(id,email,ico,id,email).first())return reply({error:'E-mail nebo IČO už patří jinému partnerovi.'},400);

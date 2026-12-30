@@ -1,3 +1,4 @@
+import {classifyInquiry,testInquiry,testLabel} from './inquiry-kind.mjs';
 import {attribution} from './ad-results.mjs';
 import {completedCounts,deliverReviews,reviewEmail,reviewHost} from './reviews.mjs';
 import areas from './areas.json' with {type:'json'};
@@ -50,7 +51,7 @@ function normalizeCallback(x,name,phone){
  const area=locality&&areas.find(a=>a.id===locality);
  if(locality&&!area)throw Error('Neplatná lokalita.');
  const scope={quote_mode:'callback',...(area?{locality,locality_name:area.name}:{}),...(x.language==='en'?{language:'en'}:{})};
- const synthetic=x.analytics_mode==='qa'||/(?:^|[^a-z0-9])(?:test|reg)\d*(?:$|[^a-z0-9])/i.test(name);
+ const synthetic=x.analytics_mode==='qa'||testLabel.test(name);
  return {service:x.service,postcode:'',scope,quote:{min_czk:0,max_czk:0,pricing_version:'callback-v1',binding:false,quote_pending:true},
   name,phone,email:'',timing:'',date:null,note:synthetic?'TEST – nevolat':'',privacy_version:PRIVACY_VERSION};
 }
@@ -296,6 +297,7 @@ export default {
    const id=crypto.randomUUID();
    // Save the derived recommendation outside the customer payload fingerprint.
    const plan=data.scope.quote_mode==='callback'?null:clearanceBreakdown({service:data.service,...data.scope},priceList);
+   classifyInquiry(data,x.analytics_mode);
    const storedScope=plan?{...data.scope,clearancePlan:plan}:data.scope;
    // Inquiry + deduplication alias + both notifications form one atomic D1 transaction.
    await env.DB.batch([
@@ -319,7 +321,7 @@ export default {
     const delivery=saved.spam_state==='review'?notifyReview(env,id):deliverNotifications(env,fetch,id);
     ctx.waitUntil(delivery.catch(()=>console.error('notification_delivery_failed')));
    }
-   return json({accepted:true,inquiry_id:saved.inquiry_id,new_inquiry:saved.inquiry_id===id,review_pending:saved.spam_state!=='clear'},saved.inquiry_id===id?201:200);
+   return json({accepted:true,inquiry_id:saved.inquiry_id,new_inquiry:saved.inquiry_id===id,...(saved.inquiry_id===id?{test_inquiry:testInquiry(data)}:{}),review_pending:saved.spam_state!=='clear'},saved.inquiry_id===id?201:200);
   }catch{return json({error:'Přijetí poptávky se nepodařilo potvrdit. Zkuste odeslání znovu se stejnými údaji.'},503)}
  },
  async scheduled(event,env,ctx){

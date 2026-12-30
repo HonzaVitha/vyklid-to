@@ -46,4 +46,37 @@ if(brandHost&&document.body?.dataset?.layout==='service-hub'){
  for(const link of document.querySelectorAll('[data-language-switch]'))link.href='https://zvladnem.to'+(english?'/':'/en/');
 }
 
+// The hub is shared by both services. Forward only a public area and
+// calculator options for the chosen service, never arbitrary query strings.
+if(document.body?.dataset?.layout==='service-hub'&&location.search){
+ const params=new URL(location.href).searchParams;
+ const one=key=>params.getAll(key).length===1?params.get(key):null;
+ const service=one('service'),size=one('size'),rooms=one('rooms'),area=one('locality');
+ const links=document.querySelectorAll('[data-service-link], .business-links a, [data-language-switch]');
+ for(const link of links){
+  const u=new URL(link.href),language=link.hasAttribute('data-language-switch');
+  const moving=link.dataset.serviceLink==='moving'||u.hostname==='stehovani.zvladnem.to';
+  const keep=(key,value)=>{if(!u.searchParams.has(key))u.searchParams.set(key,value)};
+  if(one('qa')==='1')keep('qa','1');
+  if(one('firma')==='1')keep('firma','1');
+  if((language||moving)&&/^(?:[1-9]|1\d|20)$/.test(rooms))keep('rooms',rooms);
+  if((language||!moving)&&['flat','house','cellar','item'].includes(service)){
+   keep('service',service);
+   // Exact option membership is checked by calculator.js.
+   if(/^(?:[1-9]\d?|2\.5)$/.test(size))keep('size',size);
+  }
+  link.href=u.href;
+ }
+ if(area&&/^[a-z0-9-]{1,80}$/.test(area)){
+  import('./area-names.js').then(({areaNames})=>{
+   if(!Object.hasOwn(areaNames,area))return;
+   for(const link of links){
+    const u=new URL(link.href);
+    u.searchParams.set('locality',area);
+    link.href=u.href;
+   }
+  }).catch(()=>{}); // A missing directory must not block navigation.
+ }
+}
+
 if(brandHost&&!new URL(location.href).searchParams.has('qa'))document.querySelector?.('body>.notice')?.remove();
