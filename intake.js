@@ -32,6 +32,13 @@ if(moving){
  weight.parentElement.hidden=true;
  heavy.addEventListener('change',()=>{weight.parentElement.hidden=!heavy.checked;});
 }
+const comment=noteLabel.querySelector('textarea');
+comment.required=false;
+comment.rows=2;
+comment.placeholder=englishPage?'E.g. narrow stairs, restricted parking or a fragile item':'Např. úzké schody, obtížné parkování nebo křehký nábytek';
+noteLabel.replaceChildren(englishPage?'Notes or possible complications (optional)':'Poznámka nebo možné komplikace (nepovinné)',comment);
+if(!moving)comment.setAttribute('form',form.id);
+(moving?beforeEstimate:document.getElementById('next').closest('.estimate')).before(noteLabel);
 function preferences(){
  return [company.checked&&firmName.value.trim(),preferred.value.trim()&&(englishPage?'Preferred time: ':'Preferovaný čas: ')+preferred.value.trim(),cleaning.checked&&(englishPage?'Cleaning requested':'Prosím o následný úklid'),heavy.checked&&(englishPage?'Heavy item: ':'Těžké břemeno: ')+weight.value.trim()].filter(Boolean).map(x=>x+'\n').join('');
 }
@@ -218,7 +225,7 @@ if(moving){
  calculateButton.type='button';
  const timing=field('timing');
  timing.onchange=()=>{const specific=pick('timing')===2;date.disabled=!specific;date.required=specific;document.getElementById('date-label').hidden=!specific;if(!specific)date.value='';};
- const contactNames=['customer','phone','email','postcode','note','privacy'];
+ const contactNames=['customer','phone','email','postcode','privacy'];
  contactNames.forEach(name=>field(name).disabled=true);
  const result=document.getElementById('result');
  const renderQuote=()=>{

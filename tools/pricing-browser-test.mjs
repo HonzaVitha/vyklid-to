@@ -40,6 +40,11 @@ try{
  await small.goto(movingUrl(2));await large.goto(movingUrl(3));await clear.goto(origin+'/');
  await clear.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
  await clear.locator('.option[data-type=flat]').click();
+ for(const input of [clear.locator('#note'),small.locator('[name=note]')]){
+  assert.ok(await input.isVisible());assert.ok(await input.isEnabled());
+  assert.equal(await input.getAttribute('required'),null);
+  await input.fill('TEST úzké schody');assert.equal(await input.inputValue(),'TEST úzké schody');
+ }
  for(const [page,selector,wanted] of [[small,'#result','5400–7800'],[large,'#result','6000–8600'],[clear,'#price','10500–14600']]){
   try{await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:10000});}
   catch(e){console.error('TEST before save',selector,wanted,await page.locator(selector).textContent(),errors);throw e;}
@@ -105,5 +110,3 @@ try{
  assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'desktop admin overflow');assert.deepEqual(errors,[]);
  console.log('PASS TEST pricing: admin mobile/desktop save, both calculators updated on open tabs, room time, crew, volume and all floor/lift rates tested, both revisions persisted.');
 }finally{await browser.close();await new Promise(r=>server.close(r));sql.close()}
-
-
