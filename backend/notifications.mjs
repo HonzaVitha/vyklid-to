@@ -1,5 +1,8 @@
 import {postalCodes} from '../postal-codes.js';
 const services={moving:'Stěhování',item:'Odvoz nábytku',flat:'Vyklízení bytu',house:'Vyklízení domu',cellar:'Vyklízení sklepa / garáže'};
+function businessTitle(row,en=false){
+ return row.service==='moving'?(en?'Office move':'Stěhování firmy'):(en?'Office clearance':'Vyklízení kanceláří');
+}
 const timing={asap:'Co nejdříve',week:'Během týdne',flexible:'Nespěchám',specific:'Konkrétní datum'};
 const movingSizes=['Jednotlivé kusy nábytku','1+kk / 1+1','2+kk / 2+1','3+kk / 3+1','4+kk a větší','Rodinný dům','Kancelář'];
 const clearanceSizes={item:{1:'Jeden menší kus',2.5:'Sedačka / velká skříň',4:'Několik kusů nábytku',8:'Celá místnost'},flat:{7:'1+kk / 1 místnost',10:'1+1 / 2+kk',15:'2+1 / 3+kk',20:'3+1 / 4+kk',26:'4+1 / 5+kk',34:'5+1 a větší'},house:{15:'1–2 místnosti',24:'3–4 místnosti',36:'5–6 místností',48:'7 a více místností'},cellar:{3:'Malý sklep',6:'Větší sklep',12:'Garáž',20:'Velká půda / dvojgaráž'}};
@@ -15,17 +18,18 @@ export function inquirySummary(row,language='cs'){
   'Vzdálenost: '+(s.km===null?(manual?'neznámá – upřesníme':'neznámá – odhad nezahrnuje dopravu'):s.km+' km'),
   ...(s.minutes?['Odhad jízdy jedním směrem: '+s.minutes+' min']:[]),
   access('Přístup při nakládce',s.from),access('Přístup při vykládce',s.to),
-  'Další služby: '+(s.extras?.join(', ')||'žádné')
+  ...(s.heavy?['Těžké břemeno – manipulace není v odhadu, cenu potvrdíme zvlášť.']:[]),
+  ...(s.extras?.length?['Další služby: '+s.extras.join(', ')+' – naceníme samostatně.']:[])
  ]:[
   'Místo realizace: '+s.address,...(manual?[]:['Rozsah: '+clearanceSizes[row.service]?.[s.size],'Zaplněnost: '+({0.35:'Téměř prázdné',0.65:'Částečně vybavené',1:'Běžně vybavené',1.5:'Hodně vybavené',2:'Silně zaplněné'}[s.fill]||s.fill)]),
   ...(!manual&&s.clearancePlan?['Doporučené vozidlo: '+(s.clearancePlan.vehicle==='large'?'Velké auto':'Dodávka')+' · objem '+s.clearancePlan.volume.toLocaleString('cs-CZ')+' m³ · počet jízd: '+s.clearancePlan.trips]:[]),
-  access('Přístup',{floor:s.floor,lift:{none:0,small:1,large:2}[s.elevator],carry:s.carry}),
-  'Zájem o další služby: '+(s.combined?'ano – viz poznámka':'ne')
+  access('Přístup',{floor:s.floor,lift:{none:0,small:1,large:2}[s.elevator]}),
+  ...(s.cleaning?['Následný úklid – nacenit samostatně']:s.combined?['Další služby viz poznámka']:[])
  ];
  return [
   'Číslo poptávky: '+row.inquiry_id,'Přijato: '+row.created_at+' UTC',
-  'Služba: '+(services[row.service]||row.service),...(s.language==='en'?['Jazyk komunikace: angličtina']:[]),'Jméno: '+row.name,'Telefon: '+row.phone,
-  'E-mail: '+(row.email||'neuveden'),'PSČ: '+row.postcode,'Lokalita: '+(s.locality||'jiná / neuvedena'),
+  'Služba: '+(s.business?businessTitle(row):services[row.service]||row.service),...(s.language==='en'?['Jazyk komunikace: angličtina']:[]),'Jméno: '+row.name,'Telefon: '+row.phone,
+  'E-mail: '+(row.email||'neuveden'),'PSČ: '+row.postcode,...(s.locality?['Lokalita: '+s.locality]:[]),
   'Požadovaný termín: '+timing[row.timing]+(row.preferred_date?' – '+row.preferred_date:''),
   ...scope,...(s.photo_estimate?['Odhad z fotografií: '+s.photo_estimate.low_m3+'–'+s.photo_estimate.high_m3+' m³ (rozsah potvrdil zákazník; ověřit při nacenění)']:[]),...(manual?['NACENĚNÍ Z FOTOGRAFIÍ – čeká na individuální nabídku e-mailem. Cena zatím nebyla stanovena.']:['Orientační cena: '+row.estimate_min_czk.toLocaleString('cs-CZ')+'–'+row.estimate_max_czk.toLocaleString('cs-CZ')+' Kč']),
   ...(s.voucher?.percent===10&&row.service==='moving'?['I po slevě platí minimální cena stěhování podle ceníku.']:[]),
@@ -42,24 +46,25 @@ function englishSummary(row){
  const lifts=['No lift','Passenger lift','Large lift'],distances=['Up to 10 m','11–30 m','31–60 m','Over 60 m / unsure'];
  const access=(label,a)=>`${label}: ${a.floor===0?'ground floor':a.floor<0?Math.abs(a.floor)+' level(s) below ground':'floor '+a.floor}, ${lifts[a.lift]}${Number.isInteger(a.carry)?', carrying distance '+distances[a.carry]:''}`;
  const sizes={item:{1:'One smaller item',2.5:'Sofa / large wardrobe',4:'Several items of furniture',8:'Contents of a whole room'},flat:{7:'Studio / one room',10:'One or two main rooms',15:'Two or three main rooms',20:'Three or four main rooms',26:'Four or five main rooms',34:'Five or more main rooms'},house:{15:'1–2 rooms',24:'3–4 rooms',36:'5–6 rooms',48:'7 or more rooms'},cellar:{3:'Small cellar',6:'Larger cellar',12:'Garage',20:'Large attic / double garage'}};
- const extraNames={'Balení věcí':'Packing belongings','Demontáž a montáž nábytku':'Furniture disassembly and reassembly','Vyklízení nepotřebných věcí':'Clearance of unwanted items','Úklid původního bytu':'Cleaning the original flat'};
+ const extraNames={'Montáž nábytku':'Furniture assembly','Demontáž nábytku':'Furniture disassembly','Balení věcí':'Packing belongings','Demontáž a montáž nábytku':'Furniture disassembly and reassembly','Vyklízení nepotřebných věcí':'Clearance of unwanted items','Úklid původního bytu':'Cleaning the original flat'};
  const details=row.service==='moving'?[
   ...(manual?[]:Number.isInteger(s.rooms)?['Number of rooms: '+s.rooms,'Vehicle: '+(s.vehicle==='large'?'Large truck':'Van')]:['Scope: '+['Individual items of furniture','Studio / one main room','Two main rooms','Three main rooms','Four or more main rooms','Family house','Office'][s.size],'Amount of furniture: '+['Only some of the furniture','Normally furnished','Heavily furnished'][s.fill]]),
   'Pickup address: '+s.from_address,'Delivery address: '+s.to_address,
   'Distance: '+(s.km===null?(manual?'unknown – to be confirmed':'unknown – estimate excludes transport'):s.km+' km'),
   ...(s.minutes?['Estimated one-way drive: '+s.minutes+' min']:[]),
   access('Pickup access',s.from),access('Delivery access',s.to),
-  'Additional services: '+(s.extras?.map(x=>extraNames[x]||x).join(', ')||'none')
+  ...(s.heavy?['Heavy item handling is excluded and quoted separately.']:[]),
+  ...(s.extras?.length?['Additional services: '+s.extras.map(x=>extraNames[x]||x).join(', ')+' – quoted separately.']:[])
  ]:[
   'Job address: '+s.address,...(manual?[]:['Scope: '+sizes[row.service]?.[s.size],'Amount of contents: '+({0.35:'Almost empty',0.65:'Partly furnished',1:'Normally furnished',1.5:'Heavily furnished',2:'Very full / cluttered'}[s.fill]||s.fill)]),
   ...(!manual&&s.clearancePlan?['Suggested vehicle: '+(s.clearancePlan.vehicle==='large'?'Large truck':'Van')+' · volume '+s.clearancePlan.volume+' m³ · trips: '+s.clearancePlan.trips]:[]),
-  access('Access',{floor:s.floor,lift:{none:0,small:1,large:2}[s.elevator],carry:s.carry}),
-  'Interested in additional services: '+(s.combined?'yes – see notes':'no')
+  access('Access',{floor:s.floor,lift:{none:0,small:1,large:2}[s.elevator]}),
+  ...(s.cleaning?['Cleaning afterwards – quoted separately']:s.combined?['Additional services – see notes']:[])
  ];
  return [
   'Enquiry reference: '+row.inquiry_id,'Received: '+row.created_at+' UTC',
-  'Service: '+(service[row.service]||row.service),'Name: '+row.name,'Phone: '+row.phone,
-  'Email: '+(row.email||'not provided'),'Postcode: '+row.postcode,'Area: '+(postalCodes[s.locality]?.name||s.locality||'other / not specified').replace(/^Praha (\d+)$/,'Prague $1'),
+  'Service: '+(s.business?businessTitle(row,true):service[row.service]||row.service),'Name: '+row.name,'Phone: '+row.phone,
+  'Email: '+(row.email||'not provided'),'Postcode: '+row.postcode,...(s.locality?['Area: '+(postalCodes[s.locality]?.name||s.locality||'other / not specified').replace(/^Praha (\d+)$/,'Prague $1')]:[]),
   'Preferred timing: '+dates[row.timing]+(row.preferred_date?' – '+row.preferred_date:''),...details,...(s.photo_estimate?['Photo-based estimate: '+s.photo_estimate.low_m3+'–'+s.photo_estimate.high_m3+' m³ (customer-confirmed scope; verify individually)']:[]),
   ...(manual?['PHOTO QUOTE – awaiting an individually prepared offer by email. No price has been set.']:['Estimated price: '+row.estimate_min_czk.toLocaleString('en-GB')+'–'+row.estimate_max_czk.toLocaleString('en-GB')+' CZK']),
   ...(s.voucher?.percent===10&&row.service==='moving'?['The minimum moving charge applies after the discount.']:[]),
@@ -87,7 +92,7 @@ export async function deliverNotifications(env,fetcher=fetch){
    console.error('notification_data_review_required',row.inquiry_id,row.kind);continue;
   }
   const manual=JSON.parse(row.scope_json).quote_mode==='manual_photos';
-  const subject=(customer?(englishCustomer?'Thank you for your enquiry – Zvládnem.to':'Děkujeme za poptávku – Zvládnem.to'):`${manual?'Nacenit fotografie':'Nová poptávka'} – ${services[row.service]} – ${row.name.replace(/[\r\n]/g,' ')} – Zvládnem.to`)+' – '+row.inquiry_id;
+  const subject=(customer?(englishCustomer?'Thank you for your enquiry – Zvládnem.to':'Děkujeme za poptávku – Zvládnem.to'):`${manual?'Nacenit fotografie':'Nová poptávka'} – ${JSON.parse(row.scope_json).business?businessTitle(row):services[row.service]} – ${row.name.replace(/[\r\n]/g,' ')} – Zvládnem.to`)+(customer&&JSON.parse(row.scope_json).business?' – '+businessTitle(row,englishCustomer):'')+' – '+row.inquiry_id;
   const intro=customer?(englishCustomer?'Hello,\n\nThank you for your enquiry. We have received it and will contact you to confirm the price and date. Your enquiry is non-binding and does not confirm a booking.\n\n':'Dobrý den,\n\nděkujeme za Vaši poptávku. V pořádku jsme ji přijali. Ozveme se s upřesněním ceny a termínu. Poptávka je nezávazná a zatím nepotvrzuje rezervaci.\n\n'):'Nová poptávka je trvale uložená v databázi.\n\n';
   const body=intro+summary+'\n\nZvládnem.to\n'+(englishCustomer?'Contact: ':'Kontakt: ')+env.OPERATOR_EMAIL;
   let error='network_unknown',ambiguous=1;

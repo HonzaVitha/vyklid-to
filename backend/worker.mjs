@@ -56,6 +56,9 @@ export function normalizeInquiry(x,priceList){
   from_address:text(x.from_address,160,true),to_address:text(x.to_address,160,true),
   extras:Array.isArray(x.extras)?[...new Set(x.extras.map(v=>text(v,100)))].sort().slice(0,4):[],locality
  }:{size:x.size,fill:['flat','house','cellar'].includes(x.service)?x.fill:1,floor:x.floor,elevator:x.elevator,carry:x.carry,combined:x.combined===true,locality,address:text(x.address,160,true)};
+ if(x.business===true)scope.business=true;
+ if(x.heavy===true&&x.service==='moving')scope.heavy=true;
+ if(x.cleaning===true&&x.service!=='moving')scope.cleaning=true;
  const manual=x.manual_photo_quote===true;
  if(manual&&(!email||x.photo_estimate!=null))throw Error('Pro nacenění z fotografií zadejte e-mail a nepoužívejte automatický odhad.');
  // Validate access and route against the established calculator with a neutral allowed scope.

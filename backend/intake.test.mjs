@@ -9,6 +9,15 @@ import {deliverNotifications,inquirySummary} from './notifications.mjs';
 import {PHONE_PATTERN,normalizePhone,postcodeError} from '../validation.js';
 import {postalCodes} from '../postal-codes.js';
 
+test('office clearance and optional cleaning stay consistent in both languages',()=>{
+ const x=normalizeInquiry(payload({service:'house',size:24,business:true,cleaning:true,combined:true,carry:0}));
+ const row={...x,scope_json:JSON.stringify(x.scope),estimate_min_czk:x.quote.min_czk,estimate_max_czk:x.quote.max_czk};
+ assert.match(inquirySummary(row),/Vyklízení kanceláří/);
+ assert.match(inquirySummary(row),/Následný úklid/);
+ assert.doesNotMatch(inquirySummary(row),/vzdálenost k vozidlu|Vyklízení domu/);
+ assert.match(inquirySummary(row,'en'),/Office clearance/);
+ assert.match(inquirySummary(row,'en'),/Cleaning afterwards/);
+});
 function database(beforeTenPhotos=false){
  const sql=new DatabaseSync(':memory:');
  for(const name of readdirSync(new URL('./migrations/',import.meta.url)).sort().filter(n=>!beforeTenPhotos||n!=='0105_ten_private_photos.sql'))sql.exec(readFileSync(new URL('./migrations/'+name,import.meta.url),'utf8'));
