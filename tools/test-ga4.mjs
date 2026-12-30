@@ -17,7 +17,14 @@ export async function verifyGA(local=false){
    if(local)return r.fulfill({contentType:'text/javascript',body:'document.cookie="_ga=TEST; Secure; Path=/";document.cookie="_ga_17BKD2PP49=TEST; Secure; Path=/";'});
   }
   if(u.hostname.endsWith('.google-analytics.com')||u.hostname.endsWith('.analytics.google.com')){
-   hits.push(u);
+   if(u.searchParams.has('en'))hits.push(u);
+   for(const line of (req.postData()||'').split(/\r?\n/)){
+    const row=new URLSearchParams(line);
+    if(!row.has('en'))continue;
+    const event=new URL(u);
+    for(const [k,v] of row)event.searchParams.set(k,v);
+    hits.push(event);
+   }
    if(local)return r.abort();
   }
   if(u.pathname==='/api/metrics'){metrics.push(req.postDataJSON());return r.fulfill({status:204});}
@@ -46,6 +53,10 @@ export async function verifyGA(local=false){
    const params=hits.find(u=>u.searchParams.get('en')==='page_view').searchParams;
    for(const key of ['service','source_group','page_kind','quote_mode','site_language'])assert(params.has('ep.'+key),'Missing GA4 dimension '+key);
    assert.equal(params.get('ep.source_group'),'test');
+   assert.equal(new URL(params.get('dl')).search,'');
+   assert.equal(params.get('dr')||'','');
+   await p.waitForTimeout(6000);
+   assert.equal(hits.filter(u=>u.searchParams.get('en')==='page_view').length,1,'Duplicate delayed page view');
    console.log('TEST GA dimensions '+host+' '+['service','page_kind','quote_mode','site_language'].map(k=>params.get('ep.'+k)).join(' '));
    for(let i=0;i<20&&!responses.length;i++)await p.waitForTimeout(250);
    console.log('TEST GA response codes '+host+' '+responses.join(','));

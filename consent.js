@@ -155,14 +155,18 @@ function measure(name,service){
    if(window['ga-disable-'+GA])return;
    window.dataLayer=window.dataLayer||[];
    tag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
-   tag('js',new Date());
    const canonical=document.querySelector('link[rel=canonical]')?.href;
    const test=new URLSearchParams(location.search).get('ga_test')==='1';
    const page=canonical&&new URL(canonical).origin===location.origin?new URL(canonical).pathname:location.pathname;
-   tag('config',GA,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,
+   const defaults={send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,
     cookie_domain:location.hostname,cookie_expires:MAX_AGE/1000,cookie_update:false,cookie_flags:'SameSite=Lax;Secure',
     page_location:location.origin+page,page_referrer:'',page_title:(test?'TEST | ':'')+'Zvládnem.to | '+pageService(),ignore_referrer:true,
-    ...(test?{debug_mode:true,campaign_source:'TEST',campaign_medium:'test'}:campaign(gaSource()))});
+    ...(test?{debug_mode:true,campaign_source:'TEST',campaign_medium:'test'}:campaign(gaSource()))};
+   // The connected Google tag can auto-configure at initialization.
+   // Apply URL redaction and disable automatic page views before that point.
+   tag('set',defaults);
+   tag('js',new Date());
+   tag('config',GA,defaults);
    const script=document.createElement('script');script.async=true;script.referrerPolicy='no-referrer';
    script.src='https://www.googletagmanager.com/gtag/js?id='+GA;
    document.head.append(script);started=true;
