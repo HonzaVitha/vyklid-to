@@ -29,6 +29,7 @@ async function fixture(page,role,voucher=false){
   if(path==='inquiries/status')currentInquiry={...currentInquiry,status:req.postDataJSON().status};
   if(path==='jobs/progress'){const action=req.postDataJSON().action;currentJob={...currentJob,revision:currentJob.revision+1,status:action==='accept'?'assigned':action==='complete'?'confirm':'archive',partner_id:'test-partner',partner_name:'TEST dodavatel',open_offers_json:'[]'};}
   if(path==='jobs/confirm')currentJob={...currentJob,status:'done',revision:currentJob.revision+1};
+  if(path==='ad-results')return route.fulfill({json:{today:'2026-12-30',start:'2026-12-24',end:'2026-12-30',days:7,excluded:2,costs:[],rows:[{channel:'sklik',service:'moving',covered:0,spent:null,leads:1,jobs:1,done:1,fees:1800,paid:0,turnover:9000}]}});
   const responses={me:{role},partners:{partners:[partner]},inquiries:{moving_minimum:2500,inquiries:[currentInquiry,other]},review:{inquiries:[{...inquiry,spam_reasons:'TEST'}]},jobs:{jobs:[currentJob]},invoices:{invoices:[{job_id:'TEST job',fee_czk:500,status:'draft',invoice_number:null}]},operations,'marketing/contacts/search':contacts,'marketing/campaigns':{campaigns:[],sending_enabled:false},'jobs/create':{id:'TEST-created'},'inquiries/status':{ok:true},'jobs/progress':{ok:true},'jobs/confirm':{ok:true}};
   assert.ok(path in responses,'Unexpected path '+path);
   return route.fulfill({contentType:'application/json',body:JSON.stringify(responses[path])});
@@ -62,7 +63,7 @@ try{
   if(mobile){
    const height=await page.locator('#section-select').evaluate(e=>e.getBoundingClientRect().height);
    assert.ok(height>=44,'Touch target');
-   assert.equal(await page.locator('#section-select option').count(),10);
+   assert.equal(await page.locator('#section-select option').count(),11);
   }
   await page.getByLabel('Hledat v seznamu').fill('11000');
   assert.equal(await page.locator('.record-card:visible').count(),1);
@@ -101,6 +102,9 @@ try{
   await section('marketing/contacts','E-mailové kontakty');
   assert.ok(await page.getByText(inquiry.email,{exact:true}).isVisible());
   assert.ok(await page.locator('td[data-label="Souhlas a stav"]').isVisible());
+  await section('ad-results','Reklama a provize');
+  assert.ok(await page.getByText('Sklik · Stěhování',{exact:true}).first().isVisible());
+  assert.ok(await page.getByText('Za vybrané období nejsou doložené náklady.').isVisible());
   await section('operations','Provoz a měření');
   assert.ok(await page.getByText('Kontrola provozu',{exact:true}).isVisible());
   await section('partners','Partneři');

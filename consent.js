@@ -202,12 +202,13 @@ function rawChoice(){
 function loadChoice(){
  try{
   const raw=rawChoice(),choice=readChoice(raw,active);
+  if(choice?.analytics&&sharedPage()&&JSON.parse(raw).scope!=='cost-v1')return null;
   return choice?{...choice,at:JSON.parse(raw).at}:null;
  }catch{return null;}
 }
 function persistChoice(choice){
  try{
-  const raw=serializeChoice(choice,active);
+  const raw=JSON.stringify({...JSON.parse(serializeChoice(choice,active)),scope:'cost-v1'});
   if(!sharedPage()){
    if(customerSite())return false;
    localStorage.setItem(KEY,raw);
@@ -227,6 +228,13 @@ function analyticsDimensions(){
  const path=location.pathname.replace(/\.html$/,'').split('/'),locality=document.querySelector('select[name=locality],#locality')?.value||(path.includes('lokalni')?path.at(-1):'');
  const qa=qaMode();
  return {analytics_region:regionCategory(locality),analytics_screen:matchMedia('(max-width: 767px)').matches?'narrow':'wide',analytics_mode:qa?'qa':'live'};
+}
+export function costConsent(){
+ try{
+  if(!publicPage()||!detailed(active)||!loadChoice()?.analytics||analyticsDimensions().analytics_mode!=='live'||new URLSearchParams(location.search).has('ga_test'))return {};
+  const channel=gaSource();
+  return {ad_scope:'cost-v1',ad_channel:['google_ads','sklik'].includes(channel)?channel:'other'};
+ }catch{return {}}
 }
 export function analyticsConsent(){
  return active.analytics&&loadChoice()?.analytics===true?{analytics_consent:true,analytics_policy:policy(active),analytics_source:currentSource(),...(detailed(active)?analyticsDimensions():{})}:{};
@@ -310,7 +318,7 @@ function init(){
  const save=button(t('Uložit výběr','Save choices'),()=>apply({analytics:box.checked,marketing:false}));
  controls.addEventListener('submit',e=>e.preventDefault());
  dialog.append(close,heading,description,essential,controls,marketing,message,buttons);document.body.append(dialog);
- const gaInfo=t('Můžeme měřit návštěvy a kalkulace interně a v Google Analytics 4? Volba platí pro Zvládnem.to i obě služby až 180 dní.','May we measure visits and calculator use internally and with Google Analytics 4? Your choice covers Zvládnem.to and both services for up to 180 days.');
+ const gaInfo=t('Můžeme měřit návštěvy a kalkulace interně a v Google Analytics 4? Zdroj návštěvy interně propojíme s poptávkou, zakázkou a provizí pro vyhodnocení reklamy. Volba platí pro Zvládnem.to i obě služby až 180 dní.','May we measure visits and calculator use internally and with Google Analytics 4? For ad reporting we link the traffic source to your inquiry, job and commission internally. Your choice covers Zvládnem.to and both services for up to 180 days.');
  function refresh(){
   box.disabled=!active.analytics;box.checked=loadChoice()?.analytics===true;save.hidden=!active.analytics;
   caption.textContent=active.analytics&&detailed(active)?t('Povolit nepovinné souhrnné měření návštěvnosti.','Allow optional aggregate visitor measurement.'):active.analytics?t('Povolit nepovinné souhrnné měření návštěvnosti.','Allow optional aggregate visitor measurement.'):t('Analytika – momentálně vypnutá','Analytics – currently disabled');

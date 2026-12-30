@@ -115,7 +115,7 @@ export async function verifyGA(local=false){
  await prompt.waitFor({state:'visible'});
  await p.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
  await p.waitForFunction(()=>{const b=document.querySelector('[data-privacy-settings]')?.getBoundingClientRect(),a=document.querySelector('.privacy-prompt')?.getBoundingClientRect();return b&&a&&b.bottom<=a.top;},null,{timeout:7000});
- await settings.click();await p.locator('dialog.privacy-dialog .privacy-accept').click();await p.waitForTimeout(500);
+ await settings.click();await p.locator('dialog.privacy-dialog .privacy-accept').click();await prompt.waitFor({state:'detached'});await p.waitForTimeout(500);
  assert.equal(tags.length,1+others.length);assert.equal((await cookies()).length,0);
  {
   await ctx.clearCookies();

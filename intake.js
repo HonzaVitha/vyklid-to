@@ -2,7 +2,7 @@ import {addresses,stopNote} from "./address-book.js";
 import {initDiscount} from './lead-discount.js';
 import {translate as t,language,numberLocale} from './i18n.js';
 import {voucherPrice,driveMinutes,vehiclePlan,estimate,getPriceList,watchPricing,refreshPricing} from './pricing.js';
-import {confirmedLead,emitEvent as event,emitDetailedEvent,analyticsConsent} from './consent.js';
+import {costConsent,confirmedLead,emitEvent as event,emitDetailedEvent,analyticsConsent} from './consent.js';
 import {photoPicker,photoEstimateTools,routeTools} from './intake-extras.js';
 import {verificationFailure,verificationOptions} from './turnstile-ui.js';
 import {PHONE_PATTERN,normalizePhone,postcodeError} from './validation.js';
@@ -484,7 +484,7 @@ async function submit(e){
  const code=document.getElementById('voucher-code')?.value.trim();if(code)payload.voucher_code=code;
  if(config.photos_enabled===true&&photoControl?.photos.length){payload.photos=photoControl.photos;if(photoAnalysis?.applied)payload.photo_estimate=photoAnalysis.applied;}
  if(manualPhotoActive()){if(!payload.photos?.length){status(language==='en'?'Attach at least one photo.':'Přiložte alespoň jednu fotografii.','error');return;}payload.manual_photo_quote=true;delete payload.size;delete payload.fill;delete payload.rooms;delete payload.vehicle;}
- Object.assign(payload,analyticsConsent());
+ Object.assign(payload,analyticsConsent(),costConsent());
  payload.date=payload.timing==='specific'?value('date'):null;
  const recap=!moving&&!manualPhotoActive()?[document.getElementById('price')?.textContent,document.getElementById('clearance-plan')?.textContent].filter(Boolean).join(' · '):'';
  busy=true;updateSend();status(t('Odesíláme poptávku…'));
