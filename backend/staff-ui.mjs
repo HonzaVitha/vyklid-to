@@ -414,6 +414,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
   else if(tab==='operations'){const s=data.summary;el('h2','Kontrola provozu',root);
    const ga=el('a','Otevřít Google Analytics',el('p',undefined,root));
    ga.href='https://analytics.google.com/analytics/web/#/a422212815p572003805/reports/intelligenthome';
+   ga.setAttribute('aria-label','Otevřít Google Analytics – Zvládnem.to (nová karta)');
    ga.target='_blank';
    ga.rel='noopener noreferrer';
    ga.className='ga-link';
