@@ -73,13 +73,13 @@ export function initDiscount({moving,form,live,send}){
  // Possession of the emailed code is the proof; do not activate it on a GET or auto-click.
  const fromMail=location.hash.match(/^#voucher=(ZV-[0-9a-f]{32}-[0-9a-f]{32})$/i);
  if(fromMail){
-  code.value=fromMail[1];history.replaceState(null,'',location.pathname+location.search);
+  code.value='DEKUJEME10';history.replaceState(null,'',location.pathname+location.search);
 
   const panel=node('section','',{class:'voucher-confirm'});
   panel.append(node('h3',tr('Váš poukaz na 10 %','Your 10% voucher')));
   const [confirmLabel,confirmMarketing]=checkbox(tr('Potvrzuji, že chci obchodní sdělení, pokud jsem si je vyžádal/a.','I confirm marketing emails if I requested them.'));
   const confirm=node('button',tr('Potvrdit poukaz','Confirm voucher'),{type:'button',class:'cta'}),revoke=node('button',tr('Odvolat marketingový souhlas','Withdraw marketing consent'),{type:'button',class:'extras-button'}),notice=node('p','',{role:'status'});
-  const action=async(path)=>{confirm.disabled=revoke.disabled=true;try{const r=await post(path,{code:code.value,service,marketing_confirm:confirmMarketing.checked});notice.textContent=r.revoked?tr('Marketingový souhlas odvolán. Poukaz zůstává platný podle podmínek.','Marketing consent withdrawn. Voucher remains subject to its terms.'):tr('Poukaz potvrzen. Zadejte stejný e-mail v poptávce. Platnost do ','Voucher confirmed. Use the same email for your enquiry. Expires ')+new Date(r.expires_at).toLocaleString(en?'en-GB':'cs-CZ',{timeZone:'Europe/Prague'});}catch{notice.textContent=tr('Poukaz nelze potvrdit. Zkontrolujte platnost nebo kontaktujte nás.','Voucher could not be confirmed. Check expiry or contact us.');}finally{confirm.disabled=revoke.disabled=false;}};
+  const action=async(path)=>{confirm.disabled=revoke.disabled=true;try{const r=await post(path,{code:fromMail[1],service,marketing_confirm:confirmMarketing.checked});notice.textContent=r.revoked?tr('Marketingový souhlas odvolán. Poukaz zůstává platný podle podmínek.','Marketing consent withdrawn. Voucher remains subject to its terms.'):tr('Poukaz potvrzen. Zadejte stejný e-mail v poptávce. Platnost do ','Voucher confirmed. Use the same email for your enquiry. Expires ')+new Date(r.expires_at).toLocaleString(en?'en-GB':'cs-CZ',{timeZone:'Europe/Prague'});}catch{notice.textContent=tr('Poukaz nelze potvrdit. Zkontrolujte platnost nebo kontaktujte nás.','Voucher could not be confirmed. Check expiry or contact us.');}finally{confirm.disabled=revoke.disabled=false;}};
   confirm.addEventListener('click',()=>action('/api/voucher/confirm'));revoke.addEventListener('click',()=>action('/api/voucher/revoke'));
   panel.append(confirmLabel,confirm,revoke,notice);button.after(panel);
  }

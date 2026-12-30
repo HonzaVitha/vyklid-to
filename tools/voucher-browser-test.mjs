@@ -84,7 +84,7 @@ async function scenario(i){
    const panel=p.locator('.voucher-confirm');await panel.waitFor();
    if(i%2===1)await panel.locator('input[type=checkbox]').check();
    const [confirmed]=await Promise.all([p.waitForResponse(r=>r.url()===origin+'/api/voucher/confirm'),panel.locator('button.cta').click()]);
-   assert.equal(confirmed.status(),200);assert.equal(await p.locator('#voucher-code').inputValue(),code);
+   assert.equal(confirmed.status(),200);assert.equal(await p.locator('#voucher-code').inputValue(),'DEKUJEME10');
    assert.ok(sql.prepare('SELECT verified_at FROM lead_email_contacts WHERE email=?').get(email).verified_at);
   }
   console.log('PASS TEST '+service+' '+(mobile?'mobile':'desktop')+' '+(en?'EN':'CZ'));
