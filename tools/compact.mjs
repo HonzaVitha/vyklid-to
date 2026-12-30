@@ -4,7 +4,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 function contacts(html,en=false,local=false){
  const number='+420 607 952 811',tel='tel:+420607952811',call=en?'Call':'Zavolat';
  const action='<a class="call-link" href="'+tel+'" aria-label="'+call+' '+number+'"><span class="call-label">'+call+'</span><span class="call-number">'+number+'</span></a>';
- const details='<span class="contact-links"><a href="'+tel+'">'+number+'</a><a href="mailto:poptavky.nakup@gmail.com">poptavky.nakup@gmail.com</a></span>';
+ const details='<span class="contact-links"><a href="'+tel+'">'+number+'</a><a href="mailto:info@zvladnem.to">info@zvladnem.to</a></span>';
  html=local?html.replace(/(<body[^>]*><nav><a[^>]*>[^<]+<\/a>)/,'$1'+action)
             :html.replace(/<a [^>]*class="language-switch"/,action+'$&');
  return html.replace('</footer>',details+'</footer>');

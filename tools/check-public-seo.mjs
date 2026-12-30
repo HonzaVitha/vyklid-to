@@ -14,7 +14,7 @@ for(const host of SEO_HOSTS)for(const addr of sitemapUrls(host,env)){
  const path=url.pathname.replace(/\/$/,host==='zvladnem.to'?'/home':'/index');
  const html=readFileSync('backend/public'+path+'.html','utf8');
  assert.ok(html.includes('class="call-link" href="tel:+420607952811"'),addr);
- assert.ok(html.includes('href="mailto:poptavky.nakup@gmail.com"')&&!html.includes('mailto:info@zvladnem.to'),addr);
+ assert.ok(html.includes('href="mailto:info@zvladnem.to">info@zvladnem.to</a>')&&!html.includes('mailto:poptavky.nakup@gmail.com'),addr);
  assert.ok(html.includes(path.startsWith('/en/')?'We accept enquiries from across the Czech Republic.':'Poptávky přijímáme z celé ČR.'),addr);
  if(path.includes('/lokalni/')||path.includes('/sluzby/')||path==='/lokality'){
   assert.match(html,/src="\/assets\/modules-[a-f0-9]{20}\/consent\.js"/);
