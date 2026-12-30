@@ -1,4 +1,3 @@
-// The only optional integration is first-party aggregated measurement. Ads remain disabled.
 // Changes in scope/provider require a new policy version and a new choice.
 export const POLICY_VERSION='2026-12-26-first-party-v2';
 export const DETAILED_POLICY='2026-12-29-first-party-v3';
@@ -58,8 +57,61 @@ export function eventPayload(name,service,id,choice,config=CONFIG){
  // No URLs, contact details, note, session, event or customer identifiers are transmitted.
  return {event:name,service,analytics_consent:true,analytics_policy:policy(config)};
 }
-function loadChoice(){try{return readChoice(localStorage.getItem(KEY),active);}catch{return null;}}
-function persistChoice(choice){try{localStorage.setItem(KEY,serializeChoice(choice,active));return true;}catch{return false;}}
+// GA4 is opt-in on public production pages only. Scope cookies to each origin,
+// like the preference itself. Never use raw URLs, titles, form fields or IDs.
+const GA='G-17BKD2PP49', GA_SCOPE='zvladnem-ga4-v1';
+let started=false,expiry;
+function publicPage(){
+ return location.protocol==='https:'&&['zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to'].includes(location.hostname)
+ && /^\/(?:en\/)?(?:(?:index|home|stehovani|vyklizeni|lokality|jak-to-funguje|odvoz)(?:\.html)?\/?|lokalni\/(?:stehovani|vyklizeni)\/[a-z0-9-]+(?:\.html)?\/?)?$/.test(location.pathname);
+}
+function stopGoogle(){
+ if(!publicPage())return;
+ window['ga-disable-'+GA]=true;
+ clearTimeout(expiry);
+ if(!document.cookie.split(';').some(v=>v.trim().startsWith('_ga')))return;
+ for(const key of ['_ga','_ga_'+GA.slice(2)])document.cookie=key+'=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+}
+function syncGoogle(){
+ if(!publicPage())return;
+ if(!loadChoice()?.analytics||analyticsDimensions().analytics_mode!=='live'){stopGoogle();return;}
+ const remaining=JSON.parse(localStorage.getItem(KEY)).at+MAX_AGE-Date.now();
+ clearTimeout(expiry);expiry=setTimeout(syncGoogle,Math.max(1,Math.min(remaining,86400000)));
+ window['ga-disable-'+GA]=false;
+}
+function tag(){window.dataLayer.push(arguments);}
+function measure(name,service){
+ try{
+  if(!publicPage()||!loadChoice()?.analytics||analyticsDimensions().analytics_mode!=='live')return;
+  if(!started){
+   syncGoogle();
+   if(window['ga-disable-'+GA])return;
+   window.dataLayer=window.dataLayer||[];
+   tag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+   tag('js',new Date());
+   const canonical=document.querySelector('link[rel=canonical]')?.href;
+   const test=new URLSearchParams(location.search).get('ga_test')==='1';
+   const page=canonical&&new URL(canonical).origin===location.origin?new URL(canonical).pathname:location.pathname;
+   tag('config',GA,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,
+    cookie_domain:'none',cookie_expires:MAX_AGE/1000,cookie_update:false,cookie_flags:'SameSite=Lax;Secure',
+    page_location:location.origin+page,page_referrer:'',page_title:(test?'TEST | ':'')+'Zvládnem.to | '+pageService(),ignore_referrer:true,
+    ...(test?{debug_mode:true,campaign_source:'TEST',campaign_medium:'test'}:currentSource()==='direct'?{}:{campaign_source:currentSource(),campaign_medium:({paid:'cpc',google:'organic',seznam:'organic',bing:'organic',social:'social'})[currentSource()]||'referral'})});
+   const script=document.createElement('script');script.async=true;script.referrerPolicy='no-referrer';
+   script.src='https://www.googletagmanager.com/gtag/js?id='+GA;
+   document.head.append(script);started=true;
+  }
+  if(!window['ga-disable-'+GA])tag('event',name,{send_to:GA,service,source_group:currentSource()});
+ }catch{/* Measurement must never disrupt the calculator. */}
+}
+export function confirmedLead(result,payload){
+ if(result?.new_inquiry!==true||result.review_pending!==false||/\b(?:test|reg)\d*\b/i.test([payload.name,payload.note,payload.email].join(' ')))return;
+ measure('generate_lead',pageService());
+}
+function loadChoice(){try{
+ const raw=localStorage.getItem(KEY),choice=readChoice(raw,active);
+ if(choice?.analytics&&publicPage()&&JSON.parse(raw).scope!==GA_SCOPE)return null;
+ return choice;}catch{return null;}}
+function persistChoice(choice){try{localStorage.setItem(KEY,JSON.stringify({...JSON.parse(serializeChoice(choice,active)),scope:publicPage()?GA_SCOPE:'internal'}));return true;}catch{return false;}}
 const south=new Set(['ceske-budejovice','tabor','pisek','strakonice','jindrichuv-hradec','cesky-krumlov','prachatice','trebon','milevsko','tyn-nad-vltavou','kaplice','vodnany','vimperk','sezimovo-usti','dacice','sobeslav','blatna','veseli-nad-luznici','hluboka-nad-vltavou','trhove-sviny']);
 export const regionCategory=locality=>locality?(/^praha(?:-|$)/.test(locality)?'prague':south.has(locality)?'south_bohemia':'other'):'unknown';
 function analyticsDimensions(){
@@ -81,6 +133,7 @@ export function emitEvent(name,service,id){
  if(detailed(active)&&!['submit_attempt','validation_error','submit_error'].includes(name)){
   if(emitted.has(key))return;emitted.add(key);
  }
+ measure(name,payload.service);
  fetch('/api/metrics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,...analyticsConsent()}),keepalive:true}).catch(()=>{});
 }
 export function emitDetailedEvent(name,service){if(detailed(active))emitEvent(name,service);}
@@ -139,32 +192,35 @@ function init(){
   if(!choice.analytics)try{sessionStorage.removeItem('vyresime-source-v2');sessionStorage.removeItem('zvladnem-analytics-qa')}catch{}
   if(!persistChoice(choice)){
    // Fail closed on storage errors. Nothing is transmitted without a currently readable grant.
-   active=CONFIG;if(prompt)prompt.remove();message.textContent=t('Volbu nelze uložit. Měření zůstává vypnuté.','The choice could not be saved. Measurement remains disabled.');return;
+   active=CONFIG;stopGoogle();if(prompt)prompt.remove();message.textContent=t('Volbu nelze uložit. Měření zůstává vypnuté.','The choice could not be saved. Measurement remains disabled.');return;
   }
-  prompt?.remove();dialog.close();countPage();
+  prompt?.remove();dialog.close();syncGoogle();countPage();
  }
  button(t('Přijmout vše','Accept all'),()=>apply({analytics:active.analytics,marketing:false}), 'privacy-accept');
  button(t('Pouze nezbytné','Essential only'),()=>apply(denied()));
  const save=button(t('Uložit výběr','Save choices'),()=>apply({analytics:box.checked,marketing:false}));
  controls.addEventListener('submit',e=>e.preventDefault());
  dialog.append(close,heading,description,essential,controls,marketing,message,buttons);document.body.append(dialog);
+ const gaInfo=t('S vaším souhlasem měříme návštěvy a průchod kalkulací interně a pomocí Google Analytics 4 (cookies až 180 dní). Reklamní sledování je vypnuté.','With your consent we measure visits and calculator use internally and with Google Analytics 4 (cookies up to 180 days). Ad tracking is off.');
  function refresh(){
   box.disabled=!active.analytics;box.checked=loadChoice()?.analytics===true;save.hidden=!active.analytics;
   caption.textContent=active.analytics&&detailed(active)?t('Povolit nepovinné souhrnné měření návštěvnosti.','Allow optional aggregate visitor measurement.'):active.analytics?t('Povolit nepovinné souhrnné měření návštěvnosti.','Allow optional aggregate visitor measurement.'):t('Analytika – momentálně vypnutá','Analytics – currently disabled');
-  description.textContent=active.analytics&&detailed(active)?t('Měříme jen souhrnné návštěvy. Reklamní sledování je vypnuté.','We measure aggregate visits only. Advertising tracking is off.'):active.analytics?t('Měříme jen souhrnné návštěvy. Reklamní sledování je vypnuté.','We measure aggregate visits only. Advertising tracking is off.'):t('Nezbytné úložiště slouží k bezpečnému fungování formuláře a zapamatování této volby. Nepovinné měření nyní není aktivní.','Essential storage supports secure forms and remembers this setting. Optional measurement is not currently active.');
+  if(active.analytics&&publicPage())caption.textContent=t('Povolit analytiku včetně Google Analytics 4','Allow analytics including Google Analytics 4');
+  description.textContent=active.analytics&&publicPage()?gaInfo:active.analytics&&detailed(active)?t('Měříme jen souhrnné návštěvy. Reklamní sledování je vypnuté.','We measure aggregate visits only. Advertising tracking is off.'):active.analytics?t('Měříme jen souhrnné návštěvy. Reklamní sledování je vypnuté.','We measure aggregate visits only. Advertising tracking is off.'):t('Nezbytné úložiště slouží k bezpečnému fungování formuláře a zapamatování této volby. Nepovinné měření nyní není aktivní.','Essential storage supports secure forms and remembers this setting. Optional measurement is not currently active.');
  }
  function open(){refresh();message.textContent='';if(!dialog.open)dialog.showModal();}
  for(const trigger of document.querySelectorAll('[data-privacy-settings]'))trigger.addEventListener('click',open);
- window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null){refresh();if(loadChoice())prompt?.remove();countPage();}});
+ window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null){refresh();syncGoogle();if(loadChoice())prompt?.remove();countPage();}});
  refresh();
  fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(6000)}).then(r=>r.ok?r.json():null).then(cfg=>{
   if(cfg?.analytics_enabled===true&&[POLICY_VERSION,DETAILED_POLICY].includes(cfg.analytics_policy)){active={analytics:true,marketing:false,policy:cfg.analytics_policy};if(detailed(active))observeBehavior();refresh();}
-  if(loadChoice()){countPage();return;}
+  syncGoogle();if(loadChoice()){countPage();return;}
   prompt=document.createElement('aside');prompt.className='privacy-prompt';
-  const text=document.createElement('p');text.textContent=t('Nezbytné úložiště je vždy aktivní. Povolíte nepovinné souhrnné měření návštěvnosti?','Essential storage is always active. Allow optional aggregate visitor measurement?');
+  const text=document.createElement('p');text.textContent=active.analytics&&publicPage()?gaInfo:t('Nezbytné úložiště je vždy aktivní. Povolíte nepovinné souhrnné měření návštěvnosti?','Essential storage is always active. Allow optional aggregate visitor measurement?');
   const accept=document.createElement('button');accept.type='button';accept.className='privacy-accept';accept.textContent=t('Přijmout vše','Accept all');accept.addEventListener('click',()=>apply({analytics:active.analytics,marketing:false}));
-  const reject=document.createElement('button');reject.type='button';reject.textContent=t('Pouze nezbytné','Essential only');reject.addEventListener('click',()=>{if(persistChoice(denied()))prompt.remove();else open();});
+  const reject=document.createElement('button');reject.type='button';reject.textContent=t('Pouze nezbytné','Essential only');reject.addEventListener('click',()=>{apply(denied());});
   const settings=document.createElement('button');settings.type='button';settings.textContent=t('Nastavení','Settings');settings.addEventListener('click',open);
+  const info=document.createElement("a");info.href="/privacy.html";info.textContent=t("Podrobnosti","Details");text.append(" ",info);
   prompt.append(text,accept,reject,settings);document.body.append(prompt);
  }).catch(()=>{});
 }

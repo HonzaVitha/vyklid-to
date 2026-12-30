@@ -256,6 +256,9 @@ try{
  check(await active()===after,'Concurrent Worker change prior to completion.');
 
  const enabled=await api(schedules);check(enabled.schedules?.length===1&&enabled.schedules[0].cron==='0 * * * *','Dedicated weekly-report trigger not verified.');
+ if(spawnSync('git',['log','-1','--format=%s'],{encoding:'utf8'}).stdout.includes('[ga4-check]')){
+  try{await (await import('./test-ga4.mjs')).verifyGA()}catch(error){console.error('GA4 verification failed',error.message);process.exitCode=1;}
+ }
  console.log('Calculators deployed; anonymous dashboard/admin access denied, original customer features and hourly trigger preserved. Worker '+after+'. ');
 }catch(err){
  console.error(err instanceof Error?err.message:'Live deployment stopped.');

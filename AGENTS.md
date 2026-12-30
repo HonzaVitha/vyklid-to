@@ -111,3 +111,7 @@ Ceník 29.12.: první ostrý běh 52598472765 úspěšně ověřil zálohu/obnov
 
 ## 29. 12. 2026 – schválené propojení ceníku a kalkulaček
 Stěhování: 1 místnost = 1 hodina dvou pracovníků, příplatky za každé patro bez výtahu 20 %, s osobním 10 %, s velkým 0 %. Příplatek každé adresy se aplikuje na její polovinu práce, nikoli dopravu. Ceník v chráněné administraci řídí hodiny, objem na místnost, hodinovou sazbu, kapacity, vzdálenost, příplatky, základ, minimum a rozpětí; vyklízení beze změny modelu. Staré auditované dokumenty číst kompatibilně, nepřepisovat; bez nové migrace. Jan schválil ostrý deploy po CI a test obou kalkulaček. Pouze [live-calcs-291226], bez reklam a bez změn skutečných sazeb, souhlasů, dat či konfigurace. První pokus #55 vrátil předchozí worker kvůli neaktuálnímu JS; nová přejímka ověří obsah verzovaných JS, server i skutečný mobilní prohlížeč proti stejné revizi. Nikdy automaticky nevracet starší nekompatibilní Worker při souběžném uložení ceníku.
+
+
+## 30. 12. 2026 – GA4 na zákaznickém webu
+Jan schválil GA4 pro zvladnem.to a obě kalkulačky. Stream G-17BKD2PP49, jen po nové volbě na jednotlivých hostech. Zachovat oddělení QA (?qa=1), TEST a interních stránek. Bez reklamních funkcí. Ověřit příjem v GA4 po nasazení a opakovat test souhlasů při změně měření.

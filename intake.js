@@ -2,7 +2,7 @@ import {addresses,stopNote} from "./address-book.js";
 import {initDiscount} from './lead-discount.js';
 import {translate as t,language,numberLocale} from './i18n.js';
 import {voucherPrice,driveMinutes,vehiclePlan,estimate,getPriceList,watchPricing,refreshPricing} from './pricing.js';
-import {emitEvent as event,emitDetailedEvent,analyticsConsent} from './consent.js';
+import {confirmedLead,emitEvent as event,emitDetailedEvent,analyticsConsent} from './consent.js';
 import {photoPicker,photoEstimateTools,routeTools} from './intake-extras.js';
 import {verificationFailure,verificationOptions} from './turnstile-ui.js';
 import {PHONE_PATTERN,normalizePhone,postcodeError} from './validation.js';
@@ -470,6 +470,7 @@ async function submit(e){
   const response=await fetch('/api/inquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)});
   const result=await response.json();
   if(!response.ok||result.accepted!==true||!result.inquiry_id)throw Error(result.error||t('Přijetí se nepodařilo potvrdit. Zkuste znovu odeslat stejné údaje.'));
+  confirmedLead(result,payload);
   complete=true;photoControl?.clear();
   if(result.review_pending)status(t('Poptávka byla uložena ke kontrole. Číslo: ')+result.inquiry_id+t('. E-mail zatím nebyl odeslán.'),'success');
   else status(t('Děkujeme, poptávku jsme přijali. Číslo: ')+result.inquiry_id+t('. Ozveme se s upřesněním ceny a termínu.')+(payload.email?t(' Potvrzení Vám pošleme také e-mailem.'):''),'success');
