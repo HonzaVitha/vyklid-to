@@ -29,6 +29,16 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})});
 const movingUrl=n=>origin+'/stehovani.html?rooms='+n+'&vehicle='+(n===3?'large':'van')+'&km=20&f0=2&l0=0&f1=2&l1=0#rozsah';
 try{
+ // TEST English fallbacks on both pages when the price list cannot be loaded.
+ for(const [url,selector] of [[origin+'/en/index.html','#price'],[movingUrl(2).replace('/stehovani.html','/en/stehovani.html'),'#result']]){
+  const page=await browser.newPage({viewport:{width:360,height:800}});
+  try{
+   await page.route('**/api/pricing*',route=>route.fulfill({status:503,body:'Unavailable'}));
+   await page.goto(url);
+   await page.waitForFunction(sel=>document.querySelector(sel)?.textContent==='The price list is loading or unavailable.',selector,{timeout:10000});
+   assert.equal(await page.locator('[data-model]').first().textContent(),'Price on request');
+  }finally{await page.close()}
+ }
  const admin=await browser.newPage({viewport:{width:375,height:812}}),small=await browser.newPage(),large=await browser.newPage(),clear=await browser.newPage();
  const errors=[];for(const p of [admin,small,large,clear])p.on('pageerror',e=>errors.push(e.message));
  await admin.goto(origin+'/staff#pricing');await admin.getByRole('heading',{name:'Ceník kalkulaček'}).waitFor();
@@ -37,9 +47,41 @@ try{
  assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile admin overflow');
  assert.equal(await admin.getByLabel('Práce dvou pracovníků (Kč/h)',{exact:true}).inputValue(),'1400');
  assert.equal(await admin.getByLabel('Práce dvou pracovníků při vyklízení (Kč/h)',{exact:true}).inputValue(),'1200');
+ assert.equal(await admin.getByLabel('Byty a domy · objemový tarif před slevou (Kč/m³)',{exact:true}).inputValue(),'776.6667');
  await small.goto(movingUrl(2));await large.goto(movingUrl(3));await clear.goto(origin+'/');
  await clear.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
  await clear.locator('.option[data-type=flat]').click();
+ // TEST a suggestion must be explicitly selected. Typing, blur and plain Enter
+ // leave the address and postcode alone, even when several numbers match.
+ const demo=await browser.newPage({viewport:{width:375,height:812}});
+ try{
+  await demo.goto(origin+'/');
+  await demo.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
+  const address=demo.locator('#address'),choices=demo.locator('.adr-choice');
+  const typed='Seifertova 10 Praha';
+  await address.fill(typed);
+  await choices.first().waitFor();
+  assert.equal(await choices.first().innerText(),'Seifertova 2871/10, Žižkov, Praha 3, 13000');
+  await address.press('Enter');
+  assert.equal(await address.inputValue(),typed);
+  assert.equal(await demo.locator('#postcode').inputValue(),'');
+  await address.press('ArrowDown');await address.blur();
+  await choices.first().waitFor({state:'detached'});
+  assert.equal(await address.inputValue(),typed);
+  assert.equal(await demo.locator('#postcode').inputValue(),'');
+  await address.fill('Korunní 5 Praha');await choices.nth(1).waitFor();
+  const second=await choices.nth(1).innerText();
+  await address.press('ArrowDown');await address.press('ArrowDown');await address.press('Enter');
+  assert.equal(await address.inputValue(),second);
+  assert.equal(await demo.locator('#postcode').inputValue(),second.slice(-5));
+  await demo.goto(movingUrl(2));
+  await demo.locator('[name=from]').fill('Vinohradská 12 Praha');
+  const first=demo.locator('.adr-choice').first();
+  await first.waitFor();
+  assert.equal(await first.innerText(),'Vinohradská 1409/12, Vinohrady, Praha 2, 12000');
+  await first.click();
+  assert.equal(await demo.locator('[name=from]').inputValue(),'Vinohradská 1409/12, Vinohrady, Praha 2, 12000');
+ }finally{await demo.close()}
  for(const input of [clear.locator('#note'),small.locator('[name=note]')]){
   assert.ok(await input.isVisible());assert.ok(await input.isEnabled());
   assert.equal(await input.getAttribute('required'),null);
@@ -52,6 +94,8 @@ try{
  assert.equal(await small.locator('#moving [name="locality"]').count(),0);
  await small.locator('#company-job').check();
  assert.equal(await small.locator('#business-info').isVisible(),true);
+ const lines=(await clear.locator('#clearance-breakdown').textContent()).replace(/\s/g,'');
+ for(const item of ['Součetpoložek9100Kč','Odhadpředslevou11650Kč','Sleva10%spoukazem-1165Kč','Splatným10%poukazem10485Kč'])assert.ok(lines.includes(item),item);
  await clear.locator('#company-job').check();
  assert.equal(await clear.locator('#business-info').isVisible(),true);
  await clear.locator('#carry').evaluate(e=>{e.value='3';e.dispatchEvent(new Event('change'))});
@@ -100,6 +144,7 @@ try{
  for(const [page,selector,wanted] of [[small,'#result','6100–8800'],[large,'#result','7800–11200'],[clear,'#price','18600–25800']]){
   await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:20000});
  }
+ assert.equal(await small.locator('#result a.moving-share-secondary[href^="mailto:"]').textContent({timeout:5000}),'Poslat kalkulaci e-mailem');
  await small.waitForFunction(()=>document.querySelector('#room-time')?.textContent.includes('1,5 h'));
  await large.locator('#moving [name="lift1"]').selectOption({index:2});
  await large.waitForFunction(()=>document.querySelector('#result')?.textContent.replace(/\s/g,'').includes('7000–10000'));

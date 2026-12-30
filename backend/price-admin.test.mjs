@@ -35,7 +35,10 @@ test('TEST: permission, origin, validation, audit, revision conflicts, public es
  const changed=await portal(req('/api/portal/pricing',{revision:0,config}),env,admin);
  assert.equal(changed.status,201);const latest=await changed.json();assert.equal(latest.revision,1);
  assert.equal(DB.sql.prepare('SELECT actor_subject FROM price_lists').get().actor_subject,'TEST-admin');
- const publicRes=await worker.fetch(req('/api/pricing'),env);assert.equal(publicRes.headers.get('Cache-Control'),'no-store');assert.deepEqual(await publicRes.json(),latest);
+ const publicRes=await worker.fetch(req('/api/pricing?v=2'),env);assert.equal(publicRes.headers.get('Cache-Control'),'no-store');assert.deepEqual(await publicRes.json(),latest);
+ const previous=await (await worker.fetch(req('/api/pricing'),env)).json();
+ assert.equal(previous.config.clearance.targetAfterVoucher,699);
+ assert.equal(Object.hasOwn(previous.config.clearance,'volumeRate'),false);
  for(const scope of [moving(1),moving(3),clearance]){
   const res=await worker.fetch(req('/api/estimate',scope),env);assert.equal(res.status,200);assert.deepEqual(await res.json(),estimate(scope,latest));assert.ok(estimate(scope,latest).min_czk>estimate(scope).min_czk);
  }
@@ -87,4 +90,29 @@ test('TEST: old audited revisions upgraded only on read, new room prices writabl
  assert.equal(estimate(scope,list).pricing_version,'moving-rooms-v4-r2');
  assert.equal(DB.sql.prepare('SELECT config_json FROM price_lists WHERE revision=1').get().config_json,json);
  assert.equal(DB.sql.prepare('SELECT count(*) n FROM price_lists').get().n,2);
+});
+
+test('TEST ordinary volume tariff is independent of vouchers, historic targets are read-only',async t=>{
+ const DB=database(t);
+ const old=structuredClone(DEFAULT_PRICING);
+ delete old.clearance.volumeRate;
+ old.clearance.targetAfterVoucher=699;
+ const json=JSON.stringify(old);
+ DB.sql.prepare('INSERT INTO price_lists(revision,config_json,actor_subject) VALUES(?,?,?)').run(1,json,'TEST-admin');
+ const list=await activePricing(DB);
+ assert.equal(list.config.clearance.volumeRate,776.6667);
+ assert.equal(DB.sql.prepare('SELECT config_json FROM price_lists').get().config_json,json);
+ const {clearanceBreakdown,voucherPrice}=await import('../pricing.js');
+ for(const service of ['flat','house'])for(const size of list.config.clearance.volumes[service])for(const fill of [.35,.65,1,1.5,2]){
+  const x={...clearance,service,size,fill};
+  const p=clearanceBreakdown(x,list);
+  assert.equal(p.standard,Math.round(p.volume*699/.9));
+  assert.deepEqual(clearanceBreakdown({...x,voucher_code:'DEKUJEME10'},list),p);
+ }
+ const p=clearanceBreakdown(clearance,list);
+ assert.deepEqual([p.components,p.total,voucherPrice(p.total)],[9100,11650,10485]);
+ list.config.clearance.volumeRate=650;
+ assert.equal(clearanceBreakdown(clearance,list).total,9750);
+ list.config.clearance.volumeRate=0;
+ assert.equal(clearanceBreakdown(clearance,list).total,p.components);
 });

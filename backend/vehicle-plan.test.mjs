@@ -24,7 +24,7 @@ test('TEST automatic vehicle compares all trips, both rates and capacity boundar
 import {clearancePlan,clearanceBreakdown} from '../pricing.js';
 test('TEST clearance uses configured volume, fill, capacities and rates without a second transport fee',()=>{
  const list=structuredClone(DEFAULT_PRICE_LIST),{moving:m,clearance:c}=list.config;
- m.smallKm=15;m.largeKm=15;c.targetAfterVoucher=0;
+ m.smallKm=15;m.largeKm=15;c.volumeRate=0;
  const flat={service:'flat',size:15,fill:1,floor:0,elevator:'none',carry:0};
  assert.deepEqual(clearancePlan(flat,list),{volume:15,trips:1,vehicle:'large'});
  assert.deepEqual(clearancePlan({...flat,fill:.65},list),{volume:9.75,trips:1,vehicle:'van'});

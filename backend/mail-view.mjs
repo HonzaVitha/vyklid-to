@@ -48,10 +48,10 @@ export function receiptHtml(row,en,customer,details,service,timing){
 export function voucherHtml(en,moving,code,expires,base,minimum){
  const t=(cz,eng)=>en?eng:cz;
  const title=moving?t('Sleva 10 % na stěhování','10% off your move'):t('Sleva 10 % na vyklízení','10% off your clearance');
- return layout(en,t('Slevový poukaz','Your voucher'),title,t('Děkujeme za váš zájem. Při odesílání poptávky použijte tento kód.','Thank you for your interest. Use this code when submitting your enquiry.'),
+ return layout(en,t('Slevový poukaz','Your voucher'),title,t('Nejdřív otevřete odkaz níže a klikněte na „Potvrdit poukaz“. Samotný kód nestačí.','First open the link below and click “Confirm voucher”. The code alone will not activate the discount.'),
  panel(t('Váš slevový kód','Your discount code'),'DEKUJEME10',t('Platí do ','Valid until ')+expires+t(' (čas v Praze)',' (Prague time)'),true)+
  '<p style="margin:22px 0"><a href="'+e(base+'#voucher='+encodeURIComponent(code))+'" style="background:'+green+';border:1px solid '+green+';border-radius:6px;padding:13px 20px;display:inline-block;text-decoration:none;color:#ffffff;font-weight:bold">'+t('Uplatnit slevu 10 % →','Use my 10% voucher →')+'</a></p>'+
- p(t('V kalkulačce klikněte na „Potvrdit poukaz“ a použijte stejný e-mail. Kód se vyplní automaticky.','Click “Confirm voucher” in the calculator and use the same email. The code is filled in automatically.'))+
+ p(t('V poptávce použijte stejný e-mail. Po potvrzení se kód vyplní automaticky.','Use the same email for your enquiry. The code is filled in after confirmation.'))+
  h(t('Jak sleva funguje','How it works'))+
  p(t('Poptávku odešlete do konce platnosti poukazu. Samotná zakázka může proběhnout později.','Submit your enquiry before the voucher expires. The job can take place later.'))+
  p(t('Slevu počítáme z běžné dohodnuté ceny první způsobilé zakázky. Na jeden e-mail platí jeden poukaz. Slevy nelze kombinovat. Cenu a termín potvrdíme individuálně. Souhlas s marketingem není nutný.','The discount applies to the ordinary agreed price of your first eligible job. One voucher per email, no combined offers. We confirm price and availability individually. Marketing consent is optional.')+minimum,fine));
