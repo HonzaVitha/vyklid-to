@@ -117,6 +117,10 @@ export function clearanceBreakdown(x,list=DEFAULT_PRICE_LIST){
  const volumeAdjustment=money(subtotal-components);
  return {...plan,standard,components,access,volumeAdjustment,hours,distance,minutes,base:c.base,labor,driver,helper,disposal,rate:c.rate,subtotal,total:Math.max(c.minimum,subtotal)};
 }
+// The voucher applies once to the agreed amount, subject to the moving minimum.
+export function voucherPrice(amount,minimum=0){
+ return Math.max(minimum,Math.round(amount*0.9));
+}
 export function roomMovingEstimate(x,r=MOVING_ROOM_RATES){
  if(!Number.isInteger(x.rooms)||x.rooms<1||x.rooms>20||!['van','large'].includes(x.vehicle)||
     (x.km!==null&&(!Number.isFinite(x.km)||x.km<0||x.km>1500)))fail('Neplatný rozsah nebo vzdálenost');

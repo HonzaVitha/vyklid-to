@@ -28,6 +28,7 @@ export function inquirySummary(row,language='cs'){
   'E-mail: '+(row.email||'neuveden'),'PSČ: '+row.postcode,'Lokalita: '+(s.locality||'jiná / neuvedena'),
   'Požadovaný termín: '+timing[row.timing]+(row.preferred_date?' – '+row.preferred_date:''),
   ...scope,...(s.photo_estimate?['Odhad z fotografií: '+s.photo_estimate.low_m3+'–'+s.photo_estimate.high_m3+' m³ (rozsah potvrdil zákazník; ověřit při nacenění)']:[]),...(manual?['NACENĚNÍ Z FOTOGRAFIÍ – čeká na individuální nabídku e-mailem. Cena zatím nebyla stanovena.']:['Orientační cena: '+row.estimate_min_czk.toLocaleString('cs-CZ')+'–'+row.estimate_max_czk.toLocaleString('cs-CZ')+' Kč']),
+  ...(s.voucher?.percent===10&&row.service==='moving'?['I po slevě platí minimální cena stěhování podle ceníku.']:[]),
   ...(s.voucher?.percent===10?[manual?'Uplatněný poukaz 10 %: z běžné dohodnuté ceny.':'Uplatněný poukaz 10 %: z běžné dohodnuté ceny. Orientační odhad výše je před slevou.']:[]),
   'Cenu, dopravu, daňový režim a dostupnost termínu je nutné individuálně potvrdit.',
   'Poznámka: '+(row.note||'bez poznámky'),...(s.photo_count?['Počet přiložených fotografií: '+s.photo_count]:[]),...(manual?[]:['Verze kalkulace: '+row.pricing_version]),
@@ -61,6 +62,7 @@ function englishSummary(row){
   'Email: '+(row.email||'not provided'),'Postcode: '+row.postcode,'Area: '+(postalCodes[s.locality]?.name||s.locality||'other / not specified').replace(/^Praha (\d+)$/,'Prague $1'),
   'Preferred timing: '+dates[row.timing]+(row.preferred_date?' – '+row.preferred_date:''),...details,...(s.photo_estimate?['Photo-based estimate: '+s.photo_estimate.low_m3+'–'+s.photo_estimate.high_m3+' m³ (customer-confirmed scope; verify individually)']:[]),
   ...(manual?['PHOTO QUOTE – awaiting an individually prepared offer by email. No price has been set.']:['Estimated price: '+row.estimate_min_czk.toLocaleString('en-GB')+'–'+row.estimate_max_czk.toLocaleString('en-GB')+' CZK']),
+  ...(s.voucher?.percent===10&&row.service==='moving'?['The minimum moving charge applies after the discount.']:[]),
   ...(s.voucher?.percent===10?[manual?'Voucher applied: 10% off the ordinary agreed price.':'Voucher applied: 10% off the ordinary agreed price. The estimate above is before discount.']:[]),
   'The price, transport, applicable taxes and availability must be confirmed individually.',
   'Notes: '+(row.note||'none'),...(s.photo_count?['Number of attached photos: '+s.photo_count]:[]),...(manual?[]:['Pricing version: '+row.pricing_version]),'Privacy information version: '+row.privacy_version
@@ -112,6 +114,3 @@ export async function deliverNotifications(env,fetcher=fetch){
   await env.DB.prepare("UPDATE notification_outbox SET last_error=?,ambiguous=MAX(ambiguous,?),next_attempt=datetime('now',?),first_attempt=CASE WHEN ambiguous=0 AND ?=0 THEN NULL ELSE first_attempt END WHERE inquiry_id=? AND kind=?").bind(error,ambiguous,'+'+delay+' minutes',ambiguous,row.inquiry_id,row.kind).run();
  }
 }
-
-
-

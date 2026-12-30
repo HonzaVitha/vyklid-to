@@ -1,3 +1,4 @@
+import {getPriceList,watchPricing} from './pricing.js';
 import {language} from './i18n.js';
 const en=language==='en',tr=(cs,eng)=>en?eng:cs;
 const node=(tag,text,attrs={})=>{const el=document.createElement(tag);if(text)el.textContent=text;for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el;};
@@ -22,6 +23,15 @@ export function initDiscount({moving,form,live,send}){
  top.append(title,dismiss);
  dismiss.addEventListener('click',()=>dialog.close());
  const desc=node('p',tr('Poukaz na první způsobilou zakázku platí 14 dní od vystavení.','Get a one-time voucher for your first eligible job. Valid for 14 days from issue, without commitment.'));
+ if(moving){
+  const original=desc.textContent,originalHint=hint.textContent;
+  const refresh=()=>{
+   const min=getPriceList()?.config.moving.minimum;
+   const text=min==null?'':tr(' I po slevě zaplatíte nejméně '+min.toLocaleString('cs-CZ')+' Kč.',' The minimum after discount is CZK '+min.toLocaleString('en-GB')+'.');
+   desc.textContent=original+text;hint.textContent=originalHint+text;
+  };
+  watchPricing(refresh);refresh();
+ }
  const f=node('form','',{class:'voucher-form'}),email=node('input','',{type:'email',required:'',maxlength:'254',autocomplete:'email',id:'voucher-email'}),emailLabel=node('label',tr('E-mail','Email'));emailLabel.append(email);
  const hp=node('input','',{name:'website',type:'text',tabindex:'-1',autocomplete:'off',hidden:'','aria-hidden':'true'});
  const checkbox=(txt,required=false)=>{const l=node('label','',{class:'voucher-check'}),i=node('input','',{type:'checkbox'});i.required=required;l.append(i,document.createTextNode(txt));return [l,i];};

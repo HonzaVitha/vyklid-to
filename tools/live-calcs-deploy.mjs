@@ -75,7 +75,8 @@ const quoteCases=[
  {host:hosts[1],x:{service:'flat',size:15,fill:1,floor:3,elevator:'none',carry:2},path:'/?qa=1&service=flat&size=15&fill=1&floor=3&lift=none&carry=2',selector:'#price'},
  {host:hosts[2],x:{service:'moving',rooms:2,vehicle:'van',km:20,from:{floor:3,lift:0},to:{floor:0,lift:0}},path:'/stehovani?qa=1&rooms=2&vehicle=van&km=20&f0=5&l0=0&f1=2&l1=0#rozsah',selector:'#result'},
  {host:hosts[2],x:{service:'moving',rooms:3,vehicle:'large',km:20,from:{floor:0,lift:0},to:{floor:2,lift:1}},path:'/stehovani?qa=1&rooms=3&vehicle=large&km=20&f0=2&l0=0&f1=4&l1=1#rozsah',selector:'#result'},
- {host:hosts[2],x:{service:'moving',rooms:3,vehicle:'large',km:20,minutes:32,from:{floor:0,lift:0},to:{floor:2,lift:2}},path:'/stehovani?qa=1&rooms=3&vehicle=large&km=20&minutes=32&f0=2&l0=0&f1=4&l1=2#rozsah',selector:'#result'}
+ {host:hosts[2],x:{service:'moving',rooms:3,vehicle:'large',km:20,minutes:32,from:{floor:0,lift:0},to:{floor:2,lift:2}},path:'/stehovani?qa=1&rooms=3&vehicle=large&km=20&minutes=32&f0=2&l0=0&f1=4&l1=2#rozsah',selector:'#result'},
+ {host:hosts[2],x:{service:'moving',rooms:1,vehicle:'van',km:1,from:{floor:0,lift:0},to:{floor:0,lift:0}},path:'/stehovani?qa=1&rooms=1&vehicle=van&km=1&f0=2&l0=0&f1=2&l1=0#rozsah',selector:'#result'}
 ];
 const get=(url,options={})=>fetch(url,{cache:'no-store',signal:AbortSignal.timeout(20000),...options});
 const liveRevision=async()=>Number((await sql('SELECT COALESCE(MAX(revision),0) AS revision FROM price_lists'))[0]?.revision);
@@ -149,6 +150,15 @@ async function verifyPublic(list){
     await page.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
     const wanted=expected.min_czk+'–'+expected.max_czk;
     await page.waitForFunction(([selector,wanted])=>document.querySelector(selector)?.textContent.replace(/\s/g,'').includes(wanted),[selector,wanted],{timeout:15000});
+    if(x===quoteCases[4].x){
+     const floor=list.config.moving.minimum;
+     const low=Math.max(floor,Math.round(expected.min_czk*.9)),high=Math.max(floor,Math.round(expected.max_czk*.9));
+     const discounted=low===high?String(low):low+'–'+high;
+     await page.locator('#moving-voucher-estimate').waitFor({state:'visible',timeout:15000});
+     const preview=(await page.locator('#moving-voucher-estimate').innerText()).replace(/\s/g,'');
+     check(preview.includes(discounted+'Kč')&&preview.includes('Minimum'+floor+'Kč'),'Incorrect live moving voucher preview');
+     console.log('Live TEST moving voucher '+discounted+' Kč; minimum '+floor+' Kč, no inquiry.');
+    }
     if(x===quoteCases[0].x)await testClearance(page,list);
     if(x===quoteCases[1].x)await testRoad(page,list);
     check(errors.length===0,'Live browser calculator error.');

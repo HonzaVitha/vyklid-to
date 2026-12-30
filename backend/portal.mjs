@@ -1,4 +1,5 @@
-import {pricingAdmin} from './price-admin.mjs';
+import {voucherPrice} from '../pricing.js';
+import {activePricing,pricingAdmin} from './price-admin.mjs';
 import {behaviorReady,makeReport,storeWeeklyReport,reportStatus} from './behavior.mjs';
 
 import {marketingAdmin} from './marketing-admin.mjs';
@@ -73,7 +74,7 @@ export async function portal(req,env,actorOverride){
  const rows=admin?await env.DB.prepare("SELECT "+fields+",j.partner_id,p.company_name AS partner_name,i.name,i.phone,i.email,i.scope_json,i.note,i.timing,i.preferred_date,(SELECT json_group_array(json_object('id',op.id,'company_name',op.company_name)) FROM job_offers o JOIN partners op ON op.id=o.partner_id WHERE o.job_id=j.id AND o.status='open') AS open_offers_json FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id LEFT JOIN partners p ON p.id=j.partner_id ORDER BY j.created_at DESC LIMIT 200").all():await env.DB.prepare("SELECT "+fields+",CASE WHEN j.partner_id=? THEN i.scope_json ELSE NULL END AS scope_json,CASE WHEN j.partner_id=? THEN i.name ELSE NULL END AS name,CASE WHEN j.partner_id=? THEN i.phone ELSE NULL END AS phone,CASE WHEN j.partner_id=? THEN i.email ELSE NULL END AS email,CASE WHEN j.partner_id=? THEN i.note ELSE NULL END AS note FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id WHERE j.partner_id=? OR (j.status='offered' AND EXISTS(SELECT 1 FROM job_offers o WHERE o.job_id=j.id AND o.partner_id=? AND o.status='open')) ORDER BY j.created_at DESC LIMIT 200").bind(actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id,actor.partner_id).all();
  return reply({jobs:rows.results||[]});
  }
- if(path==='/api/portal/inquiries'&&admin){const r=await env.DB.prepare("SELECT i.id,i.service,i.created_at,i.postcode,i.name,i.phone,i.email,i.scope_json,i.note,i.timing,i.preferred_date,CASE WHEN i.pricing_version='manual-photo-v1' THEN NULL ELSE i.estimate_min_czk END AS estimate_min_czk,CASE WHEN i.pricing_version='manual-photo-v1' THEN NULL ELSE i.estimate_max_czk END AS estimate_max_czk,i.pricing_version,i.status FROM inquiries i WHERE i.spam_state='clear' AND NOT EXISTS(SELECT 1 FROM partner_jobs j WHERE j.inquiry_id=i.id) ORDER BY i.created_at DESC LIMIT 200").all();return reply({inquiries:r.results||[]})}
+ if(path==='/api/portal/inquiries'&&admin){const r=await env.DB.prepare("SELECT i.id,i.service,i.created_at,i.postcode,i.name,i.phone,i.email,i.scope_json,i.note,i.timing,i.preferred_date,CASE WHEN i.pricing_version='manual-photo-v1' THEN NULL ELSE i.estimate_min_czk END AS estimate_min_czk,CASE WHEN i.pricing_version='manual-photo-v1' THEN NULL ELSE i.estimate_max_czk END AS estimate_max_czk,i.pricing_version,i.status FROM inquiries i WHERE i.spam_state='clear' AND NOT EXISTS(SELECT 1 FROM partner_jobs j WHERE j.inquiry_id=i.id) ORDER BY i.created_at DESC LIMIT 200").all();return reply({inquiries:r.results||[],moving_minimum:(await activePricing(env.DB)).config.moving.minimum})}
  if(path==='/api/portal/review'&&admin){const r=await env.DB.prepare("SELECT id,service,created_at,postcode,name,phone,email,scope_json,note,spam_reasons,CASE WHEN pricing_version='manual-photo-v1' THEN NULL ELSE estimate_min_czk END AS estimate_min_czk,CASE WHEN pricing_version='manual-photo-v1' THEN NULL ELSE estimate_max_czk END AS estimate_max_czk,pricing_version,timing,preferred_date FROM inquiries WHERE spam_state='review' ORDER BY created_at LIMIT 200").all();return reply({inquiries:r.results||[]})}
  if(path==='/api/portal/operations'&&admin){
   const summary=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM inquiries WHERE spam_state='review') AS review_count,(SELECT COUNT(*) FROM notification_outbox WHERE sent_at IS NULL AND needs_review=1) AS mail_review,(SELECT COUNT(*) FROM notification_outbox WHERE sent_at IS NULL AND created_at<datetime('now','-10 minutes')) AS mail_delayed").first();
@@ -108,10 +109,12 @@ export async function portal(req,env,actorOverride){
  if(path==='/api/portal/jobs/create'&&admin){
  const standard=x.commission==='standard20';
  if(!Number.isSafeInteger(x.price_czk)||x.price_czk<1||x.price_czk>10000000||(standard?x.fee_czk!==undefined:(!Number.isSafeInteger(x.fee_czk)||x.fee_czk<0||x.fee_czk>x.price_czk)))return reply({error:'Invalid price'},400);
- const inquiry=await env.DB.prepare("SELECT scope_json,status FROM inquiries WHERE id=? AND spam_state='clear' AND "+convertibleSql).bind(id).first();
+ const inquiry=await env.DB.prepare("SELECT service,scope_json,status FROM inquiries WHERE id=? AND spam_state='clear' AND "+convertibleSql).bind(id).first();
  if(!inquiry||!CONVERTIBLE_STATES.includes(inquiry.status)||(x.previous_status!==undefined&&x.previous_status!==inquiry.status))return reply({error:'Inquiry missing or closed'},409);
  const scope=JSON.parse(inquiry.scope_json);
- const finalPrice=scope.voucher?.percent===10?Math.round(x.price_czk*0.9):x.price_czk;
+ const minimum=inquiry.service==='moving'?(await activePricing(env.DB)).config.moving.minimum:0;
+ if(x.price_czk<minimum)return reply({error:'Dohodnutá cena je pod minimem stěhování.'},400);
+ const finalPrice=scope.voucher?.percent===10?voucherPrice(x.price_czk,minimum):x.price_czk;
  // Existing whole-CZK ledger stores the fee excluding VAT, after any voucher.
  const fee=standard?Math.round(finalPrice/5):x.fee_czk;
  if(standard&&x.confirmed_total!==finalPrice)return reply({error:'Cena se změnila. Obnovte detail zakázky.'},409);
@@ -171,6 +174,3 @@ export async function portal(req,env,actorOverride){
  return reply({error:'Forbidden or unknown action'},403);
  }catch{return reply({error:'Portal temporarily unavailable'},503)}
 }
-
-
-
