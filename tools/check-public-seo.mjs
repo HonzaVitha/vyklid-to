@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {publicSEO,seoAssetResponse,sitemapUrls,SEO_HOSTS} from '../backend/seo.mjs';
+import serviceGuides from '../backend/service-guides.json' with {type:'json'};
+import {calculatorHref,linkedModels} from './area-calculator.mjs';
 import areas from '../backend/areas.json' with {type:'json'};
 assert.equal(areas.filter(x=>x.id.startsWith('praha-')).length,138);
 assert.equal(new Set(areas.map(x=>x.tip)).size,238);
@@ -14,18 +16,48 @@ for(const host of SEO_HOSTS)for(const addr of sitemapUrls(host,env)){
  assert.ok(html.includes('class="call-link" href="tel:+420607952811"'),addr);
  assert.ok(html.includes('href="mailto:poptavky.nakup@gmail.com"')&&!html.includes('mailto:info@zvladnem.to'),addr);
  assert.ok(html.includes(path.startsWith('/en/')?'We accept enquiries from across the Czech Republic.':'Poptávky přijímáme z celé ČR.'),addr);
+ if(path.includes('/lokalni/')||path.includes('/sluzby/')||path==='/lokality'){
+  assert.match(html,/src="\/assets\/modules-[a-f0-9]{20}\/consent\.js"/);
+  assert.ok(html.includes('data-privacy-settings'),addr);
+ }
  const raw=new Response(html,{headers:{'Content-Type':'text/html'}});
  const res=await seoAssetResponse(raw,new Headers(raw.headers),new Request(url),url,env);
  assert.equal(res.headers.get('x-robots-tag'),'index, follow',addr);
  assert.ok((await res.text()).includes('rel="canonical" href="'+addr+'"'),addr);
  if(path.includes('/lokalni/')){
   assert.ok(hub.includes('href="'+addr+'"'));
+  const [, ,service,area]=url.pathname.split('/');
+  assert.ok(html.includes('href="'+calculatorHref(service,area)+'"'),addr);
+  for(const [href] of linkedModels(service,area).matchAll(/href="[^"]+"/g))assert.ok(html.includes(href),addr);
+  assert.ok(html.includes('src="/assets/local-qa.js"'),addr);
   assert.equal(JSON.parse(html.match(/ld\+json">(.*?)<\/script>/)[1]).url,addr);
  }
  seen.add(addr);
 }
-assert.equal(seen.size,485);
-console.log('Verified 485 public canonical URLs and 476 regional service links');
+const pages=Object.values(serviceGuides).flat().length;
+assert.equal(pages,24);
+assert.equal(seen.size,485+pages);
+const guideTitles=new Set(),guideDescriptions=new Set();
+for(const [service,slugs] of Object.entries(serviceGuides)){
+ const calc=readFileSync('backend/public/'+(service==='vyklizeni'?'index':'stehovani')+'.html','utf8');
+ for(const slug of slugs){
+  const path='/sluzby/'+service+'/'+slug;
+  const addr='https://'+service+'.zvladnem.to'+path;
+  assert.ok(seen.has(addr)&&calc.includes('href="'+addr+'"'),addr);
+  const html=readFileSync('backend/public'+path+'.html','utf8');
+  assert.equal((html.match(/<h1[> ]/g)||[]).length,1,addr);
+  assert.ok(html.includes('class="steps-guide"')&&html.includes('Spočítat orientační cenu'),addr);
+  const ld=[...html.matchAll(/ld\+json">(.+?)<\/script>/g)].map(m=>JSON.parse(m[1]));
+  assert.equal(ld[0].url,addr);
+  assert.equal(ld[1].itemListElement.at(-1).item,addr);
+  for(const [,link] of html.matchAll(/href="(https:\/\/[^"]+\.zvladnem\.to\/(?:sluzby|lokalni)\/[^"]+)"/g))assert.ok(seen.has(link),link);
+  guideTitles.add(html.match(/<title>(.+?)<\/title>/)[1]);
+  guideDescriptions.add(html.match(/name="description" content="([^"]+)"/)[1]);
+ }
+}
+assert.equal(guideTitles.size,pages);
+assert.equal(guideDescriptions.size,pages);
+console.log('Verified '+seen.size+' public canonical URLs, 476 regional calculator handoffs and '+pages+' original service guides');
 
 // The deployment must serve exact generated calculator pages without relying on
 // stale canonical-path HTML in the static asset manifest or CDN.

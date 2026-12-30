@@ -21,6 +21,9 @@ function layout(en,label,title,lead,content,operator=false){
 function fields(rows){
  return '<table '+table+'>'+rows.map(([k,v])=>'<tr><td class="field key" valign="top" width="36%" style="padding:9px 8px 9px 0;border-bottom:1px solid #e3ebe5;'+fine+'">'+e(k)+'</td><td class="field" style="padding:9px 0;border-bottom:1px solid #e3ebe5;font-size:15px;line-height:21px;word-break:break-word">'+e(v)+'</td></tr>').join('')+'</table>';
 }
+export function callbackHtml(title,service,rows,en){
+ return layout(en,title,service,'',fields(rows),true);
+}
 export function receiptHtml(row,en,customer,details,service,timing){
  const s=JSON.parse(row.scope_json),t=(cz,eng)=>en?eng:cz,manual=s.quote_mode==='manual_photos',discount=s.voucher?.percent===10;
  const fmt=n=>n.toLocaleString(en?'en-GB':'cs-CZ');
@@ -55,4 +58,9 @@ export function voucherHtml(en,moving,code,expires,base,minimum){
  h(t('Jak sleva funguje','How it works'))+
  p(t('Poptávku odešlete do konce platnosti poukazu. Samotná zakázka může proběhnout později.','Submit your enquiry before the voucher expires. The job can take place later.'))+
  p(t('Slevu počítáme z běžné dohodnuté ceny první způsobilé zakázky. Na jeden e-mail platí jeden poukaz. Slevy nelze kombinovat. Cenu a termín potvrdíme individuálně. Souhlas s marketingem není nutný.','The discount applies to the ordinary agreed price of your first eligible job. One voucher per email, no combined offers. We confirm price and availability individually. Marketing consent is optional.')+minimum,fine));
+}
+
+export function reviewHtml(en,subject,text,label,profile){
+ const button='<a href="'+e(profile)+'" style="display:inline-block;background:'+green+';color:#fff;font-weight:bold;text-decoration:none;padding:12px 18px;border-radius:6px">'+e(label)+'</a>';
+ return layout(en,en?'Your feedback':'Vaše zkušenost',subject,text,button);
 }

@@ -1,3 +1,4 @@
+import {addTrust} from './public-work.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 // Static contacts are present even without JavaScript and in every generated area page.
 function contacts(html,en=false,local=false){
@@ -43,8 +44,8 @@ export async function compact(out){
    const m=name==='stehovani',id=m?'rozsah':'kalkulace';
    const title=m?t('Stěhování bytů a domů','Home moving'):t('Vyklízení bytů a domů','Home clearance');
    const firm=m?t('Stěhování firem','Business moving'):t('Vyklízení firem','Business clearance');
-   const desc=m?t('Patra, výtah a trasa rozhodují o ceně.','Floors, lifts and distance affect cost.'):t('Vyberte, co odvézt a co nechat na místě.','Choose what to remove and what to keep.');
-   const cover='<section class="cover">'+picture(m?'hero':'clear')+'<h1 data-firm="'+firm+'">'+title+'</h1><p>'+desc+'</p><a class="jump" href="#'+id+'">'+t('Spočítat cenu','Estimate cost')+' →</a></section>';
+   const desc=m?t('Odhad ceny hned a bez kontaktu. Zadejte trasu, patra a výtah.','Get an instant estimate without contact details. Enter the route, floors and lifts.'):t('Odhad ceny hned a bez kontaktu. Vyberte, co potřebujete odvézt.','Get an instant estimate without contact details. Choose what to remove.');
+   const cover='<section class="cover">'+picture(m?'hero':'clear')+'<h1 data-firm="'+firm+'">'+title+'</h1><p>'+desc+'</p><div class="entry-actions"><a class="jump" href="#'+id+'">'+t('Spočítat cenu','Estimate cost')+' →</a><button type="button" id="entry-pictures" hidden>'+t('Poslat fotky','Send photos')+'</button><button type="button" id="entry-call" aria-haspopup="dialog" hidden>'+t('Zavolejte mi','Request a call')+'</button></div></section>';
    html=html.replace(/<section class="hero">[\s\S]*?<\/section>/,cover+samples([m],en)).replace('<a href="../">','<a href="./" data-service-link="clearance">');
    if(!en){
     let idx=0;
@@ -53,11 +54,17 @@ export async function compact(out){
      .replace('</head>','<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org','@type':'Service',name:title,serviceType:m?'Stěhování':'Vyklízení',areaServed:['Praha','Jihočeský kraj','Středočeský kraj'],url:m?'https://stehovani.zvladnem.to/stehovani':'https://vyklizeni.zvladnem.to/'})+'</script></head>');
    }
   }
+  if(name==='index'||name==='stehovani')html=await addTrust(html,name==='stehovani',en);
+  if(name==='privacy')html=html.replace('</main>','<h2>'+t('Žádost o zavolání','Callback requests')+'</h2><p>'+t('Pro zpětné zavolání potřebujeme jen jméno a telefon. Uložíme je spolu s vybranou službou a případně lokalitou jako nezávaznou poptávku. K odběru reklamních zpráv vás tím nepřihlásíme.','For a callback we need only your name and phone number. We store these with your chosen service and any selected area as a non-binding enquiry. We will not subscribe you to marketing messages.')+'</p></main>');
+  if(name==='privacy')html=html.replace('</main>','<h2>'+t('Dobrovolné hodnocení','Optional review')+'</h2><p>'+t('Pokud si u poptávky vyžádáte odkaz k hodnocení, po potvrzeném dokončení zakázky vám ho jednou pošleme na uvedený e-mail. Volbu uložíme u poptávky. Odkaz vede na veřejný profil provozovatele Jana Vithy na Firmy.cz. Hodnocení je dobrovolné a nemá vliv na cenu. Svou volbu můžete před odesláním odkazu zrušit u správce.','If you request a review link, we record that choice with your enquiry. After confirmed completion we send one email with a link to the public Firmy.cz profile of the operator, Jan Vitha. Reviewing is optional and does not affect the price. Contact the operator to withdraw your request before the email is sent.')+'</p></main>');
   if(en&&name!=='privacy')html=html.replace('</main>','<p class="coverage-note">We accept enquiries from across the Czech Republic. We confirm availability and dates individually.</p></main>');
   await writeFile(file,contacts(html,en));
  }
 }
 export function localPage(html){
+ // The same versioned consent module is used on the locality directory, city and guide pages.
+ html=html.replace('</head>','<link rel="stylesheet" href="/consent.css"><script type="module" src="/consent.js"></script></head>')
+  .replace('</footer>',' · <button type="button" data-privacy-settings>Nastavení soukromí</button></footer>');
  return contacts(html.replace('</head>','<link rel="stylesheet" href="/assets/compact.css"></head>').replace('<body>','<body class="compact-local">'),false,true);
 }
 export function localModel(move){

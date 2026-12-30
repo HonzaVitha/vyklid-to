@@ -1,4 +1,5 @@
 import {indexNowKeys} from "../backend/seo.mjs";
+import serviceGuides from '../backend/service-guides.json' with {type:'json'};
 import {retainPhotos,retentionMode} from "../backend/photo-retention.mjs";
 import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,statSync,chmodSync} from 'node:fs';
@@ -52,6 +53,12 @@ async function smoke(after,seo=false,compact=false){
  for(const host of hosts){
   const res=await fetch(host+'/api/health',{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});const h=await res.json().catch(()=>null);
   check(res.ok&&h?.status==='ok'&&h.inquiries_enabled===true&&h.photos_enabled===true&&h.max_photos===10&&h.manual_photo_quote_enabled===true&&h.route_enabled===false&&h.analytics_enabled===true&&h.intake_protection==='guard'&&h.analytics_policy==='2026-12-29-first-party-v3'&&h.photo_estimate_enabled===false&&h.vouchers_enabled===true&&Boolean(h.lead_campaigns_enabled)===after,'Health did not match expected existing feature state.');
+  if(compact){
+   check(h.callback_enabled===true&&h.review_requests_enabled===true,'Callback or review choice unavailable');
+   const totals=await get(host+'/api/completed-counts');
+   const counts=await totals.json();
+   check(totals.ok&&Object.keys(counts).length===1&&Number.isSafeInteger(counts.completed)&&counts.completed>=0,'Public completed count check failed');
+  }
   if(compact&&expectExpiry)check(h.photo_retention_days===30,'Active photo retention could not be verified.');
   const page=await fetch(host+'/',{redirect:'follow',cache:'no-store',signal:AbortSignal.timeout(15000)});
   check(page.ok&&(seo?/^index, follow$/i:/noindex/i).test(page.headers.get('x-robots-tag')||''),'Public index state incorrect.');
@@ -60,13 +67,20 @@ async function smoke(after,seo=false,compact=false){
    check(robots.includes('Sitemap: '+host+'/sitemap.xml'),'Missing sitemap');
    const xml=await (await fetch(host+'/sitemap.xml')).text();
    const urls=[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
-   check(new Set(urls).size===urls.length&&(host===hosts[0]?urls.length===5:compact?urls.length===240:[115,196,240].includes(urls.length)),'Unexpected sitemap size');
+   const service=new URL(host).hostname.split('.')[0];
+   const expectedGuides=(serviceGuides[service]||[]).map(id=>host+'/sluzby/'+service+'/'+id);
+   const guides=urls.filter(url=>url.includes('/sluzby/'));
+   const baseCount=urls.length-guides.length;
+   check(new Set(urls).size===urls.length&&(host===hosts[0]?baseCount===5:compact?baseCount===240:[115,196,240].includes(baseCount)),'Unexpected sitemap size');
+   // The previous release may have no guides. Require the exact new set after deployment.
+   if(compact||guides.length)check(isDeepStrictEqual(guides.sort(),expectedGuides.sort()),'Unexpected service guides');
    for(let i=0;i<urls.length;i+=5)await Promise.all(urls.slice(i,i+5).map(async url=>{
     check(url.startsWith(host+'/'),'Unexpected origin');
     const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(15000)}),body=await r.text();
     if(compact){
      check(body.includes('/assets/compact.css')&&(body.match(/<h1[ >]/g)||[]).length===1,'Missing compact design '+url);
      check(body.includes('href="tel:+420607952811"')&&body.includes('href="mailto:poptavky.nakup@gmail.com"')&&body.includes('property="og:image"'),'Contact or sharing metadata missing '+url);
+     if(url.includes('/sluzby/'))check(body.includes('class="steps-guide"')&&body.includes('application/ld+json')&&body.includes('Spočítat orientační cenu'),'Guide content missing '+url);
      if(url.includes('/lokalni/'))check(body.includes('class="local-photo"')&&body.includes('data-model=')&&body.includes('models.js')&&body.includes('application/ld+json'),'Local content missing '+url);
     }
     check(r.status===200&&r.headers.get('x-robots-tag')==='index, follow'&&body.includes('rel="canonical" href="'+url+'"')&&body.includes('content="index,follow"'),'SEO check failed '+url);
@@ -177,6 +191,25 @@ async function verifyPublic(list){
     check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&getComputedStyle(document.body).fontSize==='15px'),'Mobile layout '+url);
     console.log('Mobile layout and pricing OK '+url);
    }finally{await p.close()}
+  }
+  // Follow actual model links in QA mode, without creating an intake session or sending an enquiry.
+  for(const [host,area,key,value] of [[hosts[1],'vyklizeni','size','15'],[hosts[2],'stehovani','rooms','2']]){
+   const page=await browser.newPage({locale:'cs-CZ',viewport:{width:360,height:800}});
+   page.setDefaultTimeout(15000);
+   try{
+    await page.goto(host+'/lokalni/'+area+'/trebon?qa=1',{waitUntil:'domcontentloaded'});
+    await page.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
+    const model=page.locator('.models a').first();
+    const href=new URL(await model.getAttribute('href'));
+    check(href.origin===host&&href.searchParams.get(key)===value&&href.searchParams.get('locality')==='trebon'&&href.searchParams.get('qa')==='1','Incorrect handoff '+host);
+    await model.click();
+    await page.locator('.area-hint').waitFor();
+    check((await page.locator('.area-hint').innerText()).includes('Třeboň'),'City preference missing');
+    check(await page.locator(key==='size'?'#volume':'[name=rooms]').inputValue()===value,'Calculator preset missing');
+    await page.locator('#entry-call').waitFor();
+    check(await page.locator('#entry-pictures').isVisible()&&await page.locator('.proof-line').isVisible(),'Entry actions or references missing');
+    console.log('Live TEST Třeboň – model link, callback and photos visible, correct preset '+area);
+   }finally{await page.close()}
   }
   for(const {host,x,path,selector} of quoteCases){
    const apiResponse=await get(host+'/api/estimate',{method:'POST',redirect:'error',headers:{Origin:host,'Content-Type':'application/json'},body:JSON.stringify(x)});

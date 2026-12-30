@@ -1,0 +1,11 @@
+{
+  "vyklizeni": [
+    "byty", "domy", "pozustalosti", "firmy", "sklepy-a-garaze",
+    "odvoz-nabytku", "po-najemnicich", "pred-prodejem", "pred-rekonstrukci", "expres",
+    "pozustalosti-ceske-budejovice", "domy-trebon", "byty-praha-vinohrady"
+  ],
+  "stehovani": [
+    "byty", "domy", "firmy", "nabytek", "z-pronajmu", "pri-rekonstrukci",
+    "mezi-mesty", "expres", "byty-ceske-budejovice", "domy-trebon", "firmy-praha-smichov"
+  ]
+}

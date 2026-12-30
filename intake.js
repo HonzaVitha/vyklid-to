@@ -1,3 +1,4 @@
+import {offerCallback} from './callback.js';
 import {addresses,stopNote} from "./address-book.js";
 import {initDiscount} from './lead-discount.js';
 import {translate as t,language,numberLocale} from './i18n.js';
@@ -7,6 +8,15 @@ import {photoPicker,photoEstimateTools,routeTools} from './intake-extras.js';
 import {verificationFailure,verificationOptions} from './turnstile-ui.js';
 import {PHONE_PATTERN,normalizePhone,postcodeError} from './validation.js';
 
+const completed=document.getElementById('completed-count');
+if(completed&&location.protocol==='https:'&&['vyklizeni.zvladnem.to','stehovani.zvladnem.to'].includes(location.hostname)){
+ fetch('/api/completed-counts',{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6000)})
+ .then(r=>r.ok?r.json():null).then(stats=>{
+  if(!Number.isSafeInteger(stats?.completed)||stats.completed<=0)return;
+  completed.textContent=(language==='en'?'Jobs completed via Zvládnem.to · ':'Dokončeno přes Zvládnem.to · ')+stats.completed;
+  completed.hidden=false;
+ }).catch(()=>{});
+}
 const moving=!!document.getElementById('moving');
 const form=document.getElementById(moving?'moving':'result');
 addresses(form,moving);
@@ -120,6 +130,22 @@ const pick=name=>field(name).selectedIndex;
 
 const consent=document.querySelector(moving?'input[name=privacy]':'#privacy-ack');
 const privacyLink=document.getElementById(moving?'moving-privacy':'privacy-link');
+let reviewEmail='';
+function offerReview(){
+ const email=field('email');
+ if(document.getElementById('review-request'))return;
+ const label=document.createElement('label'),check=document.createElement('input');
+ label.className='review-choice';check.type='checkbox';check.id='review-request';
+ label.append(check,englishPage?'After the job, email me a link to review the operator on Firmy.cz (optional).':'Po dokončení chci e-mailem odkaz na hodnocení provozovatele na Firmy.cz (nepovinné).');
+ consent.closest('label').after(label);
+ const sync=()=>{
+  const ready=email.value.trim()!==''&&email.validity.valid;
+  label.hidden=!ready;
+  if(!ready||reviewEmail!==email.value.trim())check.checked=false;
+  reviewEmail=email.value.trim();
+ };
+ email.addEventListener('input',sync);email.addEventListener('change',sync);sync();
+}
 const honeypot=document.createElement('label');honeypot.className='intake-honeypot';honeypot.setAttribute('aria-hidden','true');
 honeypot.innerHTML=t('Toto pole nevyplňujte')+'<input name="website" tabindex="-1" autocomplete="off">';
 form.append(honeypot);
@@ -412,6 +438,20 @@ async function initialize(){
    }
   }
   if(cfg.route_enabled===true&&!routeControl){routeTools(form,moving);routeControl=true;}
+  const quickPhotos=document.getElementById('entry-pictures');
+  if(quickPhotos&&manualPhotoCheck){
+   quickPhotos.hidden=false;
+   quickPhotos.onclick=()=>{
+    if(!manualPhotoActive())document.querySelector('.photo-quote-toggle')?.click();
+    photoControl.input.focus({preventScroll:true});
+    photoControl.section.scrollIntoView({block:'center'});
+   };
+   document.querySelector('.entry-actions .jump')?.addEventListener('click',()=>{
+    if(manualPhotoActive())document.querySelector('.photo-quote-toggle')?.click();
+   });
+  }
+  if(cfg.review_requests_enabled)offerReview();
+  if(cfg.callback_enabled)offerCallback(cfg,moving,stableKey);
   privacyLink.href=language==='en'?new URL('/en/privacy.html',location.origin).href:privacy.href;consent.required=true;
   if(!moving)live.hidden=false;
   recovery.hidden=true;status(t('Poptávku odešleme bezpečně k individuálnímu potvrzení ceny a termínu.'));updateSend();
@@ -460,7 +500,7 @@ function ensureWidget(){
 async function stableKey(payload){
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload)));
  const signature=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
- const storageKey='vyresime.pending.'+(moving?'moving':'clearance');
+ const storageKey='vyresime.pending.'+(payload.callback?'callback.':'')+(moving?'moving':'clearance');
  let saved;try{saved=JSON.parse(sessionStorage.getItem(storageKey));}catch{}
  if(saved?.signature!==signature)saved={key:crypto.randomUUID(),signature};
  try{sessionStorage.setItem(storageKey,JSON.stringify(saved));}catch{}
@@ -484,6 +524,8 @@ async function submit(e){
  const code=document.getElementById('voucher-code')?.value.trim();if(code)payload.voucher_code=code;
  if(config.photos_enabled===true&&photoControl?.photos.length){payload.photos=photoControl.photos;if(photoAnalysis?.applied)payload.photo_estimate=photoAnalysis.applied;}
  if(manualPhotoActive()){if(!payload.photos?.length){status(language==='en'?'Attach at least one photo.':'Přiložte alespoň jednu fotografii.','error');return;}payload.manual_photo_quote=true;delete payload.size;delete payload.fill;delete payload.rooms;delete payload.vehicle;}
+ const review=document.getElementById('review-request');
+ if(config.review_requests_enabled&&review?.checked&&payload.email&&reviewEmail===payload.email)payload.review_request=true;
  Object.assign(payload,analyticsConsent(),costConsent());
  payload.date=payload.timing==='specific'?value('date'):null;
  const recap=!moving&&!manualPhotoActive()?[document.getElementById('price')?.textContent,document.getElementById('clearance-plan')?.textContent].filter(Boolean).join(' · '):'';
@@ -494,7 +536,7 @@ async function submit(e){
   const result=await response.json();
   if(!response.ok||result.accepted!==true||!result.inquiry_id)throw Error(result.error||t('Přijetí se nepodařilo potvrdit. Zkuste znovu odeslat stejné údaje.'));
   confirmedLead(result,payload);
-  complete=true;photoControl?.clear();document.querySelector('.photo-entry')?.remove();
+  complete=true;document.getElementById('entry-pictures')?.remove();photoControl?.clear();document.querySelector('.photo-entry')?.remove();
   if(result.review_pending)status(t('Poptávka byla uložena ke kontrole. Číslo: ')+result.inquiry_id+t('. E-mail zatím nebyl odeslán.'),'success');
   else status(t('Děkujeme, poptávku jsme přijali. Číslo: ')+result.inquiry_id+t('. Ozveme se s upřesněním ceny a termínu.')+(payload.email?t(' Potvrzení Vám pošleme také e-mailem.'):''),'success');
   if(!result.review_pending){

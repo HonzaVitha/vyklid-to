@@ -1,4 +1,5 @@
 import {language} from './i18n.js';
+import {postalCodes} from './postal-codes.js';
 const tr=(a,b)=>language==='en'?b:a;
 const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bnamesti\b/g,'nam').replace(/\btrida\b/g,'tr').replace(/[^a-z0-9/]+/g,' ').trim();
 const cache=new Map(),chosen=new WeakMap();
@@ -38,8 +39,29 @@ function houseRank(value,number){
  if(orientation.startsWith(number))return 3;
  return n.startsWith(number)?4:Infinity;
 }
+// City links carry a public slug, never an address, postcode or route.
+// Only names generated from the same directory as the public pages are shown.
+export function areaPreset(params,names){
+ const [id,...extra]=params.getAll('locality');
+ if(!id||extra.length||!/^[a-z0-9-]{1,80}$/.test(id)||!Object.hasOwn(names,id))return null;
+ return {id,name:names[id]};
+}
+export function roomPreset(params){
+ const [rooms,...extra]=params.getAll('rooms');
+ // Leave the full share and its validation to applyMovingShare in intake.js.
+ if(extra.length||['vehicle','size','f0','l0','f1','l1','km','minutes','extras'].some(k=>params.has(k)))return null;
+ return /^(?:[1-9]|1\d|20)$/.test(rooms)?rooms:null;
+}
+function localRank({city,zip},area){
+ if(city===area.name)return 0;
+ if(!area.id.startsWith('praha-')||!/(?:^|, )Praha \d+$/.test(city))return 2;
+ // RÚIAN uses e.g. "Vinohrady, Praha 2" and older postal districts.
+ if(city.endsWith(', '+area.name)||city.startsWith(area.name.replace(/^Praha(?: – |-)/,'')+', '))return 0;
+ if(/^praha-\d+$/.test(area.id)&&postalCodes[area.id]?.codes.includes(zip))return 0;
+ return 1;
+}
 let index;
-export async function lookup(text,current=()=>true){
+export async function lookup(text,current=()=>true,area=null){
  const terms=clean(text).replace(/ *\/ */g,'/').split(' ').filter(Boolean);
  const pos=terms.findLastIndex((w,i)=>terms[i-1]!=='praha'&&/^\d{1,4}(?:[a-z]|\/\d*[a-z]?)?$/.test(w));
  const number=pos<0?'':terms.splice(pos,1)[0];
@@ -52,7 +74,9 @@ export async function lookup(text,current=()=>true){
   if(terms.every(w=>/^\d+$/.test(w)?(' '+g.key+' ').includes(' '+w+' '):g.key.includes(w)))matches.push(g);
  }
  const score=g=>(g.key.startsWith(terms[0])?0:4)+(terms.every(t=>(' '+g.key+' ').includes(' '+t+' '))?0:2);
- matches.sort((a,b)=>score(a)-score(b));
+ // A preference changes ranking only. Explicit mentions of another town
+ // still work and the user always chooses the actual house number.
+ matches.sort((a,b)=>(area?localRank(a,area)-localRank(b,area):0)||score(a)-score(b));
  const output=[];
  for(const g of matches.slice(0,16)){
   if(!current())return [];
@@ -63,14 +87,15 @@ export async function lookup(text,current=()=>true){
    :nums.slice(0,limit).map((n,index)=>({n,index,rank:0}));
   for(const {n,index,rank} of options.slice(0,limit)){
    const address=g.street+' '+n+', '+(g.city?g.city+', ':'')+g.zip;
-   output.push({rank,row:{address,zip:g.zip,group:g.id,index,exact:!!number&&rank<=1}});
+   output.push({rank,priority:area?localRank(g,area):0,row:{address,zip:g.zip,group:g.id,index,exact:!!number&&rank<=1}});
   }
   if(output.length>=6&&(!number||output.filter(x=>x.rank===0).length>=6))break;
  }
- return output.sort((a,b)=>a.rank-b.rank).slice(0,6).map(x=>x.row);
+ // A partial house number should never outrank an exact match.
+ return output.sort((a,b)=>(a.rank>=3)-(b.rank>=3)||a.priority-b.priority||a.rank-b.rank).slice(0,6).map(x=>x.row);
 }
 function el(tag,cls,text){const e=document.createElement(tag);e.className=cls;if(text)e.textContent=text;return e}
-function suggest(input,postal){
+function suggest(input,postal,params){
  const label=input.closest('label'),wrap=el('div','adr-wrap'),list=el('div','adr-list');
  const view=el('button','address-value');
  view.type='button';view.hidden=true;
@@ -83,18 +108,44 @@ function suggest(input,postal){
   }
  });
  input.maxLength=160;input.autocomplete='off';input.placeholder=tr('Ulice, číslo domu, obec','Street, house number, town');
- let generation=0,timer,active=-1,auto='';
+ let generation=0,timer,active=-1,auto='',area=null;
  function close(){generation++;clearTimeout(timer);list.replaceChildren();active=-1;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant')}
  input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');list.id='addr-'+crypto.randomUUID();input.setAttribute('aria-controls',list.id);list.setAttribute('role','listbox');close();
+ if(params?.get('locality')){
+  // Optional hint. Loading it must never block manual entry or pricing.
+  import('./area-names.js').then(({areaNames})=>{
+   const preset=areaPreset(params,areaNames);
+   if(!preset||!input.isConnected||chosen.has(input))return;
+   area=preset;
+   const original=input.placeholder;
+   const hint=el('button','extras-button area-hint',tr('Přednostně ','Prefer ')+area.name+' ×');
+   hint.type='button';
+   hint.setAttribute('aria-label',tr('Zrušit přednost pro ','Remove preference for ')+area.name);
+   input.placeholder=tr('Ulice a číslo, ','Street and number, ')+area.name;
+   hint.onclick=()=>{
+    close();area=null;input.placeholder=original;hint.remove();
+    for(const link of document.querySelectorAll('[data-language-switch]')){
+     const url=new URL(link.href);url.searchParams.delete('locality');link.href=url.href;
+    }
+    if(label.hidden)view.click();else input.focus();
+    if(!chosen.has(input))search();
+   };
+   label.before(hint);
+   if(document.activeElement===input){close();search()}
+  }).catch(()=>{area=null});
+ }
  input.addEventListener('input',()=>{
   close();chosen.delete(input);
   if(postal)postal.closest('label').hidden=false;
   if(postal&&auto&&postal.value===auto){postal.value='';postal.dispatchEvent(new Event('input',{bubbles:true}))}
   auto='';
+  search();
+ });
+ function search(){
   const q=input.value.trim(),gen=generation;if(q.length<3)return;
   timer=setTimeout(async()=>{
    try{
-    const rows=await lookup(q,()=>gen===generation&&input.isConnected);
+    const rows=await lookup(q,()=>gen===generation&&input.isConnected,area);
     if(gen!==generation||!input.isConnected)return;
     for(const row of rows){
      const b=el('button','adr-choice',row.address);b.type='button';b.tabIndex=-1;b.id=list.id+'-'+list.children.length;b.setAttribute('role','option');
@@ -106,7 +157,7 @@ function suggest(input,postal){
     input.setAttribute('aria-expanded','true');
    }catch{if(gen===generation)list.textContent=tr('Adresu prosím vyplňte ručně.','Please enter the address manually.')}
   },240);
- });
+ }
  input.onkeydown=e=>{
   if(e.isComposing)return;
   if(e.key==='Escape'){close();return}
@@ -130,6 +181,7 @@ export function stopNote(){
  return stops().map((s,i)=>tr('Zastávka ','Stop ')+(i+1)+': '+s.querySelector('input').value.trim()+' · '+[...s.querySelectorAll('select')].map(e=>e.selectedOptions[0].textContent).join(', ')+'\n').join('');
 }
 export function addresses(form,moving){
+ const params=new URLSearchParams(location.search);
  const source=el('small','adr-source',tr('Zadejte ulici, číslo a město. Adresy ČÚZK · RÚIAN 11/2026. Lze zadat i ručně.','Enter street, house number and town. Addresses ČÚZK · RÚIAN 11/2026. Manual entry available.'));
  if(!moving){
   const addr=document.querySelector('#address'),local=document.querySelector('#locality');
@@ -138,9 +190,11 @@ export function addresses(form,moving){
   addr.setAttribute('form','result');
   const label=addr.closest('label');label.firstChild.textContent=tr('Adresa vyklízení','Clearance address');
   const access=document.querySelector('#access-label');
-  access.before(label,source);suggest(addr,document.querySelector('#postcode'));
+  access.before(label,source);suggest(addr,document.querySelector('#postcode'),params);
   return;
  }
+ const rooms=roomPreset(params);
+ if(rooms&&[...form.elements.rooms.options].some(o=>o.value===rooms))form.elements.rooms.value=rooms;
  const route=form.querySelector('.access-fields'),[start,end]=route.querySelectorAll('fieldset');
  const add=el('button','route-add',tr('＋ Přidat zastávku','＋ Add stop'));add.type='button';
  const info=el('p','small route-message',tr('Práci na zastávkách firma nacení zvlášť.','Work at stops is quoted separately.'));
@@ -149,7 +203,7 @@ export function addresses(form,moving){
  route.before(source);route.after(info,manual,old.nextElementSibling);
  function point(section,input,title,postal){
   const label=input.closest('label');label.firstChild.textContent=title;
-  section.querySelector('legend').after(label);suggest(input,postal);
+  section.querySelector('legend').after(label);suggest(input,postal,section===start?params:null);
  }
  point(start,form.elements.from,tr('Adresa nakládky','Pickup address'),form.elements.postcode);
  point(end,form.elements.to,tr('Adresa vykládky','Delivery address'));

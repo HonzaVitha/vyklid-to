@@ -11,7 +11,7 @@ if((await lstat(outputPath).catch(()=>null))?.isSymbolicLink())throw Error('Publ
 await rm(outputPath,{recursive:true,force:true});
 await mkdir(out,{recursive:true});
 // Explicit allowlist: never publish backend source, docs, secrets or staff interfaces.
-for(const name of ['index.html','home.html','home.css','models.js','address-book.js','road-worker.js','stehovani.html','jak-to-funguje.html','consent.js','consent.css','service-pages.css','intake-extras.js','turnstile-ui.js','service-entry.js','brand.svg','intake.js','lead-discount.js','intake.css','calculator.js','i18n.js','translations.js','hosting.js','pricing.js','validation.js','postal-codes.js','privacy.html','locations.json','lokality.html','agent-info.json'])
+for(const name of ['index.html','home.html','home.css','models.js','address-book.js','road-worker.js','stehovani.html','jak-to-funguje.html','consent.js','consent.css','service-pages.css','intake-extras.js','turnstile-ui.js','service-entry.js','brand.svg','intake.js','callback.js','lead-discount.js','intake.css','calculator.js','i18n.js','translations.js','hosting.js','pricing.js','validation.js','postal-codes.js','privacy.html','locations.json','lokality.html','agent-info.json'])
   await copyFile(new URL(name,root),new URL(name,out));
 await cp(new URL('assets/',root),new URL('assets/',out),{recursive:true,filter:path=>!path.endsWith('-vyresime-to.svg')});
 // Publish only active service areas. Preserve future service source files in the repository, outside the Worker assets.
@@ -46,6 +46,8 @@ await compact(out);
 // Publish a content-addressed module graph. New HTML must never pick up an older
 // calculator or price schema from an edge/browser cache. Keep original paths for
 // legacy links while every generated page loads one consistent revision.
+const areas=JSON.parse(await readFile(new URL('backend/areas.json',root),'utf8'));
+await writeFile(new URL('area-names.js',out),'export const areaNames='+JSON.stringify(Object.fromEntries(areas.map(a=>[a.id,a.name])))+';\n');
 const modules=(await readdir(out)).filter(name=>name.endsWith('.js')).sort();
 const digest=createHash('sha256');
 for(const name of modules)digest.update(name+'\0').update(await readFile(new URL(name,out))).update('\0');

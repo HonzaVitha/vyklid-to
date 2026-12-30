@@ -1,8 +1,9 @@
+import serviceGuides from './service-guides.json' with {type:'json'};
 import areas from './areas.json' with {type:'json'};
 const reviewed=JSON.stringify(areas.flatMap(a=>['vyklizeni/'+a.id,'stehovani/'+a.id]));
 export function publicSEO(env){
  return typeof SEO_PRODUCTION!=='undefined' && SEO_PRODUCTION===true && env.INQUIRIES_ENABLED==='true' && env.PORTALS_ENABLED==='true' && env.SEO_LAUNCH_APPROVED!=='false'
- ? {SEO_LAUNCH_APPROVED:'true',SEO_APPROVED_LOCAL_PAGES:reviewed} : env;
+ ? {SEO_LAUNCH_APPROVED:'true',SEO_APPROVED_LOCAL_PAGES:reviewed,SEO_APPROVED_GUIDES:true} : env;
 }
 import locations from '../locations.json' with {type:'json'};
 
@@ -25,6 +26,12 @@ export const indexNowKeys=Object.freeze({
 const owned=new Set([...SEO_HOSTS,'www.zvladnem.to']);
 const locationIds=new Set([...locations.locations,...areas].map(x=>x.id));
 const serviceHost={stehovani:moving,vyklizeni:clearance};
+// Only reviewed, explicitly enumerated service guides have a canonical route.
+// No wildcard combinations of category and locality are published.
+const guides = new Map(Object.entries(serviceGuides).flatMap(([service,slugs])=>slugs.map(slug=>{
+ const path='/sluzby/'+service+'/'+slug;
+ return [path,{host:serviceHost[service],path,guide:true}];
+})));
 const core={
  [apex]:['/','/en/','/jak-to-funguje','/en/jak-to-funguje','/lokality'],
  [moving]:['/stehovani','/en/stehovani'],
@@ -46,6 +53,7 @@ function approvedCities(env){
 export function seoRoute(url){
  if(!owned.has(url.hostname)||url.protocol!=='https:'||url.port!=='')return null;
  const host=url.hostname==='www.zvladnem.to'?apex:url.hostname,p=cleanPath(url.pathname);
+ if(guides.has(p))return guides.get(p);
  const local=/^\/lokalni\/(stehovani|vyklizeni)\/([a-z0-9-]+)$/.exec(p);
  if(local&&locationIds.has(local[2]))return city(local[1],local[2]);
  if(p==='/home'||p==='/en/home')return {host:apex,path:p.startsWith('/en/')?'/en/':'/'};
@@ -60,18 +68,19 @@ export function seoRoute(url){
 }
 const canonical=route=>'https://'+route.host+route.path;
 const exact=(url,route)=>!!route&&url.hostname===route.host&&url.pathname===route.path;
-const eligible=(route,env)=>!!route&&(!route.key||approvedCities(env).has(route.key));
+const eligible=(route,env)=>!!route&&(route.guide ? env.SEO_APPROVED_GUIDES===true : !route.key||approvedCities(env).has(route.key));
 
 export function sitemapUrls(host,env){
  if(!SEO_HOSTS.includes(host))return [];
  const urls=core[host].map(path=>'https://'+host+path);
+ if(env.SEO_APPROVED_GUIDES===true)for(const route of guides.values())if(route.host===host)urls.push(canonical(route));
  for(const key of approvedCities(env)){
   const [service,id]=key.split('/'),route=city(service,id);
   if(route.host===host)urls.push(canonical(route));
  }
  return urls.sort();
 }
-function robotPaths(){
+function robotPaths(allowGuides){
  // Public routes only. Allow the public aliases to be crawled so that a
  // crawler can see redirects/noindex (including ?qa=1 and other parameters).
  // Do not whitelist arbitrary /api, /staff, /admin, /TEST, or JS paths.
@@ -82,9 +91,10 @@ function robotPaths(){
  for(const service of Object.keys(serviceHost))for(const id of locationIds){
   const path=city(service,id).path;paths.add(path);paths.add(path+'.html');
  }
+ if(allowGuides)for(const path of guides.keys()){paths.add(path);paths.add(path+'.html');}
  return [...paths].sort();
 }
-function robots(host,open){
+function robots(host,open,allowGuides){
  if(!open)return 'User-agent: *\nDisallow: /\n';
  // Exact public resources only. Keep host-specific proofs ahead of the long
  // locality list. /api/pricing itself accepts GET only and stays noindex.
@@ -94,7 +104,7 @@ function robots(host,open){
   'Sitemap: https://'+host+'/sitemap.xml'
  ]:[];
  return ['User-agent: *','Disallow: /',...publicFiles,
-  ...robotPaths().flatMap(path=>['Allow: '+path+'$','Allow: '+path+'?']),
+  ...robotPaths(allowGuides).flatMap(path=>['Allow: '+path+'$','Allow: '+path+'?']),
   ...resources.map(path=>'Allow: '+path+(path.endsWith('/')?'':'$'))].join('\n')+'\n';
 }
 const noindexHeaders=type=>({'Content-Type':type+'; charset=utf-8','X-Robots-Tag':'noindex','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
@@ -103,7 +113,7 @@ const bodyFor=(request,body)=>request.method==='HEAD'?null:body;
 // API, authenticated portal, POST, unknown path or a query-based journey.
 export function seoControl(request,url,env){
  const open=seoEnabled(url,env)&&!url.search,method=publicMethod(request.method);
- if(url.pathname==='/robots.txt')return new Response(bodyFor(request,method?robots(url.hostname,open):'Method not allowed'),{status:method?200:405,headers:noindexHeaders('text/plain')});
+ if(url.pathname==='/robots.txt')return new Response(bodyFor(request,method?robots(url.hostname,open,env.SEO_APPROVED_GUIDES===true):'Method not allowed'),{status:method?200:405,headers:noindexHeaders('text/plain')});
  if(/^\/[a-f0-9]{32}\.txt$/.test(url.pathname)){
   const key=indexNowKeys[url.hostname];
   const ok=method&&open&&SEO_HOSTS.includes(url.hostname)&&url.pathname==='/'+key+'.txt';

@@ -1,7 +1,7 @@
-import {receiptHtml} from './mail-view.mjs';
+import {callbackHtml,receiptHtml} from './mail-view.mjs';
 import {noTest} from './behavior.mjs';
 import {postalCodes} from '../postal-codes.js';
-const services={moving:'Stěhování',item:'Odvoz nábytku',flat:'Vyklízení bytu',house:'Vyklízení domu',cellar:'Vyklízení sklepa / garáže'};
+const services={moving:'Stěhování',clearance:'Vyklízení',item:'Odvoz nábytku',flat:'Vyklízení bytu',house:'Vyklízení domu',cellar:'Vyklízení sklepa / garáže'};
 function businessTitle(row,en=false){
  return row.service==='moving'?(en?'Office move':'Stěhování firmy'):(en?'Office clearance':'Vyklízení kanceláří');
 }
@@ -11,8 +11,25 @@ const clearanceSizes={item:{1:'Jeden menší kus',2.5:'Sedačka / velká skří�
 const carry=['Do 10 m','11–30 m','31–60 m','Nad 60 m / nejasné'];
 const lift=['Bez výtahu','Osobní výtah','Velký výtah'];
 export function inquirySummary(row,language='cs',view){
- if(language==='en')return englishSummary(row,view);
  const s=JSON.parse(row.scope_json),manual=s.quote_mode==='manual_photos';
+ if(s.quote_mode==='callback'){
+  const en=language==='en',t=(cz,eng)=>en?eng:cz;
+  const title=t('Žádost o zavolání','Callback request');
+  const received=new Date(row.created_at+'Z').toLocaleString(en?'en-GB':'cs-CZ',{timeZone:'Europe/Prague'});
+  const service=t(services[row.service],row.service==='moving'?'Moving':'Clearance');
+  const rows=[
+   ...(row.note?[[t('Upozornění','Notice'),t('TEST – nevolat','TEST – do not call')]]:[]),
+   [t('Jméno','Name'),row.name],[t('Telefon','Phone'),row.phone],
+   ...(s.locality_name?[[t('Vybraná lokalita','Selected area'),s.locality_name]]:[]),
+   [t('Jazyk komunikace','Language'),s.language==='en'?t('angličtina','English'):t('čeština','Czech')],
+   [t('Domluvit po telefonu','Discuss by phone'),t('Rozsah práce, adresu, termín a cenu','Scope, address, date and price')],
+   [t('Číslo poptávky','Reference'),row.inquiry_id],[t('Přijato (Praha)','Received (Prague)'),received],
+   [t('Informace o ochraně údajů','Privacy information'),row.privacy_version]
+  ];
+  if(view)view.html=callbackHtml(title,service,rows,en);
+  return [title+' – '+service,...rows.map(([key,value])=>key+': '+value)].join('\n');
+ }
+ if(language==='en')return englishSummary(row,view);
  const access=(label,a)=>`${label}: ${a.floor===0?'přízemí':a.floor+'. patro'}, ${lift[a.lift]}${Number.isInteger(a.carry)?', vzdálenost k vozidlu '+carry[a.carry]:''}`;
  const scope=row.service==='moving'?[
   ...(manual?[]:Number.isInteger(s.rooms)?['Počet místností: '+s.rooms,'Vozidlo: '+(s.vehicle==='large'?'Velké auto':'Dodávka')]:['Rozsah: '+movingSizes[s.size],'Vybavení: '+['Jen část vybavení','Běžně vybavený prostor','Hodně vybavený prostor'][s.fill]]),
@@ -117,8 +134,9 @@ export async function deliverNotifications(env,fetcher=fetch,inquiryId=null){
    await env.DB.prepare("UPDATE notification_outbox SET needs_review=1,last_error='invalid_notification_data' WHERE inquiry_id=? AND kind=? AND sent_at IS NULL").bind(row.inquiry_id,row.kind).run();
    console.error('notification_data_review_required',row.inquiry_id,row.kind);continue;
   }
-  const manual=JSON.parse(row.scope_json).quote_mode==='manual_photos';
-  const subject=(customer?(englishCustomer?'Thank you for your enquiry – Zvládnem.to':'Děkujeme za poptávku – Zvládnem.to'):`${manual?'Nacenit fotografie':'Nová poptávka'} – ${JSON.parse(row.scope_json).business?businessTitle(row):services[row.service]} – ${row.name.replace(/[\r\n]/g,' ')} – Zvládnem.to`)+(customer&&JSON.parse(row.scope_json).business?' – '+businessTitle(row,englishCustomer):'')+' – '+row.inquiry_id;
+  const mode=JSON.parse(row.scope_json).quote_mode;
+  const action=mode==='callback'?(row.note?'TEST – nevolat':'Žádost o zavolání'):mode==='manual_photos'?'Nacenit fotografie':'Nová poptávka';
+  const subject=(customer?(englishCustomer?'Thank you for your enquiry – Zvládnem.to':'Děkujeme za poptávku – Zvládnem.to'):`${action} – ${JSON.parse(row.scope_json).business?businessTitle(row):services[row.service]} – ${row.name.replace(/[\r\n]/g,' ')} – Zvládnem.to`)+(customer&&JSON.parse(row.scope_json).business?' – '+businessTitle(row,englishCustomer):'')+' – '+row.inquiry_id;
   const intro=customer?(englishCustomer?'Hello,\n\nThank you for your enquiry. We have received it and will contact you to confirm the price and date. Your enquiry is non-binding and does not confirm a booking.\n\n':'Dobrý den,\n\nděkujeme za Vaši poptávku. V pořádku jsme ji přijali. Ozveme se s upřesněním ceny a termínu. Poptávka je nezávazná a zatím nepotvrzuje rezervaci.\n\n'):'Nová poptávka je trvale uložená v databázi.\n\n';
   const body=intro+summary+(englishCustomer?'\n\nThe Zvládnem.to team\n':'\n\nTým Zvládnem.to\n')+(englishCustomer?'Contact: ':'Kontakt: ')+env.OPERATOR_EMAIL;
   let error='network_unknown',ambiguous=1;
