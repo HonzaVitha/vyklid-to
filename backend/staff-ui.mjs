@@ -8,7 +8,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
  'use strict';
  const $=id=>document.getElementById(id);
  const nav=$('nav'),root=$('content'),status=$('status');
- const labels={moving:'Stěhování',item:'Odvoz nábytku',flat:'Vyklízení bytu',house:'Vyklízení domu',cellar:'Vyklízení sklepa',new:'Nová',contacted:'Kontaktován zákazník',quoted:'Nabídka odeslána',awaiting:'Čeká na odpověď',no_response:'Bez odpovědi',lost:'Nezískaná',cancelled:'Zrušená',offered:'Nabídnuta partnerovi',assigned:'Převzata partnerem',confirm:'Čeká na potvrzení zákazníka',done:'Dokončena',archive:'Archivována',draft:'Podklad k vyúčtování',issued:'Vystavena',paid:'Zaplacena',overdue:'Po splatnosti',void:'Zrušena'};
+ const labels={clearance:'Vyklízení',moving:'Stěhování',item:'Odvoz nábytku',flat:'Vyklízení bytu',house:'Vyklízení domu',cellar:'Vyklízení sklepa',new:'Nová',contacted:'Kontaktován zákazník',quoted:'Nabídka odeslána',awaiting:'Čeká na odpověď',no_response:'Bez odpovědi',lost:'Nezískaná',cancelled:'Zrušená',offered:'Nabídnuta partnerovi',assigned:'Převzata partnerem',confirm:'Čeká na potvrzení zákazníka',done:'Dokončena',archive:'Archivována',draft:'Podklad k vyúčtování',issued:'Vystavena',paid:'Zaplacena',overdue:'Po splatnosti',void:'Zrušena'};
  const inquiryStates=['new','contacted','quoted','awaiting','no_response','lost','cancelled'];
  const jobStates=['new','offered','assigned','confirm','done','archive'];
  const closedInquiry=state=>['lost','cancelled'].includes(state);
@@ -71,7 +71,12 @@ export const STAFF_JS=String.raw`(function browserApp(){
   const route=scope&&[scope.address,scope.from_address,scope.to_address].filter(Boolean).join(' → ');
   const panel=el('details',undefined,parent);panel.className='record-details';el('summary','Kontakt a podrobnosti',panel);
   if(route)el('p','Adresa: '+route,panel);
-  el('p','Služba: '+inquiryLabel(row)+' · PSČ '+row.postcode,panel);
+  el('p','Služba: '+inquiryLabel(row)+(row.postcode?' · PSČ '+row.postcode:''),panel);
+  if(scope?.quote_mode==='callback'){
+   el('p',isTestRecord(row)?'TEST – nevolat':'Žádost o zavolání. Upřesněte rozsah práce, adresu a termín.',panel);
+   if(scope.locality_name)el('p','Vybraná lokalita: '+scope.locality_name,panel);
+   if(scope.language==='en')el('p','Jazyk komunikace: angličtina',panel);
+  }
   if(row.created_at)el('p','Přijato: '+pragueDate(row.created_at),panel);
   if(row.phone)el('p','Telefon: '+row.phone,panel);
   if(row.email)el('p','E-mail: '+row.email,panel);
@@ -441,11 +446,11 @@ export const STAFF_JS=String.raw`(function browserApp(){
     const name=row.name||labels[row.service]||row.service;
     const cell=(value,cls)=>{const td=el('td',value,top);td.className=cls;td.title=String(value);return td;};
     cell(name,'record-row-name');cell(inquiryLabel(row),'record-row-service');
-    const scope=parseScope(row),from=scope?.from_address||scope?.address||row.postcode||'—',to=scope?.to_address||'—';
+    const scope=parseScope(row),from=scope?.from_address||scope?.address||scope?.locality_name||row.postcode||'—',to=scope?.to_address||'—';
     const route=scope&&[scope.address,scope.from_address,scope.to_address].filter(Boolean).join(' → ');
     const state=tab==='review'?'review':row.status||'new',stateLabel=tab==='review'?'Ke kontrole':labels[state]||state;
-    const manual=row.pricing_version==='manual-photo-v1';
-    const priceText=tab==='jobs'?money(row.price_czk):manual?'Dle fotografií':Number.isFinite(row.estimate_min_czk)?row.estimate_min_czk.toLocaleString('cs-CZ')+'–'+money(row.estimate_max_czk):'—';
+    const manual=row.pricing_version==='manual-photo-v1',callback=row.pricing_version==='callback-v1';
+    const priceText=tab==='jobs'?money(row.price_czk):callback?(isTestRecord(row)?'TEST – nevolat':'Zavolat'):manual?'Dle fotografií':Number.isFinite(row.estimate_min_czk)?row.estimate_min_czk.toLocaleString('cs-CZ')+'–'+money(row.estimate_max_czk):'—';
     cell(priceText,'record-row-price');cell(from,'record-row-address record-row-from');cell(to,'record-row-address record-row-to');
     let offers=[];try{offers=JSON.parse(row.open_offers_json||'[]');if(!Array.isArray(offers))offers=[];}catch{}
     let supplier='';
@@ -467,7 +472,11 @@ export const STAFF_JS=String.raw`(function browserApp(){
     const overview=el('div',undefined,controls);overview.className='record-overview';
     el('h2',name,overview);
     el('p',inquiryLabel(row)+' · '+stateLabel+(isTestRecord(row)?' · TEST':''),overview);
-    el('p',(tab==='jobs'?'Dohodnutá cena: ':'Odhad: ')+priceText,overview);
+    if(callback&&tab!=='jobs'){
+     el('p','Žádost o zavolání · bez odhadu ceny',overview);
+     if(isTestRecord(row))el('p','TEST – nevolat',overview);
+     else if(tab==='inquiries'&&/^\+?\d{9,15}$/.test(row.phone))el('a','Zavolat na '+row.phone,overview).href='tel:'+row.phone;
+    }else el('p',(tab==='jobs'?'Dohodnutá cena: ':'Odhad: ')+priceText,overview);
     if(manual&&tab!=='jobs')el('p','Čeká na individuální nacenění z fotografií',overview);
     if(route)el('p',route,overview);
     if(tab==='jobs'){

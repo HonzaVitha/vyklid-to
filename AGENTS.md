@@ -128,3 +128,7 @@ Jan chce rozšířit analytiku. Rozměry událostí service, source_group, site_
 
 ## 30. 12. 2026 – reklama a provize
 Jan schválil tabulku denních nákladů 0109 po privátním exportu a ověřené zkušební obnově. Pouze marker [cost-0109] s kontrolou hlavní větve. Přehled správce /staff#ad-results. Schválený nový souhlas váže kategorii kanálu na poptávku, bez osobních údajů v GA4. Náklady jsou skutečné denní součty v Kč bez DPH za kanál a službu, den podle Prahy. Bez úplných nákladů nezobrazovat návratnost. Nezaměnit kredit, rozpočet, návrh provize a úhradu. Žádné zpětné odhady zdroje.
+
+## 30. 12. 2026 – vstupy z lokalit a žádosti o zavolání
+
+Město z lokality pouze upřednostní nabídku ulic. Přesnou adresu zadává zákazník. Zpětné zavolání používá ochranu příjmu, jméno, telefon a záznam pro správce bez předstírané ceny či zákaznického e-mailu. Veřejná hodnocení rozlišuj podle původu. Po dokončení smí odejít jediné vyžádané hodnocení nového zákazníka s výslovnou volbou a doloženým dokončením. Z poptávek nikdy nepřebírej fotky do galerie. Pouze schválené, očištěné dvojice s odděleným souhlasem. Reklamy na Facebooku zůstávají bez aktivace.

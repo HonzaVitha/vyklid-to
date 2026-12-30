@@ -1,4 +1,6 @@
 import {attribution} from './ad-results.mjs';
+import {completedCounts,deliverReviews,reviewEmail,reviewHost} from './reviews.mjs';
+import areas from './areas.json' with {type:'json'};
 import {retainPhotos,retentionMode} from './photo-retention.mjs';
 import {partnerSession,loginApi} from './partner-login.mjs';
 import {partnerPage} from './partner-page.mjs';
@@ -39,12 +41,26 @@ const text=(v,max,required=false)=>{
  if(typeof v!=='string'||v.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v)||required&&!v.trim())throw Error('Zkontrolujte vyplněné údaje.');
  return v.trim();
 };
+// A callback is an operator-only inquiry. The legacy NOT NULL price columns
+// use the same pending-price convention as photo quotes, never a free quote.
+const callbackFields=new Set(['callback','service','language','locality','name','phone','privacy_ack','privacy_version','website','request_key','guard_token','turnstile_token','analytics_consent','analytics_policy','analytics_source','analytics_mode','analytics_screen','analytics_region','ad_scope','ad_channel']);
+function normalizeCallback(x,name,phone){
+ if(Object.keys(x).some(key=>!callbackFields.has(key))||/[\r\n\t]/.test(name)||!/\p{L}/u.test(name))throw Error('Zkontrolujte jméno a údaje pro zavolání.');
+ const locality=text(x.locality,80);
+ const area=locality&&areas.find(a=>a.id===locality);
+ if(locality&&!area)throw Error('Neplatná lokalita.');
+ const scope={quote_mode:'callback',...(area?{locality,locality_name:area.name}:{}),...(x.language==='en'?{language:'en'}:{})};
+ const synthetic=x.analytics_mode==='qa'||/(?:^|[^a-z0-9])(?:test|reg)\d*(?:$|[^a-z0-9])/i.test(name);
+ return {service:x.service,postcode:'',scope,quote:{min_czk:0,max_czk:0,pricing_version:'callback-v1',binding:false,quote_pending:true},
+  name,phone,email:'',timing:'',date:null,note:synthetic?'TEST – nevolat':'',privacy_version:PRIVACY_VERSION};
+}
 export function normalizeInquiry(x,priceList){
- if(!x||!liveServices.has(x.service))throw Error('Tuto službu zatím nelze poptat.');
+ if(!x||!(x.callback===true ? ['moving','clearance'].includes(x.service) : liveServices.has(x.service)))throw Error('Tuto službu zatím nelze poptat.');
  if(x.language!=null&&!['cs','en'].includes(x.language))throw Error('Neplatný jazyk poptávky.');
  const name=text(x.name,100,true),phone=normalizePhone(text(x.phone,24,true)),email=text(x.email,254).toLowerCase();
- if(!/^\d{5}$/.test(x.postcode)||email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Zkontrolujte e-mail a PSČ.');
  if(x.privacy_ack!==true||x.privacy_version!==PRIVACY_VERSION)throw Error('Potvrďte aktuální informace o zpracování údajů.');
+ if(x.callback===true)return normalizeCallback(x,name,phone);
+ if(!/^\d{5}$/.test(x.postcode)||email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Zkontrolujte e-mail a PSČ.');
  if(!['asap','week','flexible','specific'].includes(x.timing))throw Error('Vyberte požadovaný termín.');
  let date=null;
  if(x.timing==='specific'){
@@ -62,6 +78,10 @@ export function normalizeInquiry(x,priceList){
   from_address:text(x.from_address,160,true),to_address:text(x.to_address,160,true),
   extras:Array.isArray(x.extras)?[...new Set(x.extras.map(v=>text(v,100)))].sort().slice(0,4):[],locality
  }:{size:x.size,fill:['flat','house','cellar'].includes(x.service)?x.fill:1,floor:x.floor,elevator:x.elevator,carry:x.carry,combined:x.combined===true,locality,address:text(x.address,160,true)};
+ if(x.review_request===true){
+  if(!reviewEmail(email))throw Error('Pro odkaz k hodnocení zadejte platný e-mail.');
+  if(x.analytics_mode!=='qa')scope.review_request='v1';
+ }
  if(x.business===true)scope.business=true;
  if(x.heavy===true&&x.service==='moving')scope.heavy=true;
  if(x.cleaning===true&&x.service!=='moving')scope.cleaning=true;
@@ -113,6 +133,7 @@ export default {
    return new Response(u.pathname.endsWith('.js')?STAFF_JS:STAFF_HTML,{headers:{'Content-Type':u.pathname.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
   if(u.pathname.startsWith('/api/marketing/unsubscribe/'))return marketingUnsubscribe(req,env);
+  if(u.pathname==='/api/completed-counts')return completedCounts(req,env,ctx);
   if(u.pathname==='/api/pricing'){if(req.method!=='GET')return json({error:'Použijte GET.'},405,{Allow:'GET'});try{
    const list=await activePricing(env.DB);
    if(u.searchParams.get('v')==='2')return json(list);
@@ -120,7 +141,7 @@ export default {
    const {volumeRate,...clearance}=list.config.clearance;
    return json({revision:list.revision,config:{moving:list.config.moving,clearance:{...clearance,targetAfterVoucher:Number((volumeRate*.9).toFixed(2))}}});
   }catch{return json({error:'Ceník není právě dostupný.'},503);}}
-  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,vouchers_enabled:vouchersReady(env),lead_campaigns_enabled:marketingReady(env),services:[...liveServices],photos_enabled:photosReady(env),photo_retention_days:retentionMode(env)==='expire'?30:null,max_photos:MAX_PHOTOS,manual_photo_quote_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:behaviorReady(env)?BEHAVIOR_POLICY:METRICS_POLICY});
+  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),callback_enabled:ready(env),review_requests_enabled:ready(env)&&reviewHost(u,env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,vouchers_enabled:vouchersReady(env),lead_campaigns_enabled:marketingReady(env),services:[...liveServices],photos_enabled:photosReady(env),photo_retention_days:retentionMode(env)==='expire'?30:null,max_photos:MAX_PHOTOS,manual_photo_quote_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:behaviorReady(env)?BEHAVIOR_POLICY:METRICS_POLICY});
   if(u.pathname==='/agent-info.json'){
    const catalog=await (await env.ASSETS.fetch(req)).json();
    const enabled=ready(env);
@@ -215,8 +236,10 @@ export default {
   }
   if(!ready(env))return json({error:'Příjem poptávek nyní není dostupný. Zkuste to prosím později.'},503);
   if(x.website)return json({error:'Ověření proti spamu selhalo.'},400);
+  if(x.review_request===true&&!reviewHost(u,env))return json({error:'Žádost o odkaz k hodnocení není zde dostupná.'},400);
   if(typeof x.request_key!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x.request_key))return json({error:'Neplatný identifikátor odeslání.'},400);
-  let priceList;try{priceList=await activePricing(env.DB);}catch{return json({error:"Ceník není právě dostupný."},503);}
+  let priceList;
+  if(x.callback!==true){try{priceList=await activePricing(env.DB);}catch{return json({error:"Ceník není právě dostupný."},503);}}
   let data,photos;
   try{data=normalizeInquiry(x,priceList);photos=normalizePhotos(x.photos,photosReady(env));if(data.scope.quote_mode==='manual_photos'&&photos.length===0)throw Error('Pro nacenění přiložte alespoň jednu fotografii.');if(photos.length)data.scope.photo_count=photos.length;const analysis=await verifyPhotoEstimate(x.photo_estimate,data.service,photos,env);if(analysis)data.scope.photo_estimate=analysis;}catch(e){return json({error:e.message},400)}
   try{
@@ -272,7 +295,7 @@ export default {
    const voucherBindings=voucher?[voucher.id]:[];
    const id=crypto.randomUUID();
    // Save the derived recommendation outside the customer payload fingerprint.
-   const plan=clearanceBreakdown({service:data.service,...data.scope},priceList);
+   const plan=data.scope.quote_mode==='callback'?null:clearanceBreakdown({service:data.service,...data.scope},priceList);
    const storedScope=plan?{...data.scope,clearancePlan:plan}:data.scope;
    // Inquiry + deduplication alias + both notifications form one atomic D1 transaction.
    await env.DB.batch([
@@ -289,7 +312,7 @@ export default {
    // Only the newly inserted inquiry is a conversion; measurement failure never rejects it.
    if(saved.inquiry_id===id&&saved.spam_state==='clear'&&metricsReady(env)&&x.analytics_consent===true){
     try{if(behaviorReady(env)){const item=behaviorEvent(x,data);if(item)await behaviorStatement(env.DB,item).run();}
-    else if(x.analytics_policy===METRICS_POLICY)await env.DB.batch([metricStatement(env.DB,'generate_lead',data.service,id),sourceMetricStatement(env.DB,'generate_lead',data.service,x.analytics_source,id)]);
+    else if(x.analytics_policy===METRICS_POLICY&&!(x.callback===true&&data.note))await env.DB.batch([metricStatement(env.DB,'generate_lead',data.service,id),sourceMetricStatement(env.DB,'generate_lead',data.service,x.analytics_source,id)]);
     }catch{console.error('aggregate_metric_failed')}
    }
    if(ctx&&saved.inquiry_id===id){
@@ -309,6 +332,7 @@ export default {
   if(env.INQUIRIES_ENABLED==='true'){
    run('notification_delivery_failed',()=>deliverNotifications(env));
    if(hourly)run('review_notice_failed',()=>notifyReview(env));
+   if(hourly)run('review_request_failed',()=>deliverReviews(env));
    run('rate_cleanup_failed',()=>env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run());
    run('session_cleanup_failed',()=>env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run());
    if(hourly&&env.PORTALS_ENABLED==='true')run('partner_session_cleanup_failed',()=>env.DB.prepare('DELETE FROM partner_sessions WHERE expires<=?').bind(Math.floor(Date.now()/1000)).run());

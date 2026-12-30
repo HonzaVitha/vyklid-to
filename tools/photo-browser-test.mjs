@@ -157,6 +157,7 @@ try{
  assert.ok(mails.every(m=>/TEST PHOTO/.test(m.text)&&!m.text.includes('0–0')&&!m.text.includes('Orientační cena:')&&!m.text.includes('Estimated price:')));
  assert.equal(sql.prepare('SELECT count(*) n FROM notification_outbox WHERE sent_at IS NOT NULL').get().n,20);
  console.log('PASS: 10/10 UI enquiries (5+5), 28 private photos (two enquiries with ten each), 20/20 mock mail deliveries. No AI calls; mail provider mocked; no production requests.');
+ await (await import('./callback-browser.mjs')).testCallback({browser,site,sql,env});
 }finally{await browser.close();await new Promise(r=>server.close(r));sql.close()}
 
 

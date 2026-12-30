@@ -64,7 +64,7 @@ function customerSite(){
  return location.protocol==='https:'&&['zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to'].includes(location.hostname);
 }
 function publicPage(){
- return customerSite() && /^\/(?:en\/)?(?:(?:index|home|stehovani|vyklizeni|lokality|jak-to-funguje|odvoz)(?:\.html)?\/?|lokalni\/(?:stehovani|vyklizeni)\/[a-z0-9-]+(?:\.html)?\/?)?$/.test(location.pathname);
+ return customerSite() && /^\/(?:en\/)?(?:(?:index|home|stehovani|vyklizeni|lokality|jak-to-funguje|odvoz)(?:\.html)?\/?|(?:lokalni|sluzby)\/(?:stehovani|vyklizeni)\/[a-z0-9-]+(?:\.html)?\/?)?$/.test(location.pathname);
 }
 function sharedPage(){
  return publicPage()||(customerSite()&&/^\/(?:en\/)?privacy(?:\.html)?\/?$/.test(location.pathname));
@@ -130,7 +130,7 @@ function campaign(source){
 function gaContext(){
  const type=pageService();
  const page_kind=location.pathname.includes('/lokalni/')?'local':type==='hub'?'hub':document.querySelector('#moving,#kalkulace')?'calculator':'information';
- const quote_mode=page_kind!=='calculator'?'none':document.querySelector('#manual-photo-mode')?.checked?'photo':'standard';
+ const quote_mode=page_kind!=='calculator'?'none':document.querySelector('.call-request[open]')?'callback':document.querySelector('#manual-photo-mode')?.checked?'photo':'standard';
  return {source_group:new URLSearchParams(location.search).get('ga_test')==='1'?'test':gaSource(),page_kind,quote_mode,site_language:document.documentElement.lang.startsWith('en')?'en':'cs'};
 }
 function observeSteps(){
@@ -142,14 +142,14 @@ function observeSteps(){
  };
  document.addEventListener('input',e=>{
   if(!e.isTrusted)return;
-  if(e.target.closest?.('#moving-live,#result')&&e.target.matches('input,textarea,select'))record('inquiry_edit_start');
+  if(e.target.closest?.('#moving-live,#result,.call-request')&&e.target.matches('input,textarea,select'))record('inquiry_edit_start');
   else if(e.target.closest?.('#moving,#kalkulace')&&e.target.matches('input,select,textarea'))record('calculator_edit_start');
  },true);
  document.addEventListener('change',e=>{
   if(e.target.id==='manual-photo-mode')record(e.target.checked?'photo_quote_selected':'standard_quote_restored');
  },true);
  document.addEventListener('invalid',e=>{
-  if(e.target.closest?.('#moving-live,#result'))record('inquiry_invalid');
+  if(e.target.closest?.('#moving-live,#result,.call-request'))record('inquiry_invalid');
   else if(e.target.closest?.('#moving,#kalkulace'))record('calculator_invalid');
  },true);
 }
@@ -257,7 +257,7 @@ function pageService(){
  if(document.body?.dataset?.layout==='service-hub')return detailed(active)?'hub':null;
  const path=location.pathname.replace(/^\/en(?=\/)/,'').replace(/\.html$/,'');
  if(location.hostname==='stehovani.zvladnem.to'&&(path==='/'||path==='/index'))return 'moving';
- if(path==='/stehovani'||path.startsWith('/lokalni/stehovani/'))return 'moving';
+ if(path==='/stehovani'||path.startsWith('/lokalni/stehovani/')||path.startsWith('/sluzby/stehovani/'))return 'moving';
  if(path==='/jak-to-funguje')return 'process';
  if(path==='/privacy')return 'privacy';
  if(path==='/odvoz')return 'removal';
