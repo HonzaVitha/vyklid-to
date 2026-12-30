@@ -1,5 +1,8 @@
 // Shared by the static English build and both calculators. Values and IDs stay language-neutral.
 export const english={
+ "Ceník se načítá nebo není dostupný.":"The price list is loading or unavailable.",
+ "Cenu nelze vypočítat.":"Unable to calculate the price.",
+ "Cena na dotaz":"Price on request",
  "Verze 26. prosince 2026 (v4).":"Version 26 December 2026 (v4).",
  "Našeptávání adres využívá data RÚIAN od ČÚZK a výpočet trasy data OpenStreetMap. Prohlížeč stahuje podklady z našeho webu a počítá trasu na zařízení. Adresy lze zadat i ručně. Po odeslání poptávky dostaneme zadané adresy a poznámky.":"Address suggestions use RÚIAN data from ČÚZK and routing uses OpenStreetMap data. Your browser downloads data from our website and calculates the route on your device. You can also enter addresses manually. When you submit your enquiry, we receive the addresses and notes.",
  "Orientační cena není závaznou nabídkou. Konečnou cenu včetně daní a dopravy potvrdíme podle rozsahu a trasy. Doplňkové služby se naceňují zvlášť. Vzdálenost trasy dopočítáme z adres a cenu dopravy potvrdíme po ověření trasy.":"This estimate is non-binding. We calculate the distance from your addresses and confirm the final price including taxes and transport after checking the route and scope. We quote extras separately.",

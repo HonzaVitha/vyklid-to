@@ -1,5 +1,5 @@
 import {invite} from './partner-login.mjs';
-import {saveProfile,TEST_ID,testOffer,notifyOffer} from './partner-profiles.mjs';
+import {saveProfile,TEST_ID,testOffer,notifyOffer,livePartnerSQL,liveInvoiceSQL} from './partner-profiles.mjs';
 import {voucherPrice} from '../pricing.js';
 import {activePricing,pricingAdmin} from './price-admin.mjs';
 import {behaviorReady,makeReport,storeWeeklyReport,reportStatus} from './behavior.mjs';
@@ -87,7 +87,15 @@ export async function portal(req,env,actorOverride){
   return reply({summary,metrics:metrics.results||[],sources:sources.results||[],behavior,behavior_status,behavior_error,behavior_enabled:behaviorReady(env)})
  }
  if(path==='/api/portal/partners'&&admin){const r=await env.DB.prepare("SELECT p.id,company_name,company_id,email,status,contract_accepted_at,f.profile_json,f.revision,EXISTS(SELECT 1 FROM partner_logins a WHERE a.partner_id=p.id AND a.verifier IS NOT NULL AND a.email=lower(p.email)) AS activated FROM partners p LEFT JOIN partner_profiles f ON f.partner_id=p.id ORDER BY company_name LIMIT 200").all();return reply({partners:r.results||[]})}
- if(path==='/api/portal/invoices'){const r=admin?await env.DB.prepare("SELECT id,job_id,partner_id,(SELECT i.name FROM partner_jobs j JOIN inquiries i ON j.inquiry_id=i.id WHERE j.id=commission_invoices.job_id) AS customer,fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=commission_invoices.job_id AND e.event_type='commission_standard20') AS standard_fee,status,invoice_number,due_at FROM commission_invoices ORDER BY id LIMIT 200").all():await env.DB.prepare("SELECT id,job_id,fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=commission_invoices.job_id AND e.event_type='commission_standard20') AS standard_fee,status,invoice_number,due_at FROM commission_invoices WHERE partner_id=? ORDER BY id LIMIT 200").bind(actor.partner_id).all();return reply({invoices:r.results||[]})}
+ if(path==='/api/portal/invoices'){
+  const query=env.DB.prepare(`SELECT c.id,c.job_id,${admin?'c.partner_id,i.name AS customer,':''}c.fee_czk,
+   EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=c.job_id AND e.event_type='commission_standard20') AS standard_fee,
+   c.status,c.invoice_number,c.due_at FROM commission_invoices c
+   JOIN partner_jobs j ON j.id=c.job_id JOIN inquiries i ON i.id=j.inquiry_id
+   WHERE ${liveInvoiceSQL} ${admin?'':'AND c.partner_id=?'} ORDER BY c.id LIMIT 200`);
+  const r=await (admin?query:query.bind(actor.partner_id)).all();
+  return reply({invoices:r.results||[]});
+ }
  return reply({error:'Not found'},404)
  }
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
@@ -185,7 +193,11 @@ export async function portal(req,env,actorOverride){
  if(path==='/api/portal/jobs/complete'&&!admin){const r=await env.DB.prepare("UPDATE partner_jobs SET status='confirm',completed_at=CURRENT_TIMESTAMP,revision=revision+1 WHERE id=? AND partner_id=? AND status='assigned'").bind(id,actor.partner_id).run();return r.meta?.changes===1?reply({ok:true}):reply({error:'Unavailable'},409)}
  if(path==='/api/portal/jobs/confirm'&&admin){
  if(x.customer_confirmation_verified!==true||typeof x.evidence!=='string'||x.evidence.trim().length<5||x.evidence.length>500)return reply({error:'Customer confirmation evidence required'},400);
- const r=await env.DB.batch([env.DB.prepare("UPDATE partner_jobs SET status='done',revision=revision+1 WHERE id=? AND status='confirm'").bind(id),env.DB.prepare("INSERT INTO job_events(id,job_id,actor_subject,event_type,detail_json) SELECT ?,id,?,'customer_confirmation_verified',? FROM partner_jobs WHERE id=? AND status='done' AND changes()=1").bind(crypto.randomUUID(),actor.subject,JSON.stringify({evidence:x.evidence}),id),env.DB.prepare("INSERT INTO commission_invoices(id,job_id,partner_id,fee_czk) SELECT ?,id,partner_id,fee_czk FROM partner_jobs WHERE id=? AND status='done' AND fee_czk>0 ON CONFLICT(job_id) DO NOTHING").bind(crypto.randomUUID(),id)]);
+ const r=await env.DB.batch([env.DB.prepare("UPDATE partner_jobs SET status='done',revision=revision+1 WHERE id=? AND status='confirm'").bind(id),env.DB.prepare("INSERT INTO job_events(id,job_id,actor_subject,event_type,detail_json) SELECT ?,id,?,'customer_confirmation_verified',? FROM partner_jobs WHERE id=? AND status='done' AND changes()=1").bind(crypto.randomUUID(),actor.subject,JSON.stringify({evidence:x.evidence}),id),env.DB.prepare(`
+   INSERT INTO commission_invoices(id,job_id,partner_id,fee_czk)
+   SELECT ?,j.id,j.partner_id,j.fee_czk FROM partner_jobs j
+   WHERE j.id=? AND j.status='done' AND j.fee_czk>0 AND changes()=1 AND ${livePartnerSQL}
+   ON CONFLICT(job_id) DO NOTHING`).bind(crypto.randomUUID(),id)]);
  return r[0].meta?.changes===1?reply({ok:true,invoice_status:r[2].meta?.changes===1?'draft':null}):reply({error:'Unavailable'},409)
  }
  return reply({error:'Forbidden or unknown action'},403);

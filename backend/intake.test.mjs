@@ -412,7 +412,7 @@ test('first-party guard fails closed on transaction failure and preserves unspen
  assert.equal(db.sql.prepare('SELECT request_key FROM intake_guard_sessions').get().request_key,null);
 });
 
-test('full TEST chain: 5+5 guard intake, private photos, 20 mocked notifications, partner offers and confirmed commission drafts',async t=>{
+test('full TEST chain: 5+5 guard intake, private photos, 20 mocked notifications, partner offers and simulated commissions without drafts',async t=>{
  const {portal}=await import('./portal.mjs');
  const {TEST_JPEG}=await import('./test-photo-fixture.mjs');
  const {METRICS_POLICY}=await import('./metrics.mjs');
@@ -463,11 +463,11 @@ test('full TEST chain: 5+5 guard intake, private photos, 20 mocked notifications
   assert.equal((await call(admin,'jobs/confirm',{id:job,customer_confirmation_verified:true,evidence:'TEST repeated'})).status,409);
  }
  assert.equal(count(db,'partner_jobs'),10);
- assert.equal(db.sql.prepare("SELECT count(*) n,sum(fee_czk) total FROM commission_invoices WHERE status='draft'").get().n,10);
- assert.equal(db.sql.prepare("SELECT sum(fee_czk) total FROM commission_invoices").get().total,15000);
+ assert.equal(count(db,'commission_invoices'),0);
+ assert.equal(db.sql.prepare("SELECT sum(fee_czk) total FROM partner_jobs WHERE status='done'").get().total,15000);
  assert.equal(db.sql.prepare("SELECT count(*) n FROM job_offers WHERE status='closed'").get().n,10);
  assert.equal((await (await call(pb,'invoices')).json()).invoices.length,0);
- assert.equal((await (await call(pa,'invoices')).json()).invoices.length,10);
+ assert.equal((await (await call(pa,'invoices')).json()).invoices.length,0);
  assert.equal((await call(pa,'operations')).status,404);
  const ops=await (await call(admin,'operations')).json();assert.equal(ops.summary.review_count,0);assert.equal(ops.summary.mail_delayed,0);assert.equal(ops.sources.reduce((a,x)=>a+x.total,0),5);
 });
@@ -638,11 +638,11 @@ test('TEST compact staff workflow persists inquiry stages and audited admin job 
  assert.equal(count(db,'commission_invoices'),0);
  assert.equal((await call(admin,'jobs/confirm',{id:job,customer_confirmation_verified:false,evidence:'TEST'})).status,400);
  assert.equal((await call(admin,'jobs/confirm',{id:job,customer_confirmation_verified:true,evidence:'TEST potvrzeno zákazníkem'})).status,200);
- assert.equal(count(db,'commission_invoices'),1);
+ assert.equal(count(db,'commission_invoices'),0);
  assert.equal((await progress('archive',5)).status,200);
  assert.equal((await progress('archive',5)).status,409);
  assert.equal(db.sql.prepare("SELECT status FROM partner_jobs WHERE id=?").get(job).status,'archive');
- assert.equal(db.sql.prepare("SELECT fee_czk FROM commission_invoices WHERE job_id=?").get(job).fee_czk,1000);
+ assert.equal(db.sql.prepare("SELECT fee_czk FROM partner_jobs WHERE id=?").get(job).fee_czk,1000);
  assert.equal(db.sql.prepare("SELECT count(*) n FROM job_events WHERE actor_subject=?").get(admin.subject).n,4);
  assert.equal(count(db,'notification_outbox'),0);
  db.sql.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,timing,spam_state) VALUES ('TEST-review','TEST-review','flat','37901','{}',3000,5000,'TEST','TEST karanténa','+420000000000','specific','review')").run();
@@ -740,7 +740,7 @@ test('TEST standard commission uses agreed total after a single voucher, without
  assert.equal(db.sql.prepare('SELECT count(*) n FROM commission_invoices').get().n,0);
 });
 
-test('TEST partner profiles, scoped offer email, partner acceptance, completion and one commission',async t=>{
+test('TEST partner profiles, scoped offer email, partner acceptance, completion, commission preview only',async t=>{
  const {portal}=await import('./portal.mjs');
  const db=database(),env={...environment(db),PORTALS_ENABLED:'true',INTAKE_PROTECTION:'guard',INTAKE_GUARD_SECRET:'only-for-this-test-1234567890123456789'};
  t.after(()=>db.sql.close());
@@ -810,6 +810,138 @@ test('TEST partner profiles, scoped offer email, partner acceptance, completion 
  assert.equal((await go('jobs',otherCookie)).status,401);
  const confirm=()=>call('jobs/confirm',{id:job,customer_confirmation_verified:true,evidence:'TEST customer verified'});
  assert.equal((await confirm()).status,200);assert.equal((await confirm()).status,409);
- assert.equal(db.sql.prepare('SELECT fee_czk FROM commission_invoices WHERE job_id=?').get(job).fee_czk,1800);
+ assert.equal(db.sql.prepare('SELECT fee_czk FROM partner_jobs WHERE id=?').get(job).fee_czk,1800);
+ assert.equal(count(db,'commission_invoices'),0);
+});
+
+test('TEST isolation: genuine confirmations create a single draft, legacy TEST rows stay out of both invoice views and weekly results',async t=>{
+ const {portal}=await import('./portal.mjs');
+ const {makeReport}=await import('./behavior.mjs');
+ const db=database(),env=environment(db),admin={role:'admin',subject:'TEST-admin'};
+ t.after(()=>db.sql.close());
+ const supplier={role:'partner',subject:'fixture',partner_id:'vendor'};
+ const other={...supplier,partner_id:'other'};
+ const call=(actor,path,data)=>portal(new Request('https://preprod.example/api/portal/'+path,{
+  method:data?'POST':'GET',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},
+  body:data?JSON.stringify(data):undefined}),env,actor);
+ const invoices=async actor=>(await (await call(actor,'invoices')).json()).invoices;
+ const confirm=id=>call(admin,'jobs/confirm',{id,customer_confirmation_verified:true,evidence:'TEST synthetic confirmation'});
+ for(const [id,company] of [['vendor','Fiktivní firma'],['other','Druhá firma'],['TEST-mail-partner','Ukázkový partner'],['TEST-P','Ukázková firma']]){
+  db.sql.prepare("INSERT INTO partners(id,company_name,email,status,contract_accepted_at) VALUES (?,?,?,'approved',CURRENT_TIMESTAMP)").run(id,company,id+'@example.invalid');
+ }
+ const fixture=(id,name,note=null)=>db.sql.prepare(`INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,timing,spam_state,email,note)
+  VALUES (?,?,'flat','37901','{"voucher":{"percent":10}}',3000,5000,'fixture',?,'000000000','specific','clear',?,?)`).run(id,id,name,id+'@example.invalid',note);
+ // Synthetic, production-shaped record. The markers must match whole tokens only.
+ fixture('regular','Protestová','Registrace v pořádku');
+ const created=await call(admin,'jobs/create',{id:'regular',price_czk:10000,commission:'standard20',confirmed_total:9000});
+ assert.equal(created.status,201);
+ const {id}=await created.json();
+ assert.equal((await call(admin,'jobs/offer',{id,partner_id:'vendor',revision:0})).status,200);
+ assert.equal((await call(supplier,'jobs/accept',{id})).status,200);
+ assert.equal((await call(supplier,'jobs/complete',{id})).status,200);
+ const result=await confirm(id);
+ assert.equal(result.status,200);assert.equal((await result.json()).invoice_status,'draft');
+ assert.equal((await confirm(id)).status,409);
  assert.equal(count(db,'commission_invoices'),1);
+ assert.equal(db.sql.prepare("SELECT fee_czk FROM commission_invoices WHERE job_id=? AND status='draft'").get(id).fee_czk,1800);
+ for(const [key,name,note,partner] of [
+  ['reserved','Kontakt',null,'TEST-mail-partner'],['old','Kontakt',null,'TEST-P']
+ ]){
+  fixture(key,name,note);
+  db.sql.prepare("INSERT INTO partner_jobs(id,inquiry_id,partner_id,status,price_czk,fee_czk) VALUES (?,?,?,'confirm',9000,1800)").run(key,key,partner);
+  const r=await confirm(key);
+  assert.equal(r.status,200);assert.equal((await r.json()).invoice_status,null);
+  assert.equal(db.sql.prepare("SELECT count(*) n FROM commission_invoices WHERE job_id=?").get(key).n,0);
+  // Simulate records persisted before the fix. Never delete or rewrite historical invoices.
+  db.sql.prepare("INSERT INTO commission_invoices(id,job_id,partner_id,fee_czk,status) VALUES (?,?,?,1800,?)").run(key,key,partner,key==='old'?'paid':'draft');
+ }
+ assert.equal(count(db,'commission_invoices'),3);
+ const visible=await invoices(admin);
+ assert.equal(visible.length,1);assert.equal(visible[0].job_id,id);assert.equal(visible[0].standard_fee,1);
+ assert.equal(visible[0].customer,'Protestová');
+ const own=await invoices(supplier);
+ assert.equal(own.length,1);assert.equal(own[0].job_id,id);assert.equal(own[0].customer,undefined);
+ assert.equal((await invoices(other)).length,0);
+ // An assigned job can contain arbitrary customer text. It cannot waive payment.
+ fixture('lift','Klient','test výtahu');
+ db.sql.exec("INSERT INTO lead_email_contacts(id,email,service,language,source,is_test) VALUES ('flag','regular@example.invalid','clearance','cs','popup',1)");
+ db.sql.exec("INSERT INTO partner_jobs(id,inquiry_id,partner_id,status,price_czk,fee_czk) VALUES ('lift','lift','vendor','confirm',10000,2000)");
+ const lift=await confirm('lift');
+ assert.equal(lift.status,200);assert.equal((await lift.json()).invoice_status,'draft');
+ assert.equal((await confirm('lift')).status,409);
+ assert.equal(db.sql.prepare("SELECT count(*) n FROM commission_invoices WHERE job_id='lift' AND fee_czk=2000").get().n,1);
+ for(const actor of [admin,supplier])assert.equal((await invoices(actor)).filter(x=>x.job_id==='lift').length,1);
+ // Even a legacy paid TEST draft linked to a normal voucher must not count as revenue.
+ db.sql.exec("INSERT INTO lead_email_contacts(id,email,service,language,source,voucher_inquiry_id,review_state) VALUES ('coupon','old@example.invalid','clearance','cs','popup','old','clear')");
+ const {leadDashboard}=await import('./lead-dashboard.mjs');
+ const {summary}=await leadDashboard(env,7,'all');
+ assert.equal(summary.voucher_used,1);assert.equal(summary.commission,0);assert.equal(summary.paid,0);
+ db.sql.exec("UPDATE inquiries SET created_at='2026-12-22 12:00:00';UPDATE partner_jobs SET created_at='2026-12-22 12:00:00';UPDATE job_events SET created_at='2026-12-22 12:00:00'");
+ const {business}=await makeReport(db,'2026-12-28');
+ assert.equal(business.jobs_created,2);assert.equal(business.jobs_completed,2);assert.equal(business.commission_recorded,3800);
+});
+
+function retentionFixture(t){
+ const db=database();
+ t.after(()=>db.sql.close());
+ const add=(id,days,state='success',quantity=1)=>{
+  const spam=['review','rejected'].includes(state)?state:'clear';
+  db.sql.prepare(`INSERT INTO inquiries(id,created_at,request_key,service,postcode,scope_json,
+   estimate_min_czk,estimate_max_czk,pricing_version,name,phone,timing,spam_state)
+   VALUES(?,datetime('now',?),?,'flat','00000','{}',0,0,'TEST','TEST','000','flexible',?)`)
+   .run(id,'-'+days+' days',id,spam);
+  if(spam==='clear'&&state!=='missing'){
+   db.sql.prepare(`INSERT INTO notification_outbox(inquiry_id,kind,sent_at,needs_review,ambiguous)
+    VALUES(?,'operator',CASE WHEN ? THEN NULL ELSE CURRENT_TIMESTAMP END,?,?)`)
+    .run(id,Number(state==='queued'),Number(state==='manual'),Number(state==='ambiguous'));
+  }
+  for(let n=1;n<=quantity;n++)db.sql.prepare("INSERT INTO inquiry_photos VALUES(?,?,'TEST')").run(id,n);
+ };
+ const run=async(mode,photos='true')=>{
+  const tasks=[];
+  await worker.scheduled({cron:'0 * * * *'},{DB:db,PHOTOS_ENABLED:photos,PHOTO_RETENTION_MODE:mode},{waitUntil:p=>tasks.push(p)});
+  await Promise.all(tasks);
+ };
+ return {db,add,run};
+}
+
+test('TEST: hourly retention is opt-in, audits counts only and removes complete sets at 30 days',async t=>{
+ const {db,add,run}=retentionFixture(t),log=t.mock.method(console,'log',()=>{});
+ add('TEST-29',29);add('TEST-30',30,'success',10);add('TEST-31',31);
+ await run(undefined);await run('unknown');await run('delete','false');
+ assert.equal(log.mock.calls.length,0);assert.equal(count(db,'inquiry_photos'),12);
+ await run('audit');
+ assert.deepEqual(log.mock.calls.at(-1).arguments,['photo_retention',{mode:'audit',removed:0,ready:11,held:0}]);
+ assert.equal(count(db,'inquiry_photos'),12);
+ await run('delete');
+ assert.deepEqual(log.mock.calls.at(-1).arguments,['photo_retention',{mode:'delete',removed:11,ready:0,held:0}]);
+ assert.equal(count(db,'inquiry_photos'),1);
+ assert.equal(db.sql.prepare("SELECT COUNT(*) AS n FROM inquiry_photos WHERE inquiry_id='TEST-29'").get().n,1);
+ assert.equal(count(db,'inquiries'),3);assert.equal(count(db,'notification_outbox'),3);
+ await run('delete');
+ assert.deepEqual(log.mock.calls.at(-1).arguments,['photo_retention',{mode:'delete',removed:0,ready:0,held:0}]);
+});
+
+test('TEST: retention holds unresolved operator attachments and review until released and sent',async t=>{
+ const {db,add,run}=retentionFixture(t),log=t.mock.method(console,'log',()=>{});
+ for(const state of ['queued','manual','ambiguous','missing','review','rejected'])add('TEST-'+state,31,state);
+ db.sql.exec("INSERT INTO notification_outbox(inquiry_id,kind,sent_at) VALUES('TEST-queued','customer',CURRENT_TIMESTAMP)");
+ await run('delete');
+ assert.deepEqual(log.mock.calls.at(-1).arguments,['photo_retention',{mode:'delete',removed:1,ready:0,held:5}]);
+ assert.equal(db.sql.prepare("SELECT COUNT(*) AS n FROM inquiry_photos WHERE inquiry_id='TEST-rejected'").get().n,0);
+ db.sql.exec("UPDATE inquiries SET spam_state='clear' WHERE spam_state='review'");
+ await run('delete');assert.equal(count(db,'inquiry_photos'),5);
+ db.sql.exec("UPDATE notification_outbox SET sent_at=CURRENT_TIMESTAMP WHERE kind='operator' AND sent_at IS NULL");
+ await run('delete');
+ assert.deepEqual(log.mock.calls.at(-1).arguments,['photo_retention',{mode:'delete',removed:2,ready:0,held:3}]);
+});
+
+test('TEST: retention bounds the backlog and redacts failure details',async t=>{
+ const {db,add,run}=retentionFixture(t),log=t.mock.method(console,'log',()=>{});
+ for(let n=0;n<11;n++)add('TEST-'+n,32,'success',2);
+ await run('delete');
+ assert.deepEqual(log.mock.calls.at(-1).arguments,['photo_retention',{mode:'delete',removed:20,ready:2,held:0}]);
+ db.sql.exec("CREATE TRIGGER blocked BEFORE DELETE ON inquiry_photos BEGIN SELECT RAISE(ABORT,'TEST private data'); END");
+ await assert.rejects(run('delete'),{message:'photo_retention_failed'});
+ assert.equal(log.mock.calls.length,1);assert.equal(count(db,'inquiry_photos'),2);
 });

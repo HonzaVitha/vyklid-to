@@ -10,6 +10,7 @@ import {marketingReady,deliverMarketing,marketingUnsubscribe} from './lead-marke
 import {vouchersReady,voucherApi,deliverVouchers,matchVoucher,eligibleVoucher,VOUCHER_ELIGIBLE_SQL} from './lead-vouchers.mjs';
 import {portal,identity,isPortalAuthProbe} from './portal.mjs';
 import {STAFF_HTML,STAFF_JS} from './staff-ui.mjs';
+import {retainPhotos} from './photo-retention.mjs';
 import {normalizePhotos,MAX_PHOTOS,MAX_PHOTO_REQUEST_BYTES} from './photos.mjs';
 import {photoEstimateReady,photoRequest,analyzePhotos,verifyPhotoEstimate} from './photo-estimate.mjs';
 import {mapyReady,mapyRequest,fetchMapy} from './mapy.mjs';
@@ -288,8 +289,14 @@ export default {
   }catch{return json({error:'Přijetí poptávky se nepodařilo potvrdit. Zkuste odeslání znovu se stejnými údaji.'},503)}
  },
  async scheduled(_event,env,ctx){
-  // Dedicated analytics trigger must not activate unrelated legacy cleanup or mail retries.
+  // Opt in separately from uploads. No implicit deletion when this Worker is deployed.
+  if(_event?.cron==='0 * * * *'&&env.PHOTOS_ENABLED==='true'&&env.PHOTO_RETENTION_MODE){
+   ctx.waitUntil(retainPhotos(env.DB,env.PHOTO_RETENTION_MODE).then(counts=>{
+    if(counts)console.log('photo_retention',counts);
+   }).catch(()=>{throw Error('photo_retention_failed')}));
+  }
+  // The hourly trigger must not activate unrelated legacy cleanup or mail retries.
   if(_event?.cron==='0 * * * *'){if(marketingReady(env))ctx.waitUntil(deliverMarketing(env).catch(()=>console.error('lead_marketing_run_failed')));if(behaviorReady(env))ctx.waitUntil(storeWeeklyReport(env.DB));if(vouchersReady(env))ctx.waitUntil((async()=>{await deliverVouchers(env);await env.DB.prepare("DELETE FROM lead_email_contacts WHERE verified_at IS NULL AND voucher_inquiry_id IS NULL AND created_at<datetime('now','-30 days')").run()})());return;}
-  ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run();await deliverNotifications(env);if(behaviorReady(env)&&new Date(_event?.scheduledTime??Date.now()).getUTCMinutes()===0)try{await storeWeeklyReport(env.DB)}catch{console.error('weekly_behavior_report_failed')}if(env.PHOTOS_ENABLED==='true')await env.DB.prepare("DELETE FROM inquiry_photos WHERE inquiry_id IN (SELECT id FROM inquiries WHERE created_at<datetime('now','-30 days'))").run()})());
+  ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run();await deliverNotifications(env);if(behaviorReady(env)&&new Date(_event?.scheduledTime??Date.now()).getUTCMinutes()===0)try{await storeWeeklyReport(env.DB)}catch{console.error('weekly_behavior_report_failed')}})());
  }
 };

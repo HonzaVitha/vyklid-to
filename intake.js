@@ -247,7 +247,7 @@ if(moving){
  const renderQuote=()=>{
   result.replaceChildren();
   if(manualPhotoActive()){quoteValid=field('km').validity.valid;result.textContent=language==='en'?'We will review your photos and send an individual quote by email.':'Fotografie projdeme a individuální nabídku pošleme e-mailem.';updateSend();return quoteValid;}
-  const list=getPriceList();if(!list){quoteValid=false;result.textContent=t('Ceník se načítá nebo není dostupný.','Price list loading or unavailable.');updateSend();return false;}
+  const list=getPriceList();if(!list){quoteValid=false;result.textContent=t('Ceník se načítá nebo není dostupný.');updateSend();return false;}
   let quote;try{if(!field('km').validity.valid)throw Error();quote=estimate(scope(),list);}catch{
    quoteValid=false;result.textContent=t('Zkontrolujte rozsah a přístup do obou míst. Odhad nyní nelze vypočítat.');updateSend();return false;
   }

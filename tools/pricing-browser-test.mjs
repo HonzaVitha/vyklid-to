@@ -29,6 +29,16 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})});
 const movingUrl=n=>origin+'/stehovani.html?rooms='+n+'&vehicle='+(n===3?'large':'van')+'&km=20&f0=2&l0=0&f1=2&l1=0#rozsah';
 try{
+ // TEST English fallbacks on both pages when the price list cannot be loaded.
+ for(const [url,selector] of [[origin+'/en/index.html','#price'],[movingUrl(2).replace('/stehovani.html','/en/stehovani.html'),'#result']]){
+  const page=await browser.newPage({viewport:{width:360,height:800}});
+  try{
+   await page.route('**/api/pricing',route=>route.fulfill({status:503,body:'Unavailable'}));
+   await page.goto(url);
+   await page.waitForFunction(sel=>document.querySelector(sel)?.textContent==='The price list is loading or unavailable.',selector,{timeout:10000});
+   assert.equal(await page.locator('[data-model]').first().textContent(),'Price on request');
+  }finally{await page.close()}
+ }
  const admin=await browser.newPage({viewport:{width:375,height:812}}),small=await browser.newPage(),large=await browser.newPage(),clear=await browser.newPage();
  const errors=[];for(const p of [admin,small,large,clear])p.on('pageerror',e=>errors.push(e.message));
  await admin.goto(origin+'/staff#pricing');await admin.getByRole('heading',{name:'Ceník kalkulaček'}).waitFor();

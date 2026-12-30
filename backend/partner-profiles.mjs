@@ -1,4 +1,9 @@
 export const TEST_ID='TEST-mail-partner';
+// Internal partner IDs are assigned server-side. Production profiles use UUIDs.
+// TEST-* covers TEST_ID and the earlier TEST-A/B/P/supplier fixtures. Never
+// base a financial decision on a customer's name, note, or contact address.
+export const livePartnerSQL="j.partner_id NOT GLOB 'TEST-*'";
+export const liveInvoiceSQL=livePartnerSQL+" AND c.partner_id=j.partner_id";
 const regions='Praha|Středočeský|Jihočeský|Plzeňský|Karlovarský|Ústecký|Liberecký|Královéhradecký|Pardubický|Vysočina|Jihomoravský|Olomoucký|Zlínský|Moravskoslezský'.split('|');
 const clean=(v,n=160)=>typeof v==='string'&&v.trim().length<=n?v.trim():'';
 const label=/(?:^|\s)(?:TEST|REG)(?:[\s–—:#-]|$)/i;
