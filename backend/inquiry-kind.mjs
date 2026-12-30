@@ -2,7 +2,7 @@
 // prose on a NEW normalized record, after fingerprinting. Never decide fees here.
 // SQLite lower() is ASCII-only. Czech letters must remain inside a word
 // (regál, regálu, regály) in both the Worker and D1.
-const letters='a-záčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ';
+const letters='a-zÀ-ÖØ-öø-ž';
 export const testLabel=new RegExp('(?:^|[^'+letters+'0-9])(?:retest|test|reg)(?:$|[^'+letters+'])','i');
 const marked=value=>testLabel.test(value||'');
 const identity=data=>marked(data.name)||marked((data.email||'').split('@')[0]);
@@ -24,8 +24,11 @@ export const testInquiry=data=>data.scope?.test_context==='qa-v1'||identity(data
  marked(data.scope?.test_context==='prose-v1'?data.note?.replace(/[Tt]est /g,''):data.note);
 
 // Keep the JS and SQLite marker rules in sync. Alias i always denotes inquiries.
+// D1 limits each LIKE/GLOB pattern to 50 UTF-8 bytes. The compact Latin
+// interval includes two nonletters, so treat × and ÷ as separators first.
+const wordField=field=>"lower(replace(replace(coalesce("+field+",''),'×',' '),'÷',' '))";
 export const unmarkedSQL=(...fields)=>fields.flatMap(field=>['retest','test','reg'].map(label=>
- "(' '||lower(coalesce("+field+",''))||' ') NOT GLOB '*[^"+letters+"0-9]"+label+"[^"+letters+"]*'")).join(' AND ');
+ "(' '||"+wordField(field)+"||' ') NOT GLOB '*[^a-zÀ-ž0-9]"+label+"[^a-zÀ-ž]*'")).join(' AND ');
 const context="coalesce(json_extract(CASE WHEN json_valid(i.scope_json) THEN i.scope_json END,'$.test_context'),'')";
 const note="CASE WHEN "+context+"='prose-v1' THEN replace(replace(i.note,'test ',''),'Test ','') ELSE i.note END";
 const mailbox="substr(i.email,1,instr(i.email||'@','@')-1)";

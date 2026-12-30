@@ -5,6 +5,24 @@ import {readFileSync,readdirSync} from 'node:fs';
 import worker,{normalizeInquiry,PRIVACY_VERSION} from './worker.mjs';
 import {deliverReviews,profile} from './reviews.mjs';
 
+import {noTest,testInquiry,unmarkedSQL} from './inquiry-kind.mjs';
+
+test('TEST D1 GLOB patterns fit 50 bytes and distinguish Czech words from tags',t=>{
+ const predicates=noTest+' AND '+unmarkedSQL('p.id','p.company_name','p.email');
+ const patterns=[...predicates.matchAll(/GLOB '([^']+)'/g)];
+ assert.equal(patterns.length,18);
+ for(const [,pattern] of patterns)assert.ok(Buffer.byteLength(pattern,'utf8')<=50);
+ const sql=new DatabaseSync(':memory:');
+ t.after(()=>sql.close());
+ const stmt=sql.prepare("SELECT "+noTest+" AS live FROM (SELECT ? note,'{}' scope_json,'Klient' name,'a@example.invalid' email) i");
+ for(const note of ['regál','Přesun regálu','REGÁL','židle','atest','žtest','TESTíček','čreg','stůl']){
+  assert.equal(stmt.get(note).live,1,note);assert.equal(testInquiry({note}),false,note);
+ }
+ for(const note of ['TEST','×TEST','÷REG','reg÷',' TEST×','[TEST]','TEST01','RETEST 01','REG-10']){
+  assert.equal(stmt.get(note).live,0,note);assert.equal(testInquiry({note}),true,note);
+ }
+});
+
 const origin='https://vyklizeni.zvladnem.to';
 const counts=(env,base=origin,method='GET')=>worker.fetch(new Request(base+'/api/completed-counts',{method}),env);
 function setup(t){

@@ -56,7 +56,8 @@ async function smoke(after,seo=false,compact=false){
   if(compact){
    check(h.callback_enabled===true&&h.review_requests_enabled===true,'Callback or review choice unavailable');
    const totals=await get(host+'/api/completed-counts');
-   const counts=await totals.json();
+   check(totals.ok,'Completed-count endpoint '+host+' HTTP '+totals.status);
+   const counts=await totals.json().catch(()=>{throw Error('Invalid completed-count response '+host)});
    check(totals.ok&&Object.keys(counts).length===1&&Number.isSafeInteger(counts.completed)&&counts.completed>=0,'Public completed count check failed');
   }
   if(compact&&expectExpiry)check(h.photo_retention_days===30,'Active photo retention could not be verified.');
