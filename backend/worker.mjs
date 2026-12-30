@@ -1,5 +1,5 @@
 import {attribution} from './ad-results.mjs';
-import {retainPhotos} from './photo-retention.mjs';
+import {retainPhotos,retentionMode} from './photo-retention.mjs';
 import {partnerSession,loginApi} from './partner-login.mjs';
 import {partnerPage} from './partner-page.mjs';
 
@@ -120,7 +120,7 @@ export default {
    const {volumeRate,...clearance}=list.config.clearance;
    return json({revision:list.revision,config:{moving:list.config.moving,clearance:{...clearance,targetAfterVoucher:Number((volumeRate*.9).toFixed(2))}}});
   }catch{return json({error:'Ceník není právě dostupný.'},503);}}
-  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,vouchers_enabled:vouchersReady(env),lead_campaigns_enabled:marketingReady(env),services:[...liveServices],photos_enabled:photosReady(env),max_photos:MAX_PHOTOS,manual_photo_quote_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:behaviorReady(env)?BEHAVIOR_POLICY:METRICS_POLICY});
+  if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,vouchers_enabled:vouchersReady(env),lead_campaigns_enabled:marketingReady(env),services:[...liveServices],photos_enabled:photosReady(env),photo_retention_days:retentionMode(env)==='expire'?30:null,max_photos:MAX_PHOTOS,manual_photo_quote_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:behaviorReady(env)?BEHAVIOR_POLICY:METRICS_POLICY});
   if(u.pathname==='/agent-info.json'){
    const catalog=await (await env.ASSETS.fetch(req)).json();
    const enabled=ready(env);
@@ -313,11 +313,18 @@ export default {
    run('session_cleanup_failed',()=>env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run());
    if(hourly&&env.PORTALS_ENABLED==='true')run('partner_session_cleanup_failed',()=>env.DB.prepare('DELETE FROM partner_sessions WHERE expires<=?').bind(Math.floor(Date.now()/1000)).run());
   }
-  // Read only. Audit old copies even when uploads stop. Removal is a separate
-  // reviewed operation, never automatically enabled by a deployment or flag.
+  // Stop accepting new uploads independently of the 30-day limit on existing copies.
   if(hourly)run('photo_retention_failed',async()=>{
-   const counts=await retainPhotos(env.DB,'audit');
-   console.log('photo_retention',counts);
+   const mode=retentionMode(env);
+   let removed=0;
+   for(let batch=0;batch<5;batch++){
+    const counts=await retainPhotos(env.DB,mode);
+    removed+=counts.removed;
+    if(!counts.removed||!counts.ready&&!counts.held||batch===4){
+     console.log('photo_retention',{...counts,removed});
+     break;
+    }
+   }
   });
   if(behaviorReady(env)&&(hourly||new Date(event?.scheduledTime??Date.now()).getUTCMinutes()===0))run('weekly_behavior_report_failed',()=>storeWeeklyReport(env.DB));
   if(hourly&&marketingReady(env))run('lead_marketing_run_failed',()=>deliverMarketing(env));

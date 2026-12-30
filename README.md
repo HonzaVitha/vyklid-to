@@ -1,24 +1,32 @@
 # Zvládnem.to
 
-Zvládnem.to je dlouhodobá značka pro samostatné weby služeb pod jednou doménou. Teď vznikají oddělené cesty pro **vyklízení** (hlavní priorita, cílově `vyklizeni.zvladnem.to`) a **stěhování** (cílově `stehovani.zvladnem.to`). Další výhledové služby na zákaznickém webu vůbec nezobrazujeme (rozhodnutí 26. 12. 2026). Cílem současné etapy je funkční CZ/EN web, který přijímá poptávky, ukazuje nezávaznou orientační cenu z vyplněných údajů, bezpečně sbírá zájem a umožňuje vyhodnocování a zlepšování. Lze přijmout poptávku odkudkoliv v ČR; hlavní zaměření je Praha a Jižní Čechy a každá realizace se potvrzuje individuálně. Dodavatelé nejsou podmínkou sběru poptávek a hledají se podle konkrétního potvrzeného zájmu. Zákazník uzavírá smlouvu přímo s realizátorem. Zachováváme existující logo a zeleno-krémový vzhled. Obě služby používají jednotnou kompaktní šablonu a sdílený `service-pages.css`, mají vlastní loga a kalkulačky bez dekorativních fotografií. Stěhování: rozsah, trasa a přístup, termín a volitelné doplňky; orientační odhad bez vyžadování kontaktu.
+## Aktuální provoz k 30. 12. 2026
 
-## Rozcestník Zvládnem.to
+[Zvládnem.to](https://zvladnem.to/) je rozcestník. Živé kalkulačky mají samostatné adresy [Vyklízení](https://vyklizeni.zvladnem.to/) a [Stěhování](https://stehovani.zvladnem.to/stehovani). Anglické verze jsou pod `/en/`. Web přijímá nezávazné poptávky z celé ČR se zaměřením na Prahu a jižní Čechy. Cenu, termín a možnost realizace potvrzujeme jednotlivě. Zákazník uzavírá smlouvu přímo s realizátorem.
 
-- Domovská stránka `home.html` (CZ/EN) vede pouze na vyklízení a stěhování. Předprodukce: `/home.html`, `/en/home.html`; stávající kalkulačka na `/` zůstává beze změny. Po připojení schválené domény Worker interně obslouží rozcestník na `zvladnem.to/` a `/en/`, samostatné kalkulačky na subdoménách.
-- Rozcestník používá schválená loga, stávající pravidla soukromí a noindex. Nepočítá zobrazení jako návštěvu vyklízení; samostatnou metriku rozcestníku je nutné doplnit až po schválení změny schématu. Nepřidává měření ani jiné služby.
-- Další krok: po rebrandu ověřit CI, obě jazykové verze na předprodukci, prokliky a po delegaci domény směrování všech hostname. Bez změny D1, příjmu, DNS nebo ostré indexace.
+Ostrý Worker povoluje indexaci schválených stránek přes `backend/seo.mjs`. Každý ze tří hostů má vlastní `robots.txt` a `/sitemap.xml`. Skutečné zařazení do výsledků vyhledávání ověřujte zvlášť. Náhledy, interní stránky a API zachovávají `noindex`. GitHub Pages slouží jako historický vstup. Zákaznické odkazy přesměruje `hosting.js` na správnou hlavní nebo servisní doménu.
+
+Každá servisní mapa má 240 adres včetně lokalit ve středních Čechách. S pěti adresami rozcestníku jde o 485 adres.
+
+### Provozní kontroly v této verzi
+
+- Workflow `preproduction-monitor.yml` má historický název souboru. Každých šest hodin kontroluje živé CZ/EN stránky, ochranu správy, plánovač a stav fronty v cílové D1 přes `tools/live-ops-check.mjs`. Skript používá jen čtecí dotazy. Starší `preprod-ops-check.mjs --batch` zůstává pro oddělené testy.
+- Zpožděnou poštu zkontrolujte v [Provozu a měření](https://zvladnem.to/staff#operations). Hodinová úloha zkouší připravené zásilky znovu. Nejasný výsledek starší 23 hodin vyžaduje kontrolu. Záznam poskytovatele sám nepotvrzuje doručení do schránky.
+- [Ke kontrole](https://zvladnem.to/staff#review) obsahuje zadržené poptávky. Správce dostane stručné upozornění bez zákaznických údajů. E-maily k poptávce se odešlou až po uvolnění. Obnova relace po dvou hodinách dodržuje původní ochrannou prodlevu.
+- Hodinový úklid odstraní z D1 fotky po 30 dnech od přijetí a prošlé relace. Poptávky zůstanou uložené. Lhůta fotek platí i pro karanténu. U neodeslané přílohy zůstane záznam ke kontrole, prošlé fotky už nelze odeslat. E-mailové kopie podléhají samostatné správě. Bez nové migrace.
+- U skutečného partnera je před schválením potřeba aktivovat účet a doložit datum přijetí smlouvy. Změna IČO nebo e-mailu vyžaduje novou aktivaci i schválení. TEST data zůstávají oddělená.
+- Běžná cena vyklízení bytu či domu vychází z vyšší částky při porovnání položek s objemovým tarifem včetně přístupu. Zůstává v platnosti sjednané minimum. V administraci se zadává běžná sazba před slevou. Starší revize přečte `readStoredPricing` bez přepisu. Aktuální kalkulačky používají `GET /api/pricing?v=2`, starší otevřené záložky mají původní formát na `GET /api/pricing`. Poukaz se odečte jednou z běžné dohodnuté ceny. Kód z e-mailu vyžaduje potvrzení odkazu pro tutéž službu a adresu. Marketing je volitelný.
+- Adresy se hledají místně po zadání nejméně tří znaků. Výpočet trasy stahuje potřebná pásma silniční sítě, případně celou síť. Při výpadku zůstává ruční zadání kilometrů.
+
+První aktivace v `tools/live-calcs-deploy.mjs` vyžaduje soukromou obnovu a zkoušku na kopii. Tento postup s označením `[photos-30d]` nastaví v produkčním Workeru `PHOTO_RETENTION_MODE=expire-30d`. Další nasazení hodnotu zachovají. Náhledy jen počítají. Nouzové pozastavení umožňuje `PHOTO_RETENTION_MODE=audit`. Po nasazení zkontrolujte `photo_retention_days` na `/api/health` a při dalším celohodinovém běhu souhrn `photo_retention`.
 
 ## Stav a přejímka
 
 - Jediný [živý projektový plán F1–F5](https://chatgpt.com/space/page_f75f0de85a6c819181927e8593123f6c); pravidla pro pokračování agentů jsou v [AGENTS.md](AGENTS.md). Jan 11.12.2026 změnil pořadí: F1 Perfektní web a spuštění (včetně SEO, měření, právní a provozní přípravy), F2 Reklama a sběr poptávek, F3 Realizace zakázek a ekonomika, F4 Administrace a automatizace, F5 Další služby a regiony. Nová F1 není dokončená; dřívější přejímky základů a příjmu jsou její dílčí výsledky.
 - Nabídka: stěhování a vyklízení. Na webu, v přehledu lokalit a veřejném katalogu jsou jen tyto dvě služby. Dodavatelé a smluvní provoz se řeší podle potvrzených poptávek, nejsou podmínkou spuštění příjmu.
-- Cílová doménová struktura: `zvladnem.to`, `vyklizeni.zvladnem.to` a `stehovani.zvladnem.to`. Jan doménu 26.12.2026 koupil u Spaceship; Cloudflare Free zóna je připravená, obě servisní subdomény jsou přiřazené, čeká se na delegaci a připojení kořene. Aktivní příjem a indexace čekají na přejímku a výslovné schválení. Předprodukce zůstává noindex.
-- Předprodukční adresa původního účtu: https://vyresime-to-preprod.honzavitha.workers.dev/; izolovaná cílová kopie na novém účtu: https://vyresime-to-preprod.vithahonza.workers.dev/.
-- Anglická zákaznická verze: https://vyresime-to-preprod.honzavitha.workers.dev/en/ (hlavní stránka a vyklízení, stěhování, výběr odvozu a informace o soukromí). Původních 725 lokálních šablon není přeloženo; anglická verze uvádí plánované oblasti bez slibu kapacit.
-- 27. 12. 2026: Cloudflare na novém účtu eviduje obě servisní subdomény jako vlastní domény cílového Workeru. Zóna `zvladnem.to` je stále pending (nameservery). Kořen blokují dva existující parkovací A záznamy; jejich odstranění a připojení kořene vyžaduje potvrzení. Veřejná dostupnost a HTTPS zatím neověřeny. Zobrazované jméno `MAIL_FROM` na cílovém Workeru bylo ověřeno a změněno na Zvládnem.to; ověřená odesílací e-mailová doména zůstává stejná. Příjem, metriky a portály nadále vypnuté; žádné nové TEST poptávky. Historické názvy Workeru, D1, GitHub prostředí a proměnných nepřejmenovávat, protože jsou součástí funkčního nasazení.
+- Původní `workers.dev` patří předprodukci. Pro zákaznické přejímky používejte výše uvedené vlastní domény, testovací režim `?qa=1` a označení TEST. Starší datované záznamy níže popisují vždy tehdejší stav.
 - Přejímka 11.12.2026: 10/10 skutečných UI odeslání, 10/10 v D1, 10/10 operátorských e-mailů a 10/10 zákaznických poděkování ověřeno ve schránce.
 - Přejímka 26.12.2026: první sada 5+5 skutečných UI poptávek, 10/10 v D1 a 20/20 zpráv ve schránce; jedna legitimní poptávka ručně uvolněna z karantény. Další [automatická UI přejímka](https://github.com/HonzaVitha/vyklid-to/actions/runs/51994035915): 10/10 clear, D1 10/10, Gmail 20/20, dvě doručené soukromé fotografie, CZ/EN a mobil/desktop. Automatické nasazení ověřeno.
-- Následující etapa: soukromé fotografie, souhrnné měření podle kategorií zdroje, chráněná administrace `/staff` a integrační přejímka zakázek. Portály zůstávají vypnuté do skutečné konfigurace a ověření Access, stejně jako Mapy.com do ověření API klíče a podmínek.
 - Aktuální důkazy a zbývající kroky: [docs/preproduction.md](docs/preproduction.md).
 - Hotovo znamená: 5 stěhování + 5 vyklízení odeslaných skutečnými formuláři, uložených v D1 a ověřených ve schránce provozovatele. Samotné unit testy nebo stav poskytovatele e-mailů tuto přejímku nenahrazují.
 
@@ -49,7 +57,7 @@ npm run dev
 - `backend/migrations/`: postupné migrace. Historické tabulky zůstávají zachované; rozpracovaný partnerský model používá `partner_jobs`.
 - `backend/portal.mjs`, `admin.html`, `partner.html`: dřívější demo portál; skutečné chráněné rozhraní je v `backend/staff-ui.mjs`, mimo veřejné assets. Otevření vyžaduje správně nakonfigurované Access a serverové role.
 - `assets/`: původní ilustrační fotografie a písma poskytovaná místně; licence písem jsou přiložené.
-- `lokalni/`: dřívější místní vstupní stránky; před veřejnou indexací vyžadují kontrolu skutečného obsahu a pokrytí.
+- `lokalni/`: historické místní šablony. Aktuální veřejné stránky vytváří sestavení podle schváleného seznamu oblastí.
 - `tools/build.mjs`: veřejný build podle explicitního seznamu; nikdy nekopíruje celý repozitář.
 
 ## Pravidla fungování
@@ -104,7 +112,7 @@ Jan schválil převod pouze Zvládnem.to na nový účet Cloudflare (workers.dev
 
 Připravená verze v3: vlastní souhrny a doporučení v chráněné sekci Provoz a měření, nové potvrzení souhlasu, QA = `?qa=1` (vždy také označte jméno/poznámku TEST nebo REG). Migrace `0102_behavior_metrics.sql` je aditivní; nasadit pouze na ověřený cíl po kontrole zálohy/testu a poté výslovně nastavit `METRICS_DETAIL_ENABLED=true`. Jinak v2 zůstává beze změny. Týdenní report je soukromý, generovaný v pondělí pravidly bez AI; údaje o zakázkách jsou agregáty nezávislé na souhlasu. Není to relace ani přesný konverzní funnel. Žádné externí skripty, reklamy ani automatické produkční změny; připojení Search Console a přejímka admin přístupu jsou samostatné kroky.
 
-### Live detailed analytics acceptance — 29. 12. 2026
+### Historická přejímka měření dne 29. 12. 2026
 Authorized live deployment is restricted to the exact existing Zvládnem.to Worker/D1 and explicit merge marker [live-analytics-291226]. Preflight verifies the active version, original bindings, health, noindex, no existing cron, migration history and D1 Time Travel. Only additive 0102, opt-in v3 metrics and hourly report-only cron are introduced; no AI photo estimate, advertisements, DNS, access or mail changes. Rollback restores the prior version and empty trigger configuration without reverting customer records. A report can be created idempotently and verified by the authorized admin in /staff#operations; the hourly trigger catches up the most recent complete Prague week and performs no legacy mail/retention tasks. Current-week TEST summaries remain separate. CI browser smoke tests use ?qa=1, two marked operator-addressed TEST submissions and reject-consent journeys, never real orders or supplier assignment.
 
 ## F2 – lead kampaně (přípravná větev)

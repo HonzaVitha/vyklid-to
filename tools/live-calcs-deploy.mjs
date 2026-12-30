@@ -1,4 +1,4 @@
-import {retainPhotos} from '../backend/photo-retention.mjs';
+import {retainPhotos,retentionMode} from '../backend/photo-retention.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,statSync,chmodSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -45,10 +45,13 @@ const bindingMap=bindings=>{
  return map;
 };
 const fingerprint=map=>JSON.stringify([...map].map(([k,b])=>[k,b.type,b.type==='plain_text'?b.text:null]).sort((a,b)=>a[0].localeCompare(b[0])));
+const enableExpiry=spawnSync('git',['log','-1','--format=%s'],{encoding:'utf8'}).stdout.includes('[photos-30d]');
+let expectExpiry=false;
 async function smoke(after,seo=false,compact=false){
  for(const host of hosts){
   const res=await fetch(host+'/api/health',{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});const h=await res.json().catch(()=>null);
   check(res.ok&&h?.status==='ok'&&h.inquiries_enabled===true&&h.photos_enabled===true&&h.max_photos===10&&h.manual_photo_quote_enabled===true&&h.route_enabled===false&&h.analytics_enabled===true&&h.intake_protection==='guard'&&h.analytics_policy==='2026-12-29-first-party-v3'&&h.photo_estimate_enabled===false&&h.vouchers_enabled===true&&Boolean(h.lead_campaigns_enabled)===after,'Health did not match expected existing feature state.');
+  if(compact&&expectExpiry)check(h.photo_retention_days===30,'Active photo retention could not be verified.');
   const page=await fetch(host+'/',{redirect:'follow',cache:'no-store',signal:AbortSignal.timeout(15000)});
   check(page.ok&&(seo?/^index, follow$/i:/noindex/i).test(page.headers.get('x-robots-tag')||''),'Public index state incorrect.');
   if(seo){
@@ -191,6 +194,14 @@ try{
  const version=await api('/workers/workers/'+worker.id+'/versions/'+before);check(version.id===before,'Wrong previous version.');
  const original=bindingMap(version.bindings);check(original.get('METRICS_DETAIL_ENABLED')?.text==='true'&&original.get('LEAD_VOUCHERS_ENABLED')?.text==='true'&&original.get('LEAD_CAMPAIGNS_ENABLED')?.text==='true','Existing metrics, voucher or campaign flag differs.');
  checkDatabase(await api('/d1/database/'+DB_ID),DB_ID);
+ const expected=new Map(original),vars={};
+ if(enableExpiry){
+  const current=original.get('PHOTO_RETENTION_MODE');
+  check(!current||current.type==='plain_text'&&['audit','expire-30d'].includes(current.text),'Unexpected retention binding.');
+  vars.PHOTO_RETENTION_MODE='expire-30d';
+  expected.set('PHOTO_RETENTION_MODE',{type:'plain_text',text:vars.PHOTO_RETENTION_MODE});
+ }
+ expectExpiry=retentionMode({PHOTO_RETENTION_MODE:expected.get('PHOTO_RETENTION_MODE')?.text})==='expire';
  const cron=await api(schedules);check(Array.isArray(cron.schedules)&&cron.schedules.length===1&&cron.schedules[0].cron==='0 * * * *','Unexpected existing cron; stop.');
  const files=readdirSync(resolve(root,'backend/migrations')).filter(n=>n.endsWith('.sql')).sort(),applied=(await sql('SELECT name FROM d1_migrations ORDER BY id')).map(r=>r.name);
  const migration='0109_ad_spend.sql',pending=files.filter(n=>!applied.includes(n));
@@ -209,7 +220,7 @@ try{
 
  check(await liveRevision()===priorList.revision,'Concurrent pricing revision before deployment.');
  console.log('Verified exact existing live account, three domains, single Worker and D1. Prior Worker '+before+'. Existing protection and secrets retained.');
- writeFileSync(config,JSON.stringify({name:TARGET,main:'worker.mjs',compatibility_date:'2026-12-10',workers_dev:true,preview_urls:false,keep_vars:true,assets:{directory:'./public',binding:'ASSETS',run_worker_first:true},d1_databases:[{binding:'DB',database_name:TARGET,database_id:DB_ID,migrations_dir:'migrations'}],triggers:{crons:['0 * * * *']}}),{flag:'wx',mode:0o600});created=true;
+ writeFileSync(config,JSON.stringify({name:TARGET,main:'worker.mjs',compatibility_date:'2026-12-10',workers_dev:true,preview_urls:false,keep_vars:true,vars,assets:{directory:'./public',binding:'ASSETS',run_worker_first:true},d1_databases:[{binding:'DB',database_name:TARGET,database_id:DB_ID,migrations_dir:'migrations'}],triggers:{crons:['0 * * * *']}}),{flag:'wx',mode:0o600});created=true;
  const env={...e,CLOUDFLARE_ACCOUNT_ID:DESTINATION,CLOUDFLARE_API_TOKEN:token,WRANGLER_SEND_METRICS:'false'};
  delete env.CLOUDFLARE_MIGRATION_API_TOKEN;
  const wrangler=(label,args)=>{const r=spawnSync(resolve(root,'node_modules/.bin/wrangler'),[...args,'--config',config],{cwd:root,env,encoding:'utf8',timeout:240000,maxBuffer:4*1024*1024});check(r.status===0,label+' failed; private output withheld.');console.log(label+' OK');};
@@ -217,7 +228,7 @@ try{
  check(await active()===before,'Concurrent Worker change before deploy.');
  const latest=spawnSync('git',['ls-remote','origin','refs/heads/main'],{cwd:root,encoding:'utf8',timeout:20000});
  check(latest.status===0&&latest.stdout.trim().split(/\s+/)[0]===e.GITHUB_SHA,'Main advanced before deployment.');
- if(pending.length||spawnSync('git',['log','-1','--format=%s'],{encoding:'utf8'}).stdout.includes('[p0-safe]')){
+ if(enableExpiry||pending.length||spawnSync('git',['log','-1','--format=%s'],{encoding:'utf8'}).stdout.includes('[p0-safe]')){
  temp=mkdtempSync(resolve(tmpdir(),'zvladnem-partner-recovery-'));chmodSync(temp,0o700);
  const dump=resolve(temp,'production.sql');
  wrangler('Private D1 export',['d1','export','DB','--remote','--output',dump]);
@@ -235,9 +246,31 @@ try{
   check(integrity(),'restore integrity');
   const history=restored.prepare('SELECT name FROM d1_migrations ORDER BY id').all().map(row=>row.name);
   check(JSON.stringify(history)===JSON.stringify(applied),'restore migration history');
-  const audit=await retainPhotos({prepare:q=>({first:async()=>restored.prepare(q).get()})},'audit');
+  const offline={
+   prepare:q=>({first:()=>restored.prepare(q).get(),run:()=>({meta:restored.prepare(q).run()})}),
+   batch:statements=>statements.map(stmt=>stmt.run())
+  };
+  const audit=await retainPhotos(offline,'audit');
   check(audit.removed===0&&Number.isSafeInteger(audit.ready)&&Number.isSafeInteger(audit.held),'invalid photo audit');
   console.log('Restored DB photo audit over 30 days: ready='+audit.ready+' held='+audit.held+' removed='+audit.removed);
+  if(enableExpiry){
+   const counts=()=>restored.prepare(`SELECT
+    (SELECT COUNT(*) FROM inquiries) AS inquiries,
+    (SELECT COUNT(*) FROM notification_outbox) AS mail,
+    (SELECT COUNT(*) FROM inquiry_photos) AS photos,
+    (SELECT COUNT(*) FROM inquiry_photos p JOIN inquiries i ON p.inquiry_id=i.id
+      WHERE julianday(i.created_at)>julianday('now','-30 days')) AS recent`).get();
+   const prior=counts();
+   restored.exec('SAVEPOINT retention_test');
+   const trial=await retainPhotos(offline,'expire');
+   const now=counts();
+   check(prior.inquiries===now.inquiries&&prior.mail===now.mail&&prior.recent===now.recent&&
+    trial.removed===prior.photos-now.photos&&trial.removed+trial.ready+trial.held===audit.ready+audit.held&&
+    (prior.photos===prior.recent||trial.removed>0)&&integrity(),'retention scope');
+   restored.exec('ROLLBACK TO retention_test; RELEASE retention_test');
+   check(isDeepStrictEqual(counts(),prior)&&integrity(),'retention rehearsal rollback');
+   console.log('Isolated 30-day expiry rehearsal and rollback verified. No live cleanup during deployment.');
+  }
   if(pending.length){
   const snapshot=tables.map(([table,key])=>hashTable(restored,table,key));
   restored.exec('BEGIN;\n'+readFileSync(resolve(root,'backend/migrations',migration),'utf8')+'\nCOMMIT;');
@@ -265,7 +298,7 @@ try{
  wrangler('Live Worker deployment',['deploy','--keep-vars','--define','SEO_PRODUCTION:true']);
  after=await active();check(after!==before,'New version not active.');
  const next=await api('/workers/workers/'+worker.id+'/versions/'+after);check(next.id===after,'Wrong new version.');
- const nextMap=bindingMap(next.bindings);check(fingerprint(original)===fingerprint(nextMap)&&nextMap.get('LEAD_CAMPAIGNS_ENABLED')?.text==='true','Unexpected binding change after deploy.');
+ const nextMap=bindingMap(next.bindings);check(fingerprint(expected)===fingerprint(nextMap)&&nextMap.get('LEAD_CAMPAIGNS_ENABLED')?.text==='true','Unexpected binding change after deploy.');
  await retrySmoke(true,true,true);
  for(let i=0;i<12;i++){
   try{await verifyPublic(priorList);break;}catch(err){console.error('Live verification attempt '+(i+1)+': '+err.message);if(i===11)throw err;await new Promise(r=>setTimeout(r,5000));}
@@ -274,6 +307,7 @@ try{
  check(await active()===after,'Concurrent Worker change prior to completion.');
 
  const enabled=await api(schedules);check(enabled.schedules?.length===1&&enabled.schedules[0].cron==='0 * * * *','Dedicated weekly-report trigger not verified.');
+ if(expectExpiry)console.log('Verified 30-day photo retention on all three hosts and the hourly schedule.');
  if(spawnSync('git',['log','-1','--format=%s'],{encoding:'utf8'}).stdout.includes('[ga4-check]')){
   try{await (await import('./test-ga4.mjs')).verifyGA()}catch(error){console.error('GA4 verification failed',error.message);process.exitCode=1;}
  }
