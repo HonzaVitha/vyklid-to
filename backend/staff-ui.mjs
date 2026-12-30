@@ -364,13 +364,15 @@ export const STAFF_JS=String.raw`(function browserApp(){
      if(!closedInquiry(state)&&inquiryStates.includes(state)){
       const action=el('details',undefined,controls);action.className='record-action';el('summary','Zadat dohodnutou cenu',action);
       let scope={};try{scope=JSON.parse(row.scope_json||'{}');}catch{}
-      const discount=scope?.voucher?.percent===10;if(discount)el('aside','Platný poukaz: 10 %. Zadejte běžnou cenu před slevou; systém uloží 90 % jako konečnou cenu.',action);
+      const discount=scope?.voucher?.percent===10;
+      const minimum=row.service==='moving'?(data.moving_minimum??2500):0;
+      if(discount)el('aside','Platný poukaz: 10 %. Zadejte cenu před slevou.'+(minimum?' I po slevě zákazník zaplatí minimálně '+money(minimum)+'.':''),action);
       const fields=el('div',undefined,action);fields.className='quote-fields';
-      const price=field(fields,discount?'Běžná dohodnutá cena před slevou (Kč)':'Dohodnutá cena (Kč)','number');price.min=1;price.step=1;
+      const price=field(fields,discount?'Běžná dohodnutá cena před slevou (Kč)':'Dohodnutá cena (Kč)','number');price.min=Math.max(1,minimum);price.step=1;
       const preview=el('p','Provize 20 % z konečné ceny + DPH. Základ provize zaokrouhlujeme na celé Kč.',action);
-      const finalPrice=()=>discount?Math.round(Number(price.value)*.9):Number(price.value);
+      const finalPrice=()=>discount?Math.max(minimum,Math.round(Number(price.value)*.9)):Number(price.value);
       function feePreview(){return 'Zákazník zaplatí '+money(finalPrice())+' · '+feeInfo(Math.round(finalPrice()/5));}
-      price.addEventListener('input',()=>{preview.textContent=price.value&&price.checkValidity()?feePreview():'Zadejte platnou cenu.'});
+      price.addEventListener('input',()=>{preview.textContent=price.value&&price.checkValidity()?feePreview():minimum?'Minimální cena je '+money(minimum)+'.':'Zadejte platnou cenu.'});
       button(action,'Vytvořit zakázku',async()=>{if(!price.value||!price.checkValidity())throw Error('Vyplňte dohodnutou cenu.');if(!confirm(feePreview()+' · Vytvořit zakázku?'))return;await api('jobs/create',{id:row.id,previous_status:state,price_czk:Number(price.value),commission:'standard20',confirmed_total:finalPrice()});await show('jobs');});
      }else el('small','Uzavřenou poptávku nejdřív znovu otevřete změnou stavu.',controls);
     }
@@ -413,6 +415,3 @@ export const STAFF_JS=String.raw`(function browserApp(){
  }catch(e){status.textContent=e.message;root.replaceChildren();}}
  start();
 })();`;
-
-
-

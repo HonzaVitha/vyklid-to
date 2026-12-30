@@ -698,6 +698,23 @@ test('TEST: both services – 0/1/10/11, invalid image, oversize, consent, no au
   t.mock.restoreAll();
  }
 });
+test('TEST moving voucher minimum, confirmed amount and commission, separate clearance',async t=>{
+ const {portal}=await import('./portal.mjs');
+ const db=database(),env=environment(db);t.after(()=>db.sql.close());
+ for(const [service,price,total] of [['moving',2500,2500],['moving',2700,2500],['moving',2778,2500],['moving',2779,2501],['moving',5000,4500],['flat',2500,2250]]){
+  const id='TEST-floor-'+service+price;
+  db.sql.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,timing,spam_state) VALUES (?,?,?,'37901',?,2500,5000,'TEST','TEST zákazník','+420000000000','specific','clear')").run(id,id,service,JSON.stringify({voucher:{percent:10}}));
+  const call=(value,confirmed)=>portal(new Request('https://preprod.example/api/portal/jobs/create',{method:'POST',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},body:JSON.stringify({id,price_czk:value,commission:'standard20',confirmed_total:confirmed})}),env,{role:'admin',subject:'TEST-admin'});
+  if(service==='moving'&&price===2500){
+   assert.equal((await call(2499,2500)).status,400);
+   assert.equal((await call(2500,2250)).status,409);
+  }
+  assert.equal((await call(price,total)).status,201);
+  const job=db.sql.prepare('SELECT price_czk,fee_czk FROM partner_jobs WHERE inquiry_id=?').get(id);
+  assert.deepEqual([job.price_czk,job.fee_czk],[total,Math.round(total/5)]);
+ }
+ assert.equal(db.sql.prepare('SELECT count(*) n FROM commission_invoices').get().n,0);
+});
 test('TEST standard commission uses agreed total after a single voucher, without creating any invoice',async t=>{
  const {portal}=await import('./portal.mjs');
  const db=database(),env=environment(db);t.after(()=>db.sql.close());

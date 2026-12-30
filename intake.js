@@ -1,7 +1,7 @@
 import {addresses,stopNote} from "./address-book.js";
 import {initDiscount} from './lead-discount.js';
 import {translate as t,language,numberLocale} from './i18n.js';
-import {driveMinutes,vehiclePlan,estimate,getPriceList,watchPricing,refreshPricing} from './pricing.js';
+import {voucherPrice,driveMinutes,vehiclePlan,estimate,getPriceList,watchPricing,refreshPricing} from './pricing.js';
 import {emitEvent as event,emitDetailedEvent,analyticsConsent} from './consent.js';
 import {photoPicker,photoEstimateTools,routeTools} from './intake-extras.js';
 import {verificationFailure,verificationOptions} from './turnstile-ui.js';
@@ -193,6 +193,14 @@ if(moving){
    quoteValid=false;result.textContent=t('Zkontrolujte rozsah a přístup do obou míst. Odhad nyní nelze vypočítat.');updateSend();return false;
   }
   quoteValid=true;result.textContent=t('Orientační cena: ')+quote.min_czk.toLocaleString(numberLocale)+'–'+quote.max_czk.toLocaleString(numberLocale)+t(' Kč')+(quote.transport_excluded?t(' bez dopravy (vzdálenost upřesníme)'):'')+t('. Konečnou nabídku včetně daní a dalších služeb potvrdíme individuálně.');
+  if(config?.vouchers_enabled===true&&!quote.transport_excluded){
+   const minimum=list.config.moving.minimum;
+   const low=voucherPrice(quote.min_czk,minimum),high=voucherPrice(quote.max_czk,minimum);
+   const preview=document.createElement('small');preview.id='moving-voucher-estimate';
+   preview.style.display='block';
+   preview.textContent=(language==='en'?'With a valid 10% voucher, approx. ':'S platným 10% poukazem orientačně ')+low.toLocaleString(numberLocale)+(low===high?'':'–'+high.toLocaleString(numberLocale))+t(' Kč')+'. Minimum '+minimum.toLocaleString(numberLocale)+t(' Kč')+'.';
+   result.append(preview);
+  }
   const actions=document.createElement('div');actions.className='moving-share-actions';
   const copy=document.createElement('button');copy.type='button';copy.className='cta';copy.textContent=t('Zkopírovat odkaz');
   const email=document.createElement('a');email.className='cta moving-share-secondary';email.href='mailto:?subject='+encodeURIComponent(t('Orientační kalkulace – Zvládnem.to'))+'&body='+encodeURIComponent(t('Posílám odkaz na orientační kalkulaci stěhování:')+' '+movingShareUrl()+'\n\n'+t('Odhad je nezávazný. Přesné adresy a kontaktní údaje odkaz neobsahuje.'));
@@ -324,7 +332,7 @@ async function initialize(){
   recovery.hidden=true;status(t('Poptávku odešleme bezpečně k individuálnímu potvrzení ceny a termínu.'));updateSend();
   // A visitor can open/calculate the enquiry while health/script loading is still underway.
   if(!moving&&form.style.display==='block')ensureWidget();
-  if(moving)onConfigReady();
+  if(moving)onPricingReady();
  }catch{
   config=null;proofReady=false;updateSend();
   status(t('Online odesílání je nyní nedostupné. Vyplněné údaje ponechte na stránce a zkuste znovu načíst připojení.'),'error');
@@ -410,5 +418,3 @@ if(moving)send.addEventListener('click',submit);else form.addEventListener('subm
 initialize();
 watchPricing(()=>{onPricingReady();updateSend();});
 onPricingReady();
-
-

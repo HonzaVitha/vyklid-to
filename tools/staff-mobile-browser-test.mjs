@@ -15,8 +15,9 @@ async function checkOverflow(page,context){
  const dimensions=await page.evaluate(()=>({body:document.body.scrollWidth,doc:document.documentElement.scrollWidth,viewport:innerWidth}));
  assert.ok(dimensions.body<=dimensions.viewport+1&&dimensions.doc<=dimensions.viewport+1,context+' overflow '+JSON.stringify(dimensions));
 }
-async function fixture(page,role){
+async function fixture(page,role,voucher=false){
  const requests=[],errors=[];let currentInquiry={...inquiry},currentJob={...job};
+ if(voucher)currentInquiry.scope_json=JSON.stringify({...JSON.parse(inquiry.scope_json),voucher:{percent:10}});
  page.on('dialog',d=>d.accept());
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{
@@ -28,7 +29,7 @@ async function fixture(page,role){
   if(path==='inquiries/status')currentInquiry={...currentInquiry,status:req.postDataJSON().status};
   if(path==='jobs/progress'){const action=req.postDataJSON().action;currentJob={...currentJob,revision:currentJob.revision+1,status:action==='accept'?'assigned':action==='complete'?'confirm':'archive',partner_id:'test-partner',partner_name:'TEST dodavatel',open_offers_json:'[]'};}
   if(path==='jobs/confirm')currentJob={...currentJob,status:'done',revision:currentJob.revision+1};
-  const responses={me:{role},partners:{partners:[partner]},inquiries:{inquiries:[currentInquiry,other]},review:{inquiries:[{...inquiry,spam_reasons:'TEST'}]},jobs:{jobs:[currentJob]},invoices:{invoices:[{job_id:'TEST job',fee_czk:500,status:'draft',invoice_number:null}]},operations,'marketing/contacts/search':contacts,'marketing/campaigns':{campaigns:[],sending_enabled:false},'jobs/create':{id:'TEST-created'},'inquiries/status':{ok:true},'jobs/progress':{ok:true},'jobs/confirm':{ok:true}};
+  const responses={me:{role},partners:{partners:[partner]},inquiries:{moving_minimum:2500,inquiries:[currentInquiry,other]},review:{inquiries:[{...inquiry,spam_reasons:'TEST'}]},jobs:{jobs:[currentJob]},invoices:{invoices:[{job_id:'TEST job',fee_czk:500,status:'draft',invoice_number:null}]},operations,'marketing/contacts/search':contacts,'marketing/campaigns':{campaigns:[],sending_enabled:false},'jobs/create':{id:'TEST-created'},'inquiries/status':{ok:true},'jobs/progress':{ok:true},'jobs/confirm':{ok:true}};
   assert.ok(path in responses,'Unexpected path '+path);
   return route.fulfill({contentType:'application/json',body:JSON.stringify(responses[path])});
  });
@@ -39,7 +40,8 @@ async function fixture(page,role){
 try{
  for(const width of [320,360,390,412,768,1280]){
   const page=await browser.newPage({viewport:{width,height:860},isMobile:width<=700,hasTouch:width<=700});
-  const {requests,errors}=await fixture(page,'admin');
+  const voucher=width===360||width===1280;
+  const {requests,errors}=await fixture(page,'admin',voucher);
   const mobile=width<=700;
   await checkOverflow(page,'initial '+width);
   assert.equal(await page.locator('.record-card').count(),2);
@@ -86,7 +88,8 @@ try{
   await page.getByText('Zadat dohodnutou cenu',{exact:true}).first().click();
   await page.locator('.record-row-toggle').nth(1).click();
   await page.getByText('Zadat dohodnutou cenu',{exact:true}).nth(1).click();
-  assert.ok(await page.getByText('Platný poukaz:',{exact:false}).isVisible());
+  assert.ok(await page.locator('.record-card').nth(1).getByText('Platný poukaz:',{exact:false}).isVisible());
+  assert.equal(await page.getByText('Platný poukaz:',{exact:false}).count(),voucher?2:1);
   assert.equal(await page.getByRole('button',{name:'Vytvořit zakázku',exact:true}).count(),2);
   await checkOverflow(page,'open forms '+width);
   async function section(id,txt){
@@ -132,11 +135,16 @@ try{
   await page.locator('.record-row-toggle').first().click();
   await page.getByText('Zadat dohodnutou cenu',{exact:true}).first().click();
   const first=page.locator('.record-card').first();
+  if(voucher){
+   await first.getByLabel('Běžná dohodnutá cena před slevou (Kč)',{exact:true}).fill('2600');
+   assert.match((await first.innerText()).replace(/\s/g,''),/Zákazníkzaplatí2500Kč·ProvizebezDPH500Kč·DPH21%105Kč·včetněDPH605Kč/);
+  }else{
   await first.getByLabel('Dohodnutá cena (Kč)',{exact:true}).fill('5000');
   assert.match((await first.innerText()).replace(/\s/g,''),/ProvizebezDPH1000Kč·DPH21%210Kč·včetněDPH1210Kč/);
+  }
   await first.getByRole('button',{name:'Vytvořit zakázku',exact:true}).click();
   await page.getByText('Operace potvrzena.').waitFor();
-  assert.deepEqual(requests.find(x=>x.path==='jobs/create')?.data,{id:inquiry.id,previous_status:'contacted',price_czk:5000,commission:'standard20',confirmed_total:5000});
+  assert.deepEqual(requests.find(x=>x.path==='jobs/create')?.data,{id:inquiry.id,previous_status:'contacted',price_czk:voucher?2600:5000,commission:'standard20',confirmed_total:voucher?2500:5000});
   assert.deepEqual(errors,[]);
   console.log('TEST viewport '+width+'px: nav, records, detail, quote, contacts, operations, campaigns, review, jobs OK');
   await page.close();
