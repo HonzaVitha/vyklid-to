@@ -57,16 +57,20 @@ export function eventPayload(name,service,id,choice,config=CONFIG){
  // No URLs, contact details, note, session, event or customer identifiers are transmitted.
  return {event:name,service,analytics_consent:true,analytics_policy:policy(config)};
 }
-// GA4 is opt-in on public production pages only. Scope cookies to each origin,
-// like the preference itself. Never use raw URLs, titles, form fields or IDs.
-const GA='G-17BKD2PP49', GA_SCOPE='zvladnem-ga4-v2-cost';
+// Share only the decision. GA identifiers remain scoped to each host.
+const GA='G-17BKD2PP49', SHARED='__Secure-zv-choice-v2', QA_KEY='zvladnem-choice-qa-v2';
 let started=false,expiry;
+function customerSite(){
+ return location.protocol==='https:'&&['zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to'].includes(location.hostname);
+}
 function publicPage(){
- return location.protocol==='https:'&&['zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to'].includes(location.hostname)
- && /^\/(?:en\/)?(?:(?:index|home|stehovani|vyklizeni|lokality|jak-to-funguje|odvoz)(?:\.html)?\/?|lokalni\/(?:stehovani|vyklizeni)\/[a-z0-9-]+(?:\.html)?\/?)?$/.test(location.pathname);
+ return customerSite() && /^\/(?:en\/)?(?:(?:index|home|stehovani|vyklizeni|lokality|jak-to-funguje|odvoz)(?:\.html)?\/?|lokalni\/(?:stehovani|vyklizeni)\/[a-z0-9-]+(?:\.html)?\/?)?$/.test(location.pathname);
+}
+function sharedPage(){
+ return publicPage()||(customerSite()&&/^\/(?:en\/)?privacy(?:\.html)?\/?$/.test(location.pathname));
 }
 function stopGoogle(){
- if(!publicPage())return;
+ if(!sharedPage())return;
  window['ga-disable-'+GA]=true;
  clearTimeout(expiry);
  // Expire host-only and Domain cookies (distinct even for the same host).
@@ -86,9 +90,11 @@ function stopGoogle(){
  if(started){setTimeout(clear,100);setTimeout(clear,600);}
 }
 function syncGoogle(){
+ if(!sharedPage())return;
+ const choice=loadChoice();
+ if(!choice?.analytics||analyticsDimensions().analytics_mode!=='live'){stopGoogle();return;}
  if(!publicPage())return;
- if(!loadChoice()?.analytics||analyticsDimensions().analytics_mode!=='live'){stopGoogle();return;}
- const remaining=JSON.parse(localStorage.getItem(KEY)).at+MAX_AGE-Date.now();
+ const remaining=choice.at+MAX_AGE-Date.now();
  clearTimeout(expiry);expiry=setTimeout(syncGoogle,Math.max(1,Math.min(remaining,86400000)));
  window['ga-disable-'+GA]=false;
 }
@@ -178,17 +184,49 @@ export function confirmedLead(result,payload){
  if(new URLSearchParams(location.search).get('ga_test')==='1'||result?.new_inquiry!==true||result.review_pending!==false||/\b(?:test|reg)\d*\b/i.test([payload.name,payload.note,payload.email].join(' ')))return;
  measure('generate_lead',pageService());
 }
-function loadChoice(){try{
- const raw=localStorage.getItem(KEY),choice=readChoice(raw,active);
- if(choice?.analytics&&publicPage()&&JSON.parse(raw).scope!==GA_SCOPE)return null;
- return choice;}catch{return null;}}
-function persistChoice(choice){try{localStorage.setItem(KEY,JSON.stringify({...JSON.parse(serializeChoice(choice,active)),scope:publicPage()?GA_SCOPE:'internal'}));return true;}catch{return false;}}
+function qaMode(){
+ const qa=new URLSearchParams(location.search).get('qa')==='1';
+ try{
+  if(qa)sessionStorage.setItem('zvladnem-analytics-qa','1');
+  return qa||sessionStorage.getItem('zvladnem-analytics-qa')==='1';
+ }catch{return qa;}
+}
+function rawChoice(){
+ // No positive localStorage fallback on production, even for an old grant.
+ if(!sharedPage())return customerSite()?null:localStorage.getItem(KEY);
+ if(qaMode())return sessionStorage.getItem(QA_KEY);
+ const values=document.cookie.split(';').map(c=>c.trim()).filter(c=>c.startsWith(SHARED+'='));
+ if(values.length!==1)return null;
+ return decodeURIComponent(values[0].slice(SHARED.length+1));
+}
+function loadChoice(){
+ try{
+  const raw=rawChoice(),choice=readChoice(raw,active);
+  if(choice?.analytics&&sharedPage()&&JSON.parse(raw).scope!=='cost-v1')return null;
+  return choice?{...choice,at:JSON.parse(raw).at}:null;
+ }catch{return null;}
+}
+function persistChoice(choice){
+ try{
+  const raw=JSON.stringify({...JSON.parse(serializeChoice(choice,active)),scope:'cost-v1'});
+  if(!sharedPage()){
+   if(customerSite())return false;
+   localStorage.setItem(KEY,raw);
+  }else if(qaMode())sessionStorage.setItem(QA_KEY,raw);
+  else{
+   document.cookie=SHARED+'='+encodeURIComponent(raw)+'; Domain=zvladnem.to; Path=/; Max-Age='+MAX_AGE/1000+'; Secure; SameSite=Lax';
+  }
+  return rawChoice()===raw;
+ }catch{return false;}
+}
+function clearSource(){
+ try{sessionStorage.removeItem(sourceKey);sessionStorage.removeItem('vyresime-source-v2');}catch{}
+}
 const south=new Set(['ceske-budejovice','tabor','pisek','strakonice','jindrichuv-hradec','cesky-krumlov','prachatice','trebon','milevsko','tyn-nad-vltavou','kaplice','vodnany','vimperk','sezimovo-usti','dacice','sobeslav','blatna','veseli-nad-luznici','hluboka-nad-vltavou','trhove-sviny']);
 export const regionCategory=locality=>locality?(/^praha(?:-|$)/.test(locality)?'prague':south.has(locality)?'south_bohemia':'other'):'unknown';
 function analyticsDimensions(){
  const path=location.pathname.replace(/\.html$/,'').split('/'),locality=document.querySelector('select[name=locality],#locality')?.value||(path.includes('lokalni')?path.at(-1):'');
- let qa=new URLSearchParams(location.search).get('qa')==='1';
- try{if(qa)sessionStorage.setItem('zvladnem-analytics-qa','1');qa=qa||sessionStorage.getItem('zvladnem-analytics-qa')==='1';}catch{}
+ const qa=qaMode();
  return {analytics_region:regionCategory(locality),analytics_screen:matchMedia('(max-width: 767px)').matches?'narrow':'wide',analytics_mode:qa?'qa':'live'};
 }
 export function costConsent(){
@@ -268,10 +306,10 @@ function init(){
  let prompt=null,pageCounted=false;
  function countPage(){if(!pageCounted&&analyticsConsent().analytics_consent){pageCounted=true;emitEvent('page_view',pageService());}}
  function apply(choice){
-  if(!choice.analytics)try{sessionStorage.removeItem(sourceKey);sessionStorage.removeItem('vyresime-source-v2');sessionStorage.removeItem('zvladnem-analytics-qa')}catch{}
+  if(!choice.analytics){stopGoogle();clearSource();}
   if(!persistChoice(choice)){
    // Fail closed on storage errors. Nothing is transmitted without a currently readable grant.
-   active=CONFIG;stopGoogle();if(prompt)prompt.remove();message.textContent=t('Volbu nelze uložit. Měření zůstává vypnuté.','The choice could not be saved. Measurement remains disabled.');return;
+   active=CONFIG;stopGoogle();if(prompt)prompt.remove();refresh();if(!dialog.open)dialog.showModal();message.textContent=t('Volbu nelze uložit. Měření zůstává vypnuté.','The choice could not be saved. Measurement remains disabled.');return;
   }
   prompt?.remove();dialog.close();syncGoogle();countPage();
  }
@@ -280,26 +318,49 @@ function init(){
  const save=button(t('Uložit výběr','Save choices'),()=>apply({analytics:box.checked,marketing:false}));
  controls.addEventListener('submit',e=>e.preventDefault());
  dialog.append(close,heading,description,essential,controls,marketing,message,buttons);document.body.append(dialog);
- const gaInfo=t('S vaším souhlasem měříme návštěvy a průchod kalkulací interně a pomocí Google Analytics 4 (cookies až 180 dní). Zdroj návštěvy propojíme interně s poptávkou, zakázkou a provizí pro vyhodnocení reklamy. Reklamní sledování je vypnuté.','With your consent we measure visits and calculator use internally and with Google Analytics 4 (cookies up to 180 days). We link the traffic source to your inquiry, job and commission internally to measure ad performance. Ad tracking is off.');
+ const gaInfo=t('Můžeme měřit návštěvy a kalkulace interně a v Google Analytics 4? Zdroj návštěvy interně propojíme s poptávkou, zakázkou a provizí pro vyhodnocení reklamy. Volba platí pro Zvládnem.to i obě služby až 180 dní.','May we measure visits and calculator use internally and with Google Analytics 4? For ad reporting we link the traffic source to your inquiry, job and commission internally. Your choice covers Zvládnem.to and both services for up to 180 days.');
  function refresh(){
   box.disabled=!active.analytics;box.checked=loadChoice()?.analytics===true;save.hidden=!active.analytics;
   caption.textContent=active.analytics&&detailed(active)?t('Povolit nepovinné souhrnné měření návštěvnosti.','Allow optional aggregate visitor measurement.'):active.analytics?t('Povolit nepovinné souhrnné měření návštěvnosti.','Allow optional aggregate visitor measurement.'):t('Analytika – momentálně vypnutá','Analytics – currently disabled');
-  if(active.analytics&&publicPage())caption.textContent=t('Povolit analytiku včetně Google Analytics 4','Allow analytics including Google Analytics 4');
-  description.textContent=active.analytics&&publicPage()?gaInfo:active.analytics&&detailed(active)?t('Měříme jen souhrnné návštěvy. Reklamní sledování je vypnuté.','We measure aggregate visits only. Advertising tracking is off.'):active.analytics?t('Měříme jen souhrnné návštěvy. Reklamní sledování je vypnuté.','We measure aggregate visits only. Advertising tracking is off.'):t('Nezbytné úložiště slouží k bezpečnému fungování formuláře a zapamatování této volby. Nepovinné měření nyní není aktivní.','Essential storage supports secure forms and remembers this setting. Optional measurement is not currently active.');
+  if(active.analytics&&sharedPage())caption.textContent=t('Povolit analytiku včetně Google Analytics 4','Allow analytics including Google Analytics 4');
+  description.textContent=active.analytics&&sharedPage()?gaInfo:active.analytics&&detailed(active)?t('Měříme jen souhrnné návštěvy. Reklamní sledování je vypnuté.','We measure aggregate visits only. Advertising tracking is off.'):active.analytics?t('Měříme jen souhrnné návštěvy. Reklamní sledování je vypnuté.','We measure aggregate visits only. Advertising tracking is off.'):t('Nezbytné úložiště slouží k bezpečnému fungování formuláře a zapamatování této volby. Nepovinné měření nyní není aktivní.','Essential storage supports secure forms and remembers this setting. Optional measurement is not currently active.');
  }
  function open(){refresh();message.textContent='';if(!dialog.open)dialog.showModal();}
  for(const trigger of document.querySelectorAll('[data-privacy-settings]'))trigger.addEventListener('click',open);
- window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null){refresh();syncGoogle();if(loadChoice())prompt?.remove();countPage();}});
+ let ready=false;
+ function reconcile(){
+  if(!ready)return;
+  if(!loadChoice()?.analytics)clearSource();
+  refresh();syncGoogle();
+  if(loadChoice())prompt?.remove();
+  countPage();
+ }
+ if(sharedPage()){
+  try{localStorage.removeItem(KEY);}catch{}
+  // Cookie changes also reach already open sibling hosts. Recheck on resume
+  // and poll where Cookie Store change events are unavailable.
+  if(window.cookieStore)window.cookieStore.addEventListener('change',e=>{
+   if([...e.changed,...e.deleted].some(c=>c.name===SHARED))reconcile();
+  });
+  else{
+   let last=null;
+   setInterval(()=>{const choice=loadChoice(),next=choice?choice.at+':'+choice.analytics:null;
+    if(next!==last){last=next;reconcile();}
+   },1000);
+  }
+  window.addEventListener('pageshow',reconcile);
+  document.addEventListener('visibilitychange',reconcile);
+ }else window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)reconcile();});
  refresh();
  fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(6000)}).then(r=>r.ok?r.json():null).then(cfg=>{
   if(cfg?.analytics_enabled===true&&[POLICY_VERSION,DETAILED_POLICY].includes(cfg.analytics_policy)){active={analytics:true,marketing:false,policy:cfg.analytics_policy};if(detailed(active))observeBehavior();refresh();}
-  syncGoogle();if(loadChoice()){countPage();return;}
+  ready=true;syncGoogle();if(loadChoice()){countPage();return;}
   prompt=document.createElement('aside');prompt.className='privacy-prompt';
-  const text=document.createElement('p');text.textContent=active.analytics&&publicPage()?gaInfo:t('Nezbytné úložiště je vždy aktivní. Povolíte nepovinné souhrnné měření návštěvnosti?','Essential storage is always active. Allow optional aggregate visitor measurement?');
+  const text=document.createElement('p');text.textContent=active.analytics&&sharedPage()?gaInfo:t('Nezbytné úložiště je vždy aktivní. Povolíte nepovinné souhrnné měření návštěvnosti?','Essential storage is always active. Allow optional aggregate visitor measurement?');
   const accept=document.createElement('button');accept.type='button';accept.className='privacy-accept';accept.textContent=t('Přijmout vše','Accept all');accept.addEventListener('click',()=>apply({analytics:active.analytics,marketing:false}));
   const reject=document.createElement('button');reject.type='button';reject.textContent=t('Pouze nezbytné','Essential only');reject.addEventListener('click',()=>{apply(denied());});
   const settings=document.createElement('button');settings.type='button';settings.textContent=t('Nastavení','Settings');settings.addEventListener('click',open);
-  const info=document.createElement("a");info.href="/privacy.html";info.textContent=t("Podrobnosti","Details");text.append(" ",info);
+  const info=document.createElement("a");info.href=en?"/en/privacy.html":"/privacy.html";info.textContent=t("Podrobnosti","Details");text.append(" ",info);
   prompt.append(text,accept,reject,settings);document.body.append(prompt);
  }).catch(()=>{});
 }

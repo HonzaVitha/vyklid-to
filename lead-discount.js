@@ -8,7 +8,8 @@ export function initDiscount({moving,form,live,send}){
  const service=moving?'moving':'clearance',privacy=en?'/en/privacy.html':'/privacy.html';
  const code=node('input','',{id:'voucher-code',name:'voucher_code',type:'text',maxlength:'70',autocomplete:'off',spellcheck:'false'});
  const label=node('label',tr('Slevový kód (nepovinný)','Voucher code (optional)'));label.append(code);
- const hint=node('small',tr('Platný poukaz odečteme ze skutečné dohodnuté ceny.','A valid voucher is deducted from the ordinary agreed price.'));
+ const hint=node('small',tr('Nejdřív otevřete odkaz z e-mailu a klikněte na „Potvrdit poukaz“. V poptávce použijte stejný e-mail.','First open the link in your email and click “Confirm voucher”. Use the same email address for your enquiry.'),{id:'voucher-hint'});
+ code.setAttribute('aria-describedby',hint.id);
  label.append(hint);
  const emailField=form.querySelector('input[type=email]');
  emailField.closest('label').after(label);
@@ -65,7 +66,7 @@ export function initDiscount({moving,form,live,send}){
    if(!session)throw Error();
    await new Promise(resolve=>setTimeout(resolve,Math.max(0,2200-(Date.now()-session.at))));
    await post('/api/voucher/request',{email:email.value,service,language,source,privacy_ack:ack.checked,marketing_consent:consent.checked,website:hp.value,guard_token:session.token,qa:new URLSearchParams(location.search).get('qa')==='1'});
-   requested=true;status.textContent=tr('Pokud je adresa způsobilá, poukaz odešleme. Zkontrolujte schránku i spam. Kód využijete v poptávce.','If your address is eligible, we will send your voucher. Check your inbox and spam folder. Use the code in your enquiry.');
+   requested=true;status.textContent=tr('Pokud je adresa způsobilá, poukaz odešleme. Zkontrolujte i spam. Otevřete odkaz z e-mailu a klikněte na „Potvrdit poukaz“.','If your address is eligible, we will send your voucher. Check your spam folder too. Open the link in the email and click “Confirm voucher”.');
    close.textContent=tr('Zavřít','Close');
   }catch{status.textContent=tr('Nepodařilo se potvrdit odeslání. Zkuste to později.','We could not confirm submission. Please try again later.');loadSession();}
   finally{busy=false;submit.disabled=requested;}
@@ -73,15 +74,21 @@ export function initDiscount({moving,form,live,send}){
  // Possession of the emailed code is the proof; do not activate it on a GET or auto-click.
  const fromMail=location.hash.match(/^#voucher=(ZV-[0-9a-f]{32}-[0-9a-f]{32})$/i);
  if(fromMail){
-  code.value='DEKUJEME10';history.replaceState(null,'',location.pathname+location.search);
+  history.replaceState(null,'',location.pathname+location.search);
 
-  const panel=node('section','',{class:'voucher-confirm'});
-  panel.append(node('h3',tr('Váš poukaz na 10 %','Your 10% voucher')));
+  const panel=node('section','',{class:'voucher-confirm',tabindex:'-1','aria-labelledby':'voucher-confirm-title'});
+  panel.append(node('h3',tr('Váš poukaz na 10 %','Your 10% voucher'),{id:'voucher-confirm-title'}),
+   node('p',tr('Po potvrzení vyplníme kód za vás. Zadejte stejný e-mail jako při žádosti o slevu.','Confirm to fill in the code automatically. Use the email address you requested the voucher with.')));
   const [confirmLabel,confirmMarketing]=checkbox(tr('Potvrzuji, že chci obchodní sdělení, pokud jsem si je vyžádal/a.','I confirm marketing emails if I requested them.'));
   const confirm=node('button',tr('Potvrdit poukaz','Confirm voucher'),{type:'button',class:'cta'}),revoke=node('button',tr('Odvolat marketingový souhlas','Withdraw marketing consent'),{type:'button',class:'extras-button'}),notice=node('p','',{role:'status'});
-  const action=async(path)=>{confirm.disabled=revoke.disabled=true;try{const r=await post(path,{code:fromMail[1],service,marketing_confirm:confirmMarketing.checked});notice.textContent=r.revoked?tr('Marketingový souhlas odvolán. Poukaz zůstává platný podle podmínek.','Marketing consent withdrawn. Voucher remains subject to its terms.'):tr('Poukaz potvrzen. Zadejte stejný e-mail v poptávce. Platnost do ','Voucher confirmed. Use the same email for your enquiry. Expires ')+new Date(r.expires_at).toLocaleString(en?'en-GB':'cs-CZ',{timeZone:'Europe/Prague'});}catch{notice.textContent=tr('Poukaz nelze potvrdit. Zkontrolujte platnost nebo kontaktujte nás.','Voucher could not be confirmed. Check expiry or contact us.');}finally{confirm.disabled=revoke.disabled=false;}};
+  const action=async(path)=>{confirm.disabled=revoke.disabled=true;try{const r=await post(path,{code:fromMail[1],service,marketing_confirm:confirmMarketing.checked});if(!r.revoked&&r.expires_at)code.value='DEKUJEME10';notice.textContent=r.revoked?tr('Marketingový souhlas odvolán. Poukaz zůstává platný podle podmínek.','Marketing consent withdrawn. Voucher remains subject to its terms.'):tr('Poukaz potvrzen. Zadejte stejný e-mail v poptávce. Platnost do ','Voucher confirmed. Use the same email for your enquiry. Expires ')+new Date(r.expires_at).toLocaleString(en?'en-GB':'cs-CZ',{timeZone:'Europe/Prague'});}catch{notice.textContent=tr('Poukaz nelze potvrdit. Zkontrolujte platnost nebo kontaktujte nás.','Voucher could not be confirmed. Check expiry or contact us.');}finally{confirm.disabled=revoke.disabled=false;}};
   confirm.addEventListener('click',()=>action('/api/voucher/confirm'));revoke.addEventListener('click',()=>action('/api/voucher/revoke'));
-  panel.append(confirmLabel,confirm,revoke,notice);button.after(panel);
+  panel.append(confirmLabel,confirm,notice,revoke);
+  // Keep the action visible even before the customer opens the contact step.
+  const calculator=document.getElementById(moving?'rozsah':'kalkulace')||form;
+  calculator.before(panel);
+  panel.scrollIntoView({block:'center'});
+  if(!document.querySelector('dialog[open]'))panel.focus({preventScroll:true});
  }
  // Only an explicit click may interrupt the form.
  return code;

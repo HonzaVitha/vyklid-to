@@ -150,3 +150,14 @@ test('brand migration keeps customer navigation and locale on public and preview
   assert.doesNotMatch(cs+en,/Vyřešíme\.to|vyresime\.to/);
  }
 });
+
+test('price list errors and example fallback respect the selected language',()=>{
+ for(const [cs,en] of [
+  ['Ceník se načítá nebo není dostupný.','The price list is loading or unavailable.'],
+  ['Cenu nelze vypočítat.','Unable to calculate the price.'],
+  ['Cena na dotaz','Price on request']
+ ]){
+  assert.equal(translate(cs,'en'),en);
+  assert.equal(translate(cs,'cs'),cs);
+ }
+});

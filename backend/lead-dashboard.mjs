@@ -1,3 +1,4 @@
+import {liveInvoiceSQL} from './partner-profiles.mjs';
 import {pragueDay} from './metrics.mjs';
 import {CONSENT_VERSION} from './lead-campaigns.mjs';
 import {eligibleMarketingSQL,marketingReady} from './lead-marketing.mjs';
@@ -41,7 +42,7 @@ const cohort=`WITH lead_rows AS (
  FROM lead_email_contacts l LEFT JOIN lead_voucher_outbox v ON v.lead_id=l.id
  LEFT JOIN lead_email_suppressions s ON s.email=l.email
  LEFT JOIN inquiries i ON i.id=l.voucher_inquiry_id AND (${realInquiry('i')})
- LEFT JOIN partner_jobs j ON j.inquiry_id=i.id LEFT JOIN commission_invoices c ON c.job_id=j.id
+ LEFT JOIN partner_jobs j ON j.inquiry_id=i.id LEFT JOIN commission_invoices c ON c.job_id=j.id AND ${liveInvoiceSQL}
  WHERE l.is_test=0 AND l.review_state<>'rejected' AND julianday(l.created_at)>=julianday(?) AND julianday(l.created_at)<julianday(?) AND (?='all' OR l.service=?)
  )`;
 const metrics=['voucher_sent','verified','consent','eligible','suppressed','expired','delivery_review','inquiry_match','voucher_used','voucher_review','job','completed','commission','paid','followups','followup_review'];

@@ -1,3 +1,4 @@
+import {livePartnerSQL,liveInvoiceSQL} from './partner-profiles.mjs';
 import {sourceCategory,pragueDay,metricsReady} from './metrics.mjs';
 export const BEHAVIOR_POLICY='2026-12-29-first-party-v3';
 export const behaviorReady=env=>metricsReady(env)&&env.METRICS_DETAIL_ENABLED==='true';
@@ -47,12 +48,20 @@ export function summarize(rows,window){
 // Date intervals use explicit Prague-local midnight converted to UTC; even across DST.
 function midnightUtc(day){const target=Date.parse(day+'T00:00:00Z');const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});let m=target;for(let i=0;i<2;i++){const local=fmt.format(new Date(m)).replace(' ','T')+'Z';m+=target-Date.parse(local);}return new Date(m).toISOString().slice(0,19).replace('T',' ');}
 const mark=field=>"(' '||upper(replace(replace(replace(coalesce(i."+field+",''),'-',' '),'–',' '),':',' '))||' ')";
-const noTest="NOT ("+['name','note'].flatMap(field=>['TEST','REG'].map(word=>mark(field)+" LIKE '% "+word+" %'")).join(' OR ')+")";
+export const noTest="NOT ("+['name','note'].flatMap(field=>['TEST','REG'].map(word=>mark(field)+" LIKE '% "+word+" %'")).join(' OR ')+")";
 export async function makeReport(db,today=pragueDay()){
  const window=period(today);
  const r=await db.prepare('SELECT day,event,service,source,region,screen,mode,total FROM daily_behavior_metrics WHERE day>=? AND day<?').bind(window.previousStart,window.end).all();
  const start=midnightUtc(window.start),end=midnightUtc(window.end);
- const business=await db.prepare("SELECT (SELECT count(*) FROM inquiries i WHERE i.created_at>=? AND i.created_at<? AND i.spam_state='clear' AND "+noTest+") inquiries,(SELECT count(*) FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id WHERE j.created_at>=? AND j.created_at<? AND "+noTest+") jobs_created,(SELECT count(*) FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id WHERE EXISTS (SELECT 1 FROM job_events e WHERE e.job_id=j.id AND e.event_type='customer_confirmation_verified' AND e.created_at>=? AND e.created_at<?) AND j.status IN ('done','archive') AND "+noTest+") jobs_completed,(SELECT coalesce(sum(c.fee_czk),0) FROM commission_invoices c JOIN partner_jobs j ON j.id=c.job_id JOIN inquiries i ON i.id=j.inquiry_id WHERE EXISTS (SELECT 1 FROM job_events e WHERE e.job_id=j.id AND e.event_type='customer_confirmation_verified' AND e.created_at>=? AND e.created_at<?) AND c.status!='void' AND "+noTest+") commission_recorded").bind(start,end,start,end,start,end,start,end).first();
+ const business=await db.prepare(`SELECT
+  (SELECT count(*) FROM inquiries i WHERE i.created_at>=? AND i.created_at<? AND i.spam_state='clear' AND ${noTest}) inquiries,
+  (SELECT count(*) FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id
+   WHERE j.created_at>=? AND j.created_at<? AND ((j.partner_id IS NULL AND ${noTest}) OR ${livePartnerSQL})) jobs_created,
+  (SELECT count(*) FROM partner_jobs j WHERE EXISTS (SELECT 1 FROM job_events e WHERE e.job_id=j.id AND e.event_type='customer_confirmation_verified' AND e.created_at>=? AND e.created_at<?)
+   AND j.status IN ('done','archive') AND ${livePartnerSQL}) jobs_completed,
+  (SELECT coalesce(sum(c.fee_czk),0) FROM commission_invoices c JOIN partner_jobs j ON j.id=c.job_id
+   WHERE EXISTS (SELECT 1 FROM job_events e WHERE e.job_id=j.id AND e.event_type='customer_confirmation_verified' AND e.created_at>=? AND e.created_at<?)
+   AND c.status!='void' AND ${liveInvoiceSQL}) commission_recorded`).bind(start,end,start,end,start,end,start,end).first();
  return {...summarize(r.results||[],window),business};
 }
 // Store the previous completed week privately on the first hourly run after it ends.

@@ -30,7 +30,7 @@ export async function adResults(db,days=7,end=pragueDay(),today=pragueDay()){
  const query=`SELECT i.name,i.note,i.email,i.service,i.attribution_json,j.partner_id,j.status,
  j.price_czk,c.fee_czk,c.status AS invoice,
  EXISTS(SELECT 1 FROM lead_email_contacts l WHERE l.is_test=1 AND (l.voucher_inquiry_id=i.id OR l.email=lower(trim(i.email)))) AS test_contact
- FROM inquiries i LEFT JOIN partner_jobs j ON j.inquiry_id=i.id LEFT JOIN commission_invoices c ON c.job_id=j.id
+ FROM inquiries i LEFT JOIN partner_jobs j ON j.inquiry_id=i.id LEFT JOIN commission_invoices c ON c.job_id=j.id AND c.partner_id=j.partner_id
  WHERE i.spam_state='clear' AND julianday(i.created_at)>=julianday(?) AND julianday(i.created_at)<julianday(?)`;
  const rows=[];
  for(const service of services)for(const channel of [...ads,'other','unknown']){
@@ -40,7 +40,7 @@ export async function adResults(db,days=7,end=pragueDay(),today=pragueDay()){
  let excluded=0;
  const {results}=await db.prepare(query).bind(dates[0].start,dates.at(-1).end).all();
  for(const x of results){
-  if(x.partner_id===TEST_ID||x.test_contact||synthetic(x)){excluded++;continue}
+  if(x.partner_id===TEST_ID||/^(TEST|REG)-/i.test(x.partner_id||'')||x.test_contact||synthetic(x)){excluded++;continue}
   let source;try{source=JSON.parse(x.attribution_json)}catch{}
   const channel=source?.scope==='cost-v1'&&[...ads,'other'].includes(source.channel)?source.channel:'unknown';
   const r=rows.find(r=>r.channel===channel&&r.service===(x.service==='moving'?'moving':'clearance'));

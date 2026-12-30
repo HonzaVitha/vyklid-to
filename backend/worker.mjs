@@ -1,4 +1,5 @@
 import {attribution} from './ad-results.mjs';
+import {retainPhotos} from './photo-retention.mjs';
 import {partnerSession,loginApi} from './partner-login.mjs';
 import {partnerPage} from './partner-page.mjs';
 
@@ -6,7 +7,7 @@ import {partnerPage} from './partner-page.mjs';
 import * as generatedPages from './calculator-html.mjs';
 const {CALCULATOR_HTML,PUBLIC_BUNDLE={}}=generatedPages;
 import {activePricing} from './price-admin.mjs';
-import {publicSEO,seoControl,seoAssetRequest,seoAssetResponse} from './seo.mjs';
+import {publicSEO,seoEnabled,seoControl,seoAssetRequest,seoAssetResponse} from './seo.mjs';
 import {marketingReady,deliverMarketing,marketingUnsubscribe} from './lead-marketing.mjs';
 import {vouchersReady,voucherApi,deliverVouchers,matchVoucher,eligibleVoucher,VOUCHER_ELIGIBLE_SQL} from './lead-vouchers.mjs';
 import {portal,identity,isPortalAuthProbe} from './portal.mjs';
@@ -17,11 +18,11 @@ import {mapyReady,mapyRequest,fetchMapy} from './mapy.mjs';
 import {metricsReady,metricEvent,metricStatement,sourceMetricStatement,METRICS_POLICY} from './metrics.mjs';
 import {behaviorReady,BEHAVIOR_POLICY,behaviorEvent,behaviorStatement,storeWeeklyReport} from './behavior.mjs';
 import {clearanceBreakdown,estimate} from '../pricing.js';
-import {deliverNotifications} from './notifications.mjs';
+import {deliverNotifications,notifyReview} from './notifications.mjs';
 import {normalizePhone,postcodeError} from '../validation.js';
 import {GUARD_TTL_MS,protectionMode,guardReady,uuid,guardKey,riskReasons} from './intake-guard.mjs';
 export {estimate,deliverNotifications};
-export const PRIVACY_VERSION='2026-12-26-v4';
+export const PRIVACY_VERSION='2026-12-30-v5';
 export function serviceSubdomainPath(host,path){
  if(['zvladnem.to','www.zvladnem.to'].includes(host))return path==='/en/'||path==='/en'?'/en/home':path==='/'?'/home':path;
  if(host==='stehovani.zvladnem.to')return path==='/en/'?'/en/stehovani.html':path==='/'?'/stehovani.html':path;
@@ -105,19 +106,26 @@ export default {
    if(u.pathname==='/api/test-nabidka')return json({},410);
    if(u.pathname==='/test-nabidka'||u.pathname==='/test-nabidka.js')return Response.redirect('https://zvladnem.to/partner#login',303);
   }
-  if(u.pathname.startsWith('/api/portal/'))return portal(req,env);
+  if(u.pathname.startsWith('/api/portal/'))return portal(req,env,undefined,ctx);
   if(['/staff','/staff/','/staff.js'].includes(u.pathname)){
    const probe=await isPortalAuthProbe(req);let failure;
    if(req.method!=='GET'||!await identity(req,env,probe?stage=>{failure=stage}:undefined))return json({error:'Přihlášení vyžadováno.',...(probe&&failure?{diagnostic:failure}:{})},401);
    return new Response(u.pathname.endsWith('.js')?STAFF_JS:STAFF_HTML,{headers:{'Content-Type':u.pathname.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
   }
   if(u.pathname.startsWith('/api/marketing/unsubscribe/'))return marketingUnsubscribe(req,env);
-  if(u.pathname==='/api/pricing'){if(req.method!=='GET')return json({error:'Použijte GET.'},405,{Allow:'GET'});try{return json(await activePricing(env.DB));}catch{return json({error:'Ceník není právě dostupný.'},503);}}
+  if(u.pathname==='/api/pricing'){if(req.method!=='GET')return json({error:'Použijte GET.'},405,{Allow:'GET'});try{
+   const list=await activePricing(env.DB);
+   if(u.searchParams.get('v')==='2')return json(list);
+   // Tabs already open during rollout still use the old strict JSON schema.
+   const {volumeRate,...clearance}=list.config.clearance;
+   return json({revision:list.revision,config:{moving:list.config.moving,clearance:{...clearance,targetAfterVoucher:Number((volumeRate*.9).toFixed(2))}}});
+  }catch{return json({error:'Ceník není právě dostupný.'},503);}}
   if(u.pathname==='/api/health')return json({status:'ok',release:'preproduction-operations-1',inquiries_enabled:ready(env),intake_protection:protectionMode(env),turnstile_site_key:protectionMode(env)==='turnstile'?env.TURNSTILE_SITE_KEY||null:null,privacy_url:env.PRIVACY_URL||null,privacy_version:PRIVACY_VERSION,vouchers_enabled:vouchersReady(env),lead_campaigns_enabled:marketingReady(env),services:[...liveServices],photos_enabled:photosReady(env),max_photos:MAX_PHOTOS,manual_photo_quote_enabled:photosReady(env),photo_estimate_enabled:photoEstimateReady(env),route_enabled:mapyReady(env),analytics_enabled:metricsReady(env),analytics_policy:behaviorReady(env)?BEHAVIOR_POLICY:METRICS_POLICY});
   if(u.pathname==='/agent-info.json'){
    const catalog=await (await env.ASSETS.fetch(req)).json();
    const enabled=ready(env);
-   catalog.status=enabled?'preproduction':'preproduction_setup';
+   catalog.indexing_enabled=seoEnabled(u,seoEnv);
+   catalog.status=enabled?(catalog.indexing_enabled?'production':'preproduction'):'preproduction_setup';
    catalog.actions={...catalog.actions,live_api:true,live_booking:false,inquiry_submission:enabled,attachments:photosReady(env),manual_photo_quote:photosReady(env),photo_estimate:photoEstimateReady(env),automatic_route:mapyReady(env),first_party_metrics:metricsReady(env)};
    catalog.health_url='/api/health';
    catalog.services=catalog.services.map(service=>({...service,status:['clearance','moving'].includes(service.id)?(enabled?'inquiries_enabled':'intake_setup'):'planned'}));
@@ -215,7 +223,7 @@ export default {
    let voucher=null;
    if(x.voucher_code){
     voucher=await matchVoucher(env,x.voucher_code,data.email,data.service);
-    if(!voucher)return json({error:x.language==='en'?'Invalid voucher or email. Remove the code to continue without it.':'Neplatný poukaz nebo e-mail. Kód můžete odstranit a pokračovat bez slevy.'},400);
+    if(!voucher)return json({error:x.language==='en'?'Check the code and email address. First open the link in your voucher email and click “Confirm voucher”. Use the same address for this service, or remove the code to continue without the discount.':'Zkontrolujte kód a e-mail. Nejdřív otevřete odkaz z e-mailu a klikněte na „Potvrdit poukaz“. Pro tuto službu použijte stejný e-mail, nebo kód smažte a pokračujte bez slevy.'},400);
     data.scope.voucher={id:voucher.id,percent:10};
    }
    // Changing the UI language must not create another job or invalidate an otherwise identical retry.
@@ -284,13 +292,39 @@ export default {
     else if(x.analytics_policy===METRICS_POLICY)await env.DB.batch([metricStatement(env.DB,'generate_lead',data.service,id),sourceMetricStatement(env.DB,'generate_lead',data.service,x.analytics_source,id)]);
     }catch{console.error('aggregate_metric_failed')}
    }
-   if(ctx)ctx.waitUntil(deliverNotifications(env).catch(()=>console.error('notification_delivery_failed')));
+   if(ctx&&saved.inquiry_id===id){
+    const delivery=saved.spam_state==='review'?notifyReview(env,id):deliverNotifications(env,fetch,id);
+    ctx.waitUntil(delivery.catch(()=>console.error('notification_delivery_failed')));
+   }
    return json({accepted:true,inquiry_id:saved.inquiry_id,new_inquiry:saved.inquiry_id===id,review_pending:saved.spam_state!=='clear'},saved.inquiry_id===id?201:200);
   }catch{return json({error:'Přijetí poptávky se nepodařilo potvrdit. Zkuste odeslání znovu se stejnými údaji.'},503)}
  },
- async scheduled(_event,env,ctx){
-  // Dedicated analytics trigger must not activate unrelated legacy cleanup or mail retries.
-  if(_event?.cron==='0 * * * *'){if(marketingReady(env))ctx.waitUntil(deliverMarketing(env).catch(()=>console.error('lead_marketing_run_failed')));if(behaviorReady(env))ctx.waitUntil(storeWeeklyReport(env.DB));if(vouchersReady(env))ctx.waitUntil((async()=>{await deliverVouchers(env);await env.DB.prepare("DELETE FROM lead_email_contacts WHERE verified_at IS NULL AND voucher_inquiry_id IS NULL AND created_at<datetime('now','-30 days')").run()})());return;}
-  ctx.waitUntil((async()=>{if(!env.DB)return;await env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run();await env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run();await deliverNotifications(env);if(behaviorReady(env)&&new Date(_event?.scheduledTime??Date.now()).getUTCMinutes()===0)try{await storeWeeklyReport(env.DB)}catch{console.error('weekly_behavior_report_failed')}if(env.PHOTOS_ENABLED==='true')await env.DB.prepare("DELETE FROM inquiry_photos WHERE inquiry_id IN (SELECT id FROM inquiries WHERE created_at<datetime('now','-30 days'))").run()})());
+ async scheduled(event,env,ctx){
+  if(!env.DB)return;
+  // Production has one hourly trigger. Keep the legacy minute trigger compatible.
+  // Run independent jobs even when another service or table is unavailable.
+  const hourly=event?.cron==='0 * * * *';
+  const jobs=[];
+  function run(label,job){jobs.push(Promise.resolve().then(job).catch(()=>console.error(label)))}
+  if(env.INQUIRIES_ENABLED==='true'){
+   run('notification_delivery_failed',()=>deliverNotifications(env));
+   if(hourly)run('review_notice_failed',()=>notifyReview(env));
+   run('rate_cleanup_failed',()=>env.DB.prepare("DELETE FROM intake_rate_limits WHERE expires_at<datetime('now','-1 hour')").run());
+   run('session_cleanup_failed',()=>env.DB.prepare('DELETE FROM intake_guard_sessions WHERE expires_ms<?').bind(Date.now()).run());
+   if(hourly&&env.PORTALS_ENABLED==='true')run('partner_session_cleanup_failed',()=>env.DB.prepare('DELETE FROM partner_sessions WHERE expires<=?').bind(Math.floor(Date.now()/1000)).run());
+  }
+  // Read only. Audit old copies even when uploads stop. Removal is a separate
+  // reviewed operation, never automatically enabled by a deployment or flag.
+  if(hourly)run('photo_retention_failed',async()=>{
+   const counts=await retainPhotos(env.DB,'audit');
+   console.log('photo_retention',counts);
+  });
+  if(behaviorReady(env)&&(hourly||new Date(event?.scheduledTime??Date.now()).getUTCMinutes()===0))run('weekly_behavior_report_failed',()=>storeWeeklyReport(env.DB));
+  if(hourly&&marketingReady(env))run('lead_marketing_run_failed',()=>deliverMarketing(env));
+  if(hourly&&vouchersReady(env)){
+   run('voucher_delivery_failed',()=>deliverVouchers(env));
+   run('voucher_cleanup_failed',()=>env.DB.prepare("DELETE FROM lead_email_contacts WHERE verified_at IS NULL AND voucher_inquiry_id IS NULL AND created_at<datetime('now','-30 days')").run());
+  }
+  ctx.waitUntil(Promise.all(jobs));
  }
 };

@@ -8,23 +8,24 @@ const roomDefaults=freeze({roomHours:1,roomVolume:8,roomStairs:20,roomSmallLift:
 const haulDefaults=freeze({haulKm:10,haulMinutes:15,hours:{item:[.5,1,1,1.5],flat:[1,2,3,4,5,6],house:[2,4,6,7],cellar:[1,1.5,2,3]}});
 export const DEFAULT_PRICING=freeze({
  moving:{base:1000,hourly:1400,helperHourly:500,minimum:2500,smallCapacity:14,largeCapacity:32,smallKm:17,largeKm:25,roundTrip:2,productivity:5,minHours:2,volumes:[2,8,14,22,32,40,16],fill:[55,100,150],stairs:20,smallLift:20,largeLift:5,low:90,high:130,...roomDefaults},
- clearance:{...haulDefaults,hourly:1200,targetAfterVoucher:699,base:1000,rate:250,minimum:2000,volumes:{item:[1,2.5,4,8],flat:[7,10,15,20,26,34],house:[15,24,36,48],cellar:[3,6,12,20]},fill:[35,65,100,150,200],stairs:25,smallLift:20,largeLift:5,laborShare:50,carry:[0,10,25,50],low:90,high:125}
+ clearance:{...haulDefaults,hourly:1200,volumeRate:776.6667,base:1000,rate:250,minimum:2000,volumes:{item:[1,2.5,4,8],flat:[7,10,15,20,26,34],house:[15,24,36,48],cellar:[3,6,12,20]},fill:[35,65,100,150,200],stairs:25,smallLift:20,largeLift:5,laborShare:50,carry:[0,10,25,50],low:90,high:125}
 });
 export const DEFAULT_PRICE_LIST=freeze({revision:0,config:DEFAULT_PRICING});
 const futureRates={clean:[800,55],garden:[1200,22],green:[1200,650],rubble:[1800,2200]};
 function fail(message){throw Error(message)}
 // Strictly validate the entire submitted document; no partial or unknown keys.
 export function validatePricing(config){
- function shape(v,d){
-  if(typeof d==='number'){if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>1000000||Math.abs(v*100-Math.round(v*100))>1e-6)fail('Neplatná číselná sazba.');return;}
+ function shape(v,d,precision=100){
+  if(typeof d==='number'){if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>1000000||Math.abs(v*precision-Math.round(v*precision))>1e-6)fail('Neplatná číselná sazba.');return;}
   if(Array.isArray(d)){if(!Array.isArray(v)||v.length!==d.length)fail('Neplatná struktura ceníku.');d.forEach((item,i)=>shape(v[i],item));return;}
   if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length!==Object.keys(d).length||Object.keys(d).some(k=>!Object.hasOwn(v,k)))fail('Neplatná struktura ceníku.');
-  Object.keys(d).forEach(k=>shape(v[k],d[k]));
+  Object.keys(d).forEach(k=>shape(v[k],d[k],k==='volumeRate'?10000:100));
  }
  shape(config,DEFAULT_PRICING);
  const {moving:m,clearance:c}=config;
  const inRange=(v,a,b)=>v>=a&&v<=b;
- if(![m.base,m.hourly,m.helperHourly,m.minimum,c.hourly,c.base,c.rate,c.minimum,c.targetAfterVoucher].every(v=>inRange(v,0,100000))||![m.smallKm,m.largeKm].every(v=>inRange(v,0,1000))||m.hourly===0||c.hourly===0||c.rate===0||!inRange(m.smallCapacity,1,100)||!inRange(m.largeCapacity,m.smallCapacity,200)||!inRange(m.roundTrip,1,4)||!inRange(m.productivity,.1,100)||!inRange(m.minHours,.1,24))fail('Zkontrolujte ceny, kapacity vozů a pracovní sazby.');
+ if(![m.base,m.hourly,m.helperHourly,m.minimum,c.hourly,c.base,c.rate,c.minimum].every(v=>inRange(v,0,100000))||![m.smallKm,m.largeKm].every(v=>inRange(v,0,1000))||m.hourly===0||c.hourly===0||c.rate===0||!inRange(m.smallCapacity,1,100)||!inRange(m.largeCapacity,m.smallCapacity,200)||!inRange(m.roundTrip,1,4)||!inRange(m.productivity,.1,100)||!inRange(m.minHours,.1,24))fail('Zkontrolujte ceny, kapacity vozů a pracovní sazby.');
+ if(c.volumeRate>111111.1111)fail('Neplatný objemový tarif.');
  if(![...m.volumes,...Object.values(c.volumes).flat()].every(v=>inRange(v,.1,200))||![...m.fill,...c.fill].every(v=>inRange(v,1,500)))fail('Neplatný objem nebo zaplněnost.');
  if(![m.stairs,m.smallLift,m.largeLift,c.stairs,c.smallLift,c.largeLift,...c.carry].every(v=>inRange(v,0,500))||!inRange(c.laborShare,0,100)||![m.low,c.low].every(v=>inRange(v,1,100))||![m.high,c.high].every(v=>inRange(v,100,300)))fail('Neplatné procento nebo cenové rozpětí.');
  if(!inRange(m.roomHours,.1,24)||!inRange(m.roomVolume,.1,200)||![m.roomStairs,m.roomSmallLift,m.roomLargeLift].every(v=>inRange(v,0,500)))fail('Zkontrolujte hodiny, objem místnosti a příplatky za patro.');
@@ -38,7 +39,13 @@ export function validatePricing(config){
 export function readStoredPricing(config){
  // Historical lists used the moving crew rate for both services.
  if(config?.clearance&&!Object.hasOwn(config.clearance,'hourly'))config={...config,clearance:{...config.clearance,hourly:config.moving?.hourly}};
- if(config?.clearance&&!Object.hasOwn(config.clearance,'targetAfterVoucher'))config={...config,clearance:{...config.clearance,targetAfterVoucher:0}};
+ // Translate historical post-discount targets once on read. New lists store the
+ // ordinary public tariff, independent of whether vouchers are available.
+ if(config?.clearance&&!Object.hasOwn(config.clearance,'volumeRate')){
+  const {targetAfterVoucher=0,...clearance}=config.clearance;
+  if(typeof targetAfterVoucher!=='number'||targetAfterVoucher<0||targetAfterVoucher>100000||Math.abs(targetAfterVoucher*100-Math.round(targetAfterVoucher*100))>1e-6)fail('Neplatná historická sazba.');
+  config={...config,clearance:{...clearance,volumeRate:Number((targetAfterVoucher/.9).toFixed(4))}};
+ }
  // The old bundled rate included work and transport. Never use it as disposal cost.
  if(config?.clearance&&!Object.keys(haulDefaults).some(k=>Object.hasOwn(config.clearance,k))){
   config={...config,clearance:{...config.clearance,...haulDefaults,rate:DEFAULT_PRICING.clearance.rate}};
@@ -111,7 +118,7 @@ export function clearanceBreakdown(x,list=DEFAULT_PRICE_LIST){
  const disposal=money(plan.volume*c.rate);
  const components=money(c.base+labor+driver+helper+disposal);
  // Standard public rate. Only a redeemed voucher reduces the actual agreed price.
- const standard=['flat','house'].includes(x.service)?Math.round(plan.volume*c.targetAfterVoucher/.9):0;
+ const standard=['flat','house'].includes(x.service)?Math.round(plan.volume*c.volumeRate):0;
  const access=money(labor-hours*c.hourly);
  const subtotal=Math.max(components,money(standard+access));
  const volumeAdjustment=money(subtotal-components);
@@ -207,7 +214,7 @@ export function refreshPricing(){
  if(pending)return pending;
  pending=(async()=>{
   let next=null;
-  try{const response=await fetch('/api/pricing',{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error();const v=await response.json();if(!Number.isSafeInteger(v.revision)||v.revision<0)throw Error();validatePricing(v.config);next=v;}catch{}
+  try{const response=await fetch('/api/pricing?v=2',{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error();const v=await response.json();if(!Number.isSafeInteger(v.revision)||v.revision<0)throw Error();next={revision:v.revision,config:readStoredPricing(v.config)};}catch{}
   const changed=next?.revision!==current?.revision;current=next;
   if(changed)for(const listener of listeners)listener();
   return current;
