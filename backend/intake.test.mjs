@@ -739,3 +739,41 @@ test('TEST standard commission uses agreed total after a single voucher, without
  }
  assert.equal(db.sql.prepare('SELECT count(*) n FROM commission_invoices').get().n,0);
 });
+
+test('TEST partner profiles, scoped offer email, partner acceptance, completion and one commission',async t=>{
+ const {portal,testOfferAction}=await import('./portal.mjs');
+ const db=database(),env={...environment(db),PORTALS_ENABLED:'true',INTAKE_GUARD_SECRET:'only-for-this-test-1234567890123456789'};
+ t.after(()=>db.sql.close());
+ const admin={role:'admin',subject:'TEST-admin'},partner={role:'partner',subject:'TEST-partner',partner_id:'TEST-mail-partner'};
+ const post=(path,data)=>new Request('https://zvladnem.to/api/'+path,{method:'POST',headers:{Origin:'https://zvladnem.to','Content-Type':'application/json'},body:JSON.stringify(data)});
+ const call=(path,data,user=admin)=>portal(post('portal/'+path,data),env,user);
+ const p={name:'TEST contact',company_name:'Firma',company_id:'00000000',address:'Třeboň',phone:'000000000',email:'p@example.invalid',fleet:'Dodávka 16 m3',regions:['Jihočeský']};
+ assert.notEqual((await call('partners/save',p,partner)).status,200);
+ const saved=await call('partners/save',p);assert.equal(saved.status,200);
+ const pid=(await saved.json()).id;
+ assert.equal((await call('partners/save',{...p,id:pid,revision:1,mode:'radius',radius:65})).status,200);
+ assert.equal(JSON.parse(db.sql.prepare('SELECT profile_json FROM partner_profiles WHERE partner_id=?').get(pid).profile_json).radius,65);
+ assert.equal((await call('partners/save',{test:true})).status,200);
+ db.sql.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,timing,spam_state,email) VALUES ('TEST-p','TEST-p','flat','37901',?,3000,5000,'TEST','TEST zákazník','+420000000000','specific','clear','operator+test-voucher-a@example.com')").run(JSON.stringify({voucher:{percent:10}}));
+ const job=(await (await call('jobs/create',{id:'TEST-p',price_czk:10000,commission:'standard20',confirmed_total:9000})).json()).id;
+ assert.ok(job);
+ let email;const original=globalThis.fetch;
+ try{
+ globalThis.fetch=async(_,opts)=>{email=JSON.parse(opts.body);return Response.json({id:'simulated'})};
+ const r=await call('jobs/offer',{id:job,partner_id:partner.partner_id,revision:0,notify:true});
+ assert.equal(r.status,200);assert.equal((await r.json()).sent,true);
+ }finally{globalThis.fetch=original}
+ assert.deepEqual(email.to,[env.OPERATOR_EMAIL]);assert.ok(!email.text.includes('operator+'));
+ const key=email.text.split('#')[1].split('\n')[0];
+ const act=(action,k=key)=>testOfferAction(post('test-nabidka',{key:k,action}),env);
+ assert.equal((await act('show')).status,200);
+ assert.notEqual((await act('accept',key+'x')).status,200);
+ assert.equal((await act('complete')).status,409);
+ assert.equal((await act('accept')).status,200);
+ assert.equal((await act('accept')).status,409);
+ assert.equal((await act('complete')).status,200);
+ const confirm=()=>call('jobs/confirm',{id:job,customer_confirmation_verified:true,evidence:'TEST customer verified'});
+ assert.equal((await confirm()).status,200);assert.equal((await confirm()).status,409);
+ assert.equal(db.sql.prepare('SELECT fee_czk FROM commission_invoices WHERE job_id=?').get(job).fee_czk,1800);
+ assert.equal(count(db,'commission_invoices'),1);
+});

@@ -1,3 +1,5 @@
+import {testOfferAction} from './portal.mjs';
+import {testPage} from './test-offer-page.mjs';
 import * as generatedPages from './calculator-html.mjs';
 const {CALCULATOR_HTML,PUBLIC_BUNDLE={}}=generatedPages;
 import {activePricing} from './price-admin.mjs';
@@ -84,6 +86,10 @@ export default {
   const control=seoControl(req,originalUrl,seoEnv);if(control)return control;
   const u=new URL(req.url),servicePath=serviceSubdomainPath(u.hostname,u.pathname);
   if(servicePath!==u.pathname){u.pathname=servicePath;req=new Request(u,req)}
+  if(u.hostname==='zvladnem.to'&&env.PORTALS_ENABLED==='true'){
+   if(u.pathname==='/api/test-nabidka')return testOfferAction(req,env);
+   if(u.pathname==='/test-nabidka'||u.pathname==='/test-nabidka.js')return testPage(u.pathname.endsWith('.js'));
+  }
   if(u.pathname.startsWith('/api/portal/'))return portal(req,env);
   if(['/staff','/staff/','/staff.js'].includes(u.pathname)){
    const probe=await isPortalAuthProbe(req);let failure;
@@ -194,7 +200,7 @@ export default {
    let voucher=null;
    if(x.voucher_code){
     voucher=await matchVoucher(env,x.voucher_code,data.email,data.service);
-    if(!voucher)return json({error:x.language==='en'?'Check your email address and code, and confirm the voucher via the email link. Remove the code to continue without it.':'Zkontrolujte kód a e-mail a potvrďte poukaz přes odkaz v e-mailu. Kód můžete odstranit a pokračovat bez slevy.'},400);
+    if(!voucher)return json({error:x.language==='en'?'Invalid voucher or email. Remove the code to continue without it.':'Neplatný poukaz nebo e-mail. Kód můžete odstranit a pokračovat bez slevy.'},400);
     data.scope.voucher={id:voucher.id,percent:10};
    }
    // Changing the UI language must not create another job or invalidate an otherwise identical retry.
