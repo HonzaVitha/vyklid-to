@@ -108,7 +108,7 @@ const status=(message,state='info')=>{receipt.textContent=t(message);receipt.dat
 const recovery=document.createElement('div');recovery.className='intake-recovery';recovery.hidden=true;
 const retryVerification=document.createElement('button');retryVerification.type='button';retryVerification.className='extras-button';retryVerification.textContent=t('Znovu ověřit připojení');
 const alternative=document.createElement('p');
-const contact=document.createElement('a');contact.href='mailto:poptavky.nakup@gmail.com';contact.textContent=t('Napsat na kontaktní e-mail');
+const contact=document.createElement('a');contact.href='mailto:info@zvladnem.to';contact.textContent=t('Napsat na kontaktní e-mail');
 alternative.append(contact,document.createTextNode(' – '+t('samostatná zpráva, nikoli odeslaná webová poptávka. Údaje se automaticky nepřenesou.')));
 recovery.append(retryVerification,alternative);receipt.after(recovery);
 function verificationError(raw){
