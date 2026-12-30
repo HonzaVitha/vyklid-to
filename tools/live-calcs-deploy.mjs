@@ -1,3 +1,7 @@
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,statSync,chmodSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {createHash} from 'node:crypto';
 import {testClearance} from './clearance-check.mjs';
 import {testRoad} from './road-check.mjs';
 import {DEFAULT_PRICE_LIST,validatePricing,readStoredPricing,estimate} from '../pricing.js';
@@ -168,6 +172,7 @@ async function verifyPublic(list){
  }finally{await browser.close();}
 }
 const config=resolve(root,'backend/wrangler.live-calcs.jsonc');
+let temp=null,restored=null;
 let created=false,attempted=false,after=null,before=null,priorList=null;
 try{
  await smoke(true,true);
@@ -179,7 +184,8 @@ try{
  checkDatabase(await api('/d1/database/'+DB_ID),DB_ID);
  const cron=await api(schedules);check(Array.isArray(cron.schedules)&&cron.schedules.length===1&&cron.schedules[0].cron==='0 * * * *','Unexpected existing cron; stop.');
  const files=readdirSync(resolve(root,'backend/migrations')).filter(n=>n.endsWith('.sql')).sort(),applied=(await sql('SELECT name FROM d1_migrations ORDER BY id')).map(r=>r.name);
- check(files.every(n=>applied.includes(n))&&applied.every(n=>files.includes(n)),'Pending or unrecognized migration; no deployment.');
+ const migration='0107_partner_profiles.sql',pending=files.filter(n=>!applied.includes(n));
+ check(applied.every(n=>files.includes(n))&&(!pending.length||(pending.join(',')===migration&&spawnSync('git',['log','-1','--format=%s'],{encoding:'utf8'}).stdout.includes('[partners-0107]'))),'Unexpected migration');
  check(applied.includes('0104_lead_marketing_delivery.sql')&&applied.includes('0106_price_lists.sql'),'Required prior deployment not finished.');
  priorList=await getList(hosts[0],true);
  // Apply only the agreed revision-zero tariff. Never overwrite an admin edit.
@@ -200,6 +206,43 @@ try{
  check(await active()===before,'Concurrent Worker change before deploy.');
  const latest=spawnSync('git',['ls-remote','origin','refs/heads/main'],{cwd:root,encoding:'utf8',timeout:20000});
  check(latest.status===0&&latest.stdout.trim().split(/\s+/)[0]===e.GITHUB_SHA,'Main advanced before deployment.');
+ if(pending.length){
+ temp=mkdtempSync(resolve(tmpdir(),'zvladnem-partner-recovery-'));chmodSync(temp,0o700);
+ const dump=resolve(temp,'production.sql');
+ wrangler('Private D1 export',['d1','export','DB','--remote','--output',dump]);
+ check(statSync(dump).size>0&&statSync(dump).size<=64*1024*1024,'Unexpected private export size.');chmodSync(dump,0o600);
+ const hashTable=(db,table,key)=>{
+  const digest=createHash('sha256');let count=0;
+  for(const row of db.prepare('SELECT * FROM '+table+' ORDER BY '+key).iterate()){digest.update(JSON.stringify(row));digest.update('\n');count++;}
+  return JSON.stringify([count,digest.digest('hex')]);
+ };
+ const tables=[['partners','id'],['partner_jobs','id'],['commission_invoices','id'],['portal_users','subject'],['inquiries','id'],['inquiry_photos','inquiry_id,ordinal'],['notification_outbox','inquiry_id,kind']];
+ try{
+  restored=new DatabaseSync(':memory:',{enableForeignKeyConstraints:false});
+  restored.exec(readFileSync(dump,'utf8'));restored.exec('PRAGMA foreign_keys=ON');
+  const integrity=()=>restored.prepare('PRAGMA integrity_check').get().integrity_check==='ok'&&restored.prepare('PRAGMA foreign_key_check').all().length===0;
+  check(integrity(),'restore integrity');
+  const history=restored.prepare('SELECT name FROM d1_migrations ORDER BY id').all().map(row=>row.name);
+  check(JSON.stringify(history)===JSON.stringify(applied),'restore migration history');
+  const snapshot=tables.map(([table,key])=>hashTable(restored,table,key));
+  restored.exec('BEGIN;\n'+readFileSync(resolve(root,'backend/migrations',migration),'utf8')+'\nCOMMIT;');
+  check(integrity(),'migration integrity');
+  check(JSON.stringify(snapshot)===JSON.stringify(tables.map(([table,key])=>hashTable(restored,table,key))),'migration changed existing data');
+  check(restored.prepare('SELECT count(*) n FROM partner_profiles').get().n===0&&restored.prepare('SELECT count(*) n FROM partner_offer_mail').get().n===0,'new tables');
+ }catch{throw Error('Private restore or migration rehearsal failed; production untouched (private data withheld).');}
+ console.log('Production export restored in isolated SQLite: integrity, FK and exact history verified. Migration rehearsal preserved all inquiry, photo and outbox row counts AND hashes. Private snapshot not logged or uploaded.');
+ check(await active()===before,'Concurrent Worker change before migration.');
+ const currentHistory=(await sql('SELECT name FROM d1_migrations ORDER BY id')).map(r=>r.name);
+ check(JSON.stringify(currentHistory)===JSON.stringify(applied),'Concurrent migration; no changes made.');
+ const migrationHead=spawnSync('git',['ls-remote','origin','refs/heads/main'],{cwd:root,encoding:'utf8',timeout:20000});
+ check(migrationHead.status===0&&migrationHead.stdout.trim().split(/\s+/)[0]===e.GITHUB_SHA,'Main advanced before deployment.');
+
+ check(await liveRevision()===priorList.revision,'Concurrent pricing revision');
+ wrangler('Apply approved partner profile schema 0107',['d1','migrations','apply','DB','--remote']);
+ check(isDeepStrictEqual((await sql('SELECT name FROM d1_migrations ORDER BY id')).map(r=>r.name),[...applied,migration]),'Unexpected migration state');
+ check(await active()===before,'Concurrent Worker');
+ check(spawnSync('git',['ls-remote','origin','refs/heads/main'],{cwd:root,encoding:'utf8',timeout:20000}).stdout.trim().split(/\s+/)[0]===e.GITHUB_SHA,'Main advanced');
+ }
  attempted=true;
  wrangler('Live Worker deployment',['deploy','--keep-vars','--define','SEO_PRODUCTION:true']);
  after=await active();check(after!==before,'New version not active.');
@@ -223,9 +266,9 @@ try{
     check(priorList&&await liveRevision()===priorList.revision,'Pricing changed since deployment; do not roll back incompatible schema. Manual review required.');
     await api(deployments,'POST',{strategy:'percentage',versions:[{version_id:before,percentage:100}]});
     check(await active()===before,'Rollback not verified.');await retrySmoke(true,true);
-    console.error('Restored and verified previous Worker. No database migration or restore.');
+    console.error('Restored and verified previous Worker. No automatic database rollback.');
    }else if(current!==before) console.error('Worker version changed unexpectedly; manual review required; no overwrite.');
   }catch{console.error('Automatic rollback not verified; inspect active Worker immediately.');}
  }
  process.exitCode=1;
-}finally{if(created)rmSync(config,{force:true});}
+}finally{restored?.close();if(temp)rmSync(temp,{recursive:true,force:true});if(created)rmSync(config,{force:true});}

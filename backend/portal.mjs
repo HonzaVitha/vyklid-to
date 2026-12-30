@@ -1,3 +1,7 @@
+import {saveProfile,TEST_ID,testOffer,notifyOffer,testAction} from './partner-profiles.mjs';
+export async function testOfferAction(req,env){
+ try{return await testAction(req,env,reply,(action,id,actor)=>portal(new Request('https://zvladnem.to/api/portal/jobs/'+action,{method:'POST',headers:{Origin:'https://zvladnem.to','Content-Type':'application/json'},body:JSON.stringify({id})}),env,actor))}catch{return reply({},400)}
+}
 import {voucherPrice} from '../pricing.js';
 import {activePricing,pricingAdmin} from './price-admin.mjs';
 import {behaviorReady,makeReport,storeWeeklyReport,reportStatus} from './behavior.mjs';
@@ -84,14 +88,15 @@ export async function portal(req,env,actorOverride){
   if(behaviorReady(env))try{behavior=await makeReport(env.DB);behavior_status=await reportStatus(env.DB)}catch{behavior_error=true}
   return reply({summary,metrics:metrics.results||[],sources:sources.results||[],behavior,behavior_status,behavior_error,behavior_enabled:behaviorReady(env)})
  }
- if(path==='/api/portal/partners'&&admin){const r=await env.DB.prepare("SELECT id,company_name,company_id,email,status,contract_accepted_at FROM partners ORDER BY company_name LIMIT 200").all();return reply({partners:r.results||[]})}
- if(path==='/api/portal/invoices'){const r=admin?await env.DB.prepare("SELECT id,job_id,partner_id,fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=commission_invoices.job_id AND e.event_type='commission_standard20') AS standard_fee,status,invoice_number,due_at FROM commission_invoices ORDER BY id LIMIT 200").all():await env.DB.prepare("SELECT id,job_id,fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=commission_invoices.job_id AND e.event_type='commission_standard20') AS standard_fee,status,invoice_number,due_at FROM commission_invoices WHERE partner_id=? ORDER BY id LIMIT 200").bind(actor.partner_id).all();return reply({invoices:r.results||[]})}
+ if(path==='/api/portal/partners'&&admin){const r=await env.DB.prepare("SELECT p.id,company_name,company_id,email,status,contract_accepted_at,f.profile_json,f.revision FROM partners p LEFT JOIN partner_profiles f ON f.partner_id=p.id ORDER BY company_name LIMIT 200").all();return reply({partners:r.results||[]})}
+ if(path==='/api/portal/invoices'){const r=admin?await env.DB.prepare("SELECT id,job_id,partner_id,(SELECT i.name FROM partner_jobs j JOIN inquiries i ON j.inquiry_id=i.id WHERE j.id=commission_invoices.job_id) AS customer,fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=commission_invoices.job_id AND e.event_type='commission_standard20') AS standard_fee,status,invoice_number,due_at FROM commission_invoices ORDER BY id LIMIT 200").all():await env.DB.prepare("SELECT id,job_id,fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=commission_invoices.job_id AND e.event_type='commission_standard20') AS standard_fee,status,invoice_number,due_at FROM commission_invoices WHERE partner_id=? ORDER BY id LIMIT 200").bind(actor.partner_id).all();return reply({invoices:r.results||[]})}
  return reply({error:'Not found'},404)
  }
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.startsWith('application/json'))return reply({error:'Invalid origin or content type'},403);
  const raw=await req.text();if(raw.length>10000)return reply({error:'Too large'},413);let x;try{x=JSON.parse(raw)}catch{return reply({error:'Invalid JSON'},400)}if(!x||typeof x!=='object')return reply({error:'Invalid data'},400);
  if(path==='/api/portal/behavior/report'&&admin){if(!behaviorReady(env))return reply({error:'Measurement disabled'},409);const created=await storeWeeklyReport(env.DB);return reply({created,...await reportStatus(env.DB)});}
+ if(path==='/api/portal/partners/save'&&admin)return await saveProfile(env,x,actor,reply);
  const id=typeof x.id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(x.id)?x.id:null;if(!id)return reply({error:'Invalid ID'},400);
  if(path==='/api/portal/review/decide'&&admin){
   if(!['clear','rejected'].includes(x.decision)||typeof x.evidence!=='string'||x.evidence.trim().length<5||x.evidence.length>500)return reply({error:'Review evidence required'},400);
@@ -126,10 +131,14 @@ export async function portal(req,env,actorOverride){
  if(path==='/api/portal/jobs/offer'&&admin){
  if(typeof x.partner_id!=='string'||x.partner_id.length>80||!Number.isSafeInteger(x.revision)||x.revision<0)return reply({error:'Invalid offer'},400);
  const testLabel=value=>/(?:^|\s)(?:TEST|REG)(?:[\s–—:#-]|$)/i.test(String(value||''));
- const pair=await env.DB.prepare("SELECT i.name,i.note,p.company_name FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id JOIN partners p ON p.id=? WHERE j.id=?").bind(x.partner_id,id).first();
+ const pair=await env.DB.prepare("SELECT i.name,i.note,p.company_name,p.email,i.email customer,i.service,j.price_czk,j.fee_czk FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id JOIN partners p ON p.id=? WHERE j.id=?").bind(x.partner_id,id).first();
  if(!pair||testLabel(pair.name+' '+(pair.note||''))!==testLabel(pair.company_name))return reply({error:'TEST and live jobs must stay separate'},409);
- const results=await env.DB.batch([env.DB.prepare("UPDATE partner_jobs SET status='offered',revision=revision+1 WHERE id=? AND revision=? AND status IN ('new','offered') AND EXISTS(SELECT 1 FROM partners WHERE id=? AND status='approved' AND contract_accepted_at IS NOT NULL)").bind(id,x.revision,x.partner_id),env.DB.prepare("INSERT INTO job_offers(job_id,partner_id) SELECT id,? FROM partner_jobs WHERE id=? AND status='offered' AND revision=? AND changes()=1 ON CONFLICT(job_id,partner_id) DO UPDATE SET status='open'").bind(x.partner_id,id,x.revision+1)]);
- return results[0].meta?.changes===1?reply({ok:true}):reply({error:'Offer conflict'},409)
+ if(x.partner_id===TEST_ID&&!testOffer(pair,env))return reply({error:'TEST only'},409);
+ const results=await env.DB.batch([env.DB.prepare("UPDATE partner_jobs SET status='offered',revision=revision+1 WHERE id=? AND revision=? AND status IN ('new','offered') AND EXISTS(SELECT 1 FROM partners WHERE id=? AND status='approved' AND (contract_accepted_at IS NOT NULL OR id='TEST-mail-partner'))").bind(id,x.revision,x.partner_id),env.DB.prepare("INSERT INTO job_offers(job_id,partner_id) SELECT id,? FROM partner_jobs WHERE id=? AND status='offered' AND revision=? AND changes()=1 ON CONFLICT(job_id,partner_id) DO UPDATE SET status='open'").bind(x.partner_id,id,x.revision+1),
+ env.DB.prepare("INSERT INTO partner_offer_mail(job_id,partner_id,revision) SELECT ?,?,? WHERE changes()=1").bind(id,x.partner_id,x.revision+1)]);
+ if(results[0].meta?.changes!==1)return reply({error:'Offer conflict'},409);
+ const sent=x.notify===true&&env.MAIL_API_KEY&&env.MAIL_FROM?await notifyOffer(env,id,x.partner_id,x.revision+1,pair):false;
+ return reply({ok:true,sent})
  }
  // Admin may record a verified human decision, never pretend a supplier accepted.
  // Every manual step is revision-guarded and has evidence in the existing job audit log.
