@@ -104,6 +104,14 @@ try{
   await section('operations','Provoz a měření');
   assert.ok(await page.getByText('Kontrola provozu',{exact:true}).isVisible());
   await section('partners','Partneři');
+  await page.getByText('Přidat partnera',{exact:true}).click();
+  await page.getByLabel('Jihočeský',{exact:true}).check();
+  await page.getByLabel('Praha',{exact:true}).check();
+  await checkOverflow(page,'partner regions '+width);
+  await page.getByLabel('Území působnosti').selectOption('radius');
+  await page.getByLabel('Maximální vzdálenost od sídla (km)').fill('60');
+  await checkOverflow(page,'partner radius '+width);
+  await section('invoices','Provize');
   await section('marketing/campaigns','E-mailové kampaně');
   await section('review','Ke kontrole');
   await section('jobs','Zakázky');
