@@ -10,6 +10,12 @@ import locations from '../locations.json' with {type:'json'};
 // previews, static source/GitHub Pages and query-string URLs never get index.
 export const SEO_HOSTS=Object.freeze(['zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to']);
 const [apex,moving,clearance]=SEO_HOSTS;
+// Public verification tags for Seznam Webmaster, scoped to the production homepages.
+const seznamWmt=Object.freeze({
+  "zvladnem.to": "Sz1mRqTYMYPSmie8lw4dg8rAHk6InzWn",
+  "vyklizeni.zvladnem.to": "HOQlZ7uJiywIiwF946eBTNnB2TJpTc7M",
+  "stehovani.zvladnem.to": "UHLdXcIBAjq9SmYd7V7J7HyctjrEbh03"
+});
 const owned=new Set([...SEO_HOSTS,'www.zvladnem.to']);
 const locationIds=new Set([...locations.locations,...areas].map(x=>x.id));
 const serviceHost={stehovani:moving,vyklizeni:clearance};
@@ -124,9 +130,10 @@ export async function seoAssetResponse(response,headers,request,url,env){
  if([...sourceHead.matchAll(marker)].length!==1||[...sourceHead.matchAll(/<meta\b[^>]*\bname=["']robots["']/gi)].length!==1||/<link\b[^>]*\brel=["']canonical["']/i.test(sourceHead)||/<meta\b[^>]*\bname=["'](?:googlebot|bingbot|seznambot)["']/i.test(sourceHead))return unchanged(original);
  const index=eligible(route,env);
  const target=canonical(route);
+ const wmt=index&&(url.pathname==='/'||(url.hostname===moving&&url.pathname==='/stehovani'))&&seznamWmt[url.hostname];
  const updated=sourceHead.replace(marker,index?'<meta name="robots" content="index,follow">':'<meta name="robots" content="noindex,follow">')
   .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?\s*>/gi,'<meta property="og:url" content="'+target+'">')
-  .replace(/<\/head>/i,'<link rel="canonical" href="'+target+'"></head>');
+  .replace(/<\/head>/i,'<link rel="canonical" href="'+target+'">'+(wmt?'<meta name="seznam-wmt" content="'+wmt+'" />':'')+'</head>');
  const html=canonicalLocalLinks(original.replace(sourceHead,updated));
  // Transformed bytes and canonical decision vary by host and flag. Never
  // retain stale validators/lengths or cache indexable content across rollback.
