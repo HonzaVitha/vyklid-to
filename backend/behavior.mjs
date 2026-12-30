@@ -47,7 +47,7 @@ export function summarize(rows,window){
 // Date intervals use explicit Prague-local midnight converted to UTC; even across DST.
 function midnightUtc(day){const target=Date.parse(day+'T00:00:00Z');const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});let m=target;for(let i=0;i<2;i++){const local=fmt.format(new Date(m)).replace(' ','T')+'Z';m+=target-Date.parse(local);}return new Date(m).toISOString().slice(0,19).replace('T',' ');}
 const mark=field=>"(' '||upper(replace(replace(replace(coalesce(i."+field+",''),'-',' '),'–',' '),':',' '))||' ')";
-const noTest="NOT ("+['name','note'].flatMap(field=>['TEST','REG'].map(word=>mark(field)+" LIKE '% "+word+" %'")).join(' OR ')+")";
+export const noTest="NOT ("+['name','note'].flatMap(field=>['TEST','REG'].map(word=>mark(field)+" LIKE '% "+word+" %'")).join(' OR ')+")";
 export async function makeReport(db,today=pragueDay()){
  const window=period(today);
  const r=await db.prepare('SELECT day,event,service,source,region,screen,mode,total FROM daily_behavior_metrics WHERE day>=? AND day<?').bind(window.previousStart,window.end).all();

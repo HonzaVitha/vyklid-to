@@ -413,9 +413,13 @@ async function ensureGuard(){
  if(receipt.dataset.state!=='error')status(t('Připravujeme bezpečné odeslání.'));
  guardPromise=(async()=>{
   try{
+   const requestedAt=Date.now();
    const response=await fetch('/api/inquiry-session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(12000)});
    const session=await response.json();if(!response.ok||typeof session.token!=='string'||!Number.isFinite(session.ttl_ms)||session.ttl_ms<=0)throw Error();
-   guardToken=session.token;guardExpires=Date.now()+session.ttl_ms-5000;proofReady=true;recovery.hidden=true;
+   // A renewal during submission starts a fresh server clock. Observe the same
+   // two-second guard window without trusting a client-side age or bypass flag.
+   if(guardExpires>0)await new Promise(resolve=>setTimeout(resolve,2100));
+   guardToken=session.token;guardExpires=requestedAt+session.ttl_ms-5000;proofReady=true;recovery.hidden=true;
    if(receipt.dataset.state!=='error')status(englishPage?'Connection verified. Please check the required fields.':'Připojení ověřeno. Před odesláním zkontrolujte povinná pole.');
   }catch{guardToken=null;proofReady=false;status(t('Online odesílání je nyní nedostupné. Vyplněné údaje ponechte na stránce a zkuste znovu načíst připojení.'),'error');retryVerification.hidden=false;retryVerification.textContent=t('Znovu ověřit připojení');recovery.hidden=false;}
   finally{guardPromise=null;updateSend();}

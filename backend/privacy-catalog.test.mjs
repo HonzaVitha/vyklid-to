@@ -64,6 +64,17 @@ test('AI catalogue reports real readiness, never claims bookings, and lists only
 });
 
 
+test('TEST service catalogue describes live indexing separately from previews',async()=>{
+ const env={SEO_LAUNCH_APPROVED:'true',ASSETS:{fetch:()=>Response.json(catalog)},INQUIRIES_ENABLED:'true',DB:{},TURNSTILE_SECRET:'test',TURNSTILE_SITE_KEY:'test',PRIVACY_URL:'/privacy.html',MAIL_API_KEY:'test',MAIL_FROM:'test',OPERATOR_EMAIL:'test'};
+ for(const host of ['zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to','preview.workers.dev']){
+  const res=await worker.fetch(new Request('https://'+host+'/agent-info.json'),env,{});
+  const body=await res.json(),live=host.endsWith('zvladnem.to');
+  assert.equal(body.indexing_enabled,live);
+  assert.equal(body.status,live?'production':'preproduction');
+  assert.equal(res.headers.get('X-Robots-Tag'),'noindex');
+ }
+});
+
 test('visible CZ and EN privacy notice matches the server acknowledgement version', async()=>{
  const cs=readFileSync(new URL('../privacy.html',import.meta.url),'utf8'),en=englishHtml(cs,'privacy.html');
  const match=/^2026-12-26-(v\d+)$/.exec(PRIVACY_VERSION);

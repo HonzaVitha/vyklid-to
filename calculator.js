@@ -1,4 +1,4 @@
-import {clearanceBreakdown,estimate,getPriceList,watchPricing,refreshPricing} from './pricing.js';
+import {voucherPrice,clearanceBreakdown,estimate,getPriceList,watchPricing,refreshPricing} from './pricing.js';
 import {translate as t,language,numberLocale} from './i18n.js';
 const vol=document.querySelector('#volume'),access=document.querySelector('#access'),price=document.querySelector('#price');const fmt=n=>(Math.round(n/100)*100).toLocaleString(numberLocale);const configs={item:{unit:'m³',values:[1,4,12,24],def:1},flat:{unit:'m³',values:[4,8,12,15,20,24,30,36],def:12},house:{unit:'m³',values:[12,24,36,48],def:24},cellar:{unit:'m³',values:[1,4,12,24],def:4},clean:{unit:'m²',values:[30,60,90,150],def:60,help:t('Model generálního úklidu. Stav prostoru a typ úklidu upřesníme individuálně.')},garden:{unit:'m²',values:[50,150,300,600],def:150,help:t('Model úklidu zahrady bez kácení a odvozu odpadu. Rozsah prací upřesníme.')},green:{unit:'m³',values:[1,3,6,12],def:3,help:t('Cena závisí na druhu odpadu, nakládce a vzdálenosti.')},rubble:{unit:'t',values:[0.5,1,2,4],def:1,help:t('Pouze orientační odhad pro běžnou suť. Ověříme složení, hmotnost, nosnost vozidla a místo předání. Azbest a nebezpečný odpad vyžadují specializované řešení.')}};const fill=document.querySelector('#fill');const sizeOptions={item:[[1,t('Jeden menší kus')],[2.5,t('Sedačka / velká skříň')],[4,t('Několik kusů nábytku')],[8,t('Vybavení celé místnosti')]],flat:[[7,t('1+kk / 1 místnost')],[10,t('1+1 / 2+kk')],[15,t('2+1 / 3+kk')],[20,t('3+1 / 4+kk')],[26,t('4+1 / 5+kk')],[34,t('5+1 a větší')]],house:[[15,t('1–2 místnosti')],[24,t('3–4 místnosti')],[36,t('5–6 místností')],[48,t('7 a více místností')]],cellar:[[3,t('Malý sklep')],[6,t('Větší sklep')],[12,t('Garáž')],[20,t('Velká půda / dvojgaráž')]],green:[[1,t('Několik pytlů')],[3,t('Menší hromada větví')],[6,t('Velká hromada')],[12,t('Více hromad / celá zahrada')]],rubble:[[0.5,t('Několik pytlů / malá oprava')],[1,t('Menší hromada')],[2,t('Rekonstrukce jedné místnosti')],[4,t('Rozsáhlejší rekonstrukce')]]};let type='item';function hasFill(){return ['flat','house','cellar'].includes(type)}const floor=document.querySelector('#floor');const carry=document.querySelector('#carry');
 const transport=document.createElement('small');
@@ -33,16 +33,26 @@ function showTransport(x,list){
  row((en?'Vehicle with driver':'Auto s řidičem')+' · '+number(plan.distance)+' km',plan.driver);
  row((en?'Second worker in transit':'Druhý pracovník na cestě')+' · '+number(plan.minutes)+' min',plan.helper);
  row((en?'Disposal':'Likvidace')+' · '+number(volume)+' m³ × '+money(plan.rate),plan.disposal);
- if(plan.volumeAdjustment>0){
+ if(plan.standard>0){
+  row(en?'Itemised estimate':'Součet položek',plan.components);
   const comparison=document.createElement('p');
-  comparison.textContent=(en?'Items total ':'Součet položek ')+money(plan.components)+(en?'. Volume tariff including access ':'. Cena podle objemu včetně přístupu ')+money(plan.subtotal)+(en?'. The higher amount applies before discount. Only the difference is added.':'. Před slevou platí vyšší částka. Přičítáme jen rozdíl.');lines.append(comparison);
+  comparison.textContent=(en?'For flats and houses we use the higher of the itemised estimate and the volume tariff including access. The two prices are not added together.':'U bytů a domů platí vyšší ze dvou cen. Porovnáváme součet položek s cenou podle objemu včetně přístupu. Obě ceny se nesčítají.');
+  lines.append(comparison);
+  const rate=list.config.clearance.volumeRate.toLocaleString(numberLocale,{maximumFractionDigits:4});
+  row((en?'Volume tariff':'Objemový tarif')+' · '+number(volume)+' m³ × '+rate+' Kč',plan.standard);
+  if(plan.access)row(en?'Access charge in volume tariff':'Přístup v objemovém tarifu',plan.access);
+  row(en?'Volume estimate incl. access':'Cena podle objemu včetně přístupu',plan.standard+plan.access);
  }
- if(plan.volumeAdjustment>0)row(en?'Adjustment to standard volume tariff':'Dorovnání do sazby za objem',plan.volumeAdjustment);
  if(plan.total>plan.subtotal)row(en?'Minimum fee adjustment':'Doplatek do minima',plan.total-plan.subtotal);
  const note=document.createElement('small');
  note.textContent=(en?'Estimated one-way haul':'Modelový odvoz jedním směrem')+' · '+number(list.config.clearance.haulKm)+' km / '+list.config.clearance.haulMinutes+' min. '+(en?'Final price depends on actual conditions.':'Konečnou cenu potvrdíme podle skutečného rozsahu a trasy.');
  if(plan.standard>0)note.textContent+=en?' The range is before discount. The voucher applies to the calculated price.':' Rozpětí odhadu je před slevou. Částka s poukazem vychází z rozpisu.';
- if(plan.standard>0)row(en?'With a valid 10% voucher':'S platným 10% poukazem',Math.round(plan.total*.9));
+ if(plan.standard>0){
+  const discounted=voucherPrice(plan.total);
+  row(en?'Estimate before discount':'Odhad před slevou',plan.total);
+  row(en?'10% off with a voucher':'Sleva 10 % s poukazem',discounted-plan.total);
+  row(en?'With a valid 10% voucher':'S platným 10% poukazem',discounted);
+ }
  lines.append(note);breakdown.hidden=false;breakdown.dataset.total=String(plan.total);
 }
 function calc(){breakdown.hidden=true;transport.hidden=true;transport.textContent='';const next=document.querySelector('#next');if(document.getElementById('manual-photo-mode')?.checked){price.textContent=language==='en'?'By email after review':'E-mailem po posouzení';next.disabled=false;return;}const list=getPriceList();if(!list){price.textContent=t('Ceník se načítá nebo není dostupný.','Price list loading or unavailable.');next.disabled=true;return;}try{const x={service:type,size:Number(vol.value),fill:hasFill()?Number(fill.value):1,floor:Number(floor.value),elevator:access.value,carry:Number(carry.value)},q=estimate(x,list);showTransport(x,list);price.textContent=fmt(q.min_czk)+'–'+fmt(q.max_czk)+t(' Kč');next.disabled=false;}catch{price.textContent=t('Cenu nelze vypočítat.','Unable to calculate price.');next.disabled=true;}}

@@ -1,4 +1,5 @@
 import {receiptHtml} from './mail-view.mjs';
+import {noTest} from './behavior.mjs';
 import {postalCodes} from '../postal-codes.js';
 const services={moving:'Stěhování',item:'Odvoz nábytku',flat:'Vyklízení bytu',house:'Vyklízení domu',cellar:'Vyklízení sklepa / garáže'};
 function businessTitle(row,en=false){
@@ -76,9 +77,31 @@ function englishSummary(row,view){
   'Notes: '+(row.note||'none'),...(s.photo_count?['Number of attached photos: '+s.photo_count]:[]),...(manual?[]:['Pricing version: '+row.pricing_version]),'Privacy information version: '+row.privacy_version
  ].join('\n');
 }
-export async function deliverNotifications(env,fetcher=fetch){
+// Operator-only queue alert, never a customer receipt. The unresolved reviews
+// themselves form the retry queue. One stable message per arrival hour and mode.
+// Bucket count is attempted sends, or zero once accepted. Keep retries inside
+// the provider's idempotency window and coalesce an outage into one reminder.
+export async function notifyReview(env,inquiryId=null,fetcher=fetch){
+ if(env.PORTALS_ENABLED!=='true'||!env.DB||!env.MAIL_API_KEY||!env.MAIL_FROM||!env.OPERATOR_EMAIL)return;
+ const {results}=await env.DB.prepare(`SELECT ${noTest} AS live,strftime('%Y%m%d%H',max(i.created_at)) AS hour
+  FROM inquiries i WHERE i.spam_state='review' AND i.created_at>=datetime('now','-22 hours')
+  AND (? IS NULL OR i.id=?) GROUP BY live`).bind(inquiryId,inquiryId).all();
+ for(const {live,hour} of results){
+  const key='review/'+(live?'live':'test')+'/'+hour;
+  const claim=await env.DB.prepare(`INSERT INTO intake_rate_limits(bucket,count,expires_at) VALUES (?,1,datetime('now','+23 hours'))
+   ON CONFLICT(bucket) DO UPDATE SET count=count+1,expires_at=excluded.expires_at
+   WHERE ?=1 AND count>0 AND expires_at<datetime('now','+23 hours','-2 minutes')`).bind(key,Number(inquiryId===null)).run();
+  if(claim.meta?.changes!==1)continue;
+  const body={from:env.MAIL_FROM,to:[env.OPERATOR_EMAIL],subject:(live?'':'TEST – ')+'Zvládnem.to – poptávky ke kontrole',
+   text:'V administraci čeká nová poptávka na kontrolu. Otevřete sekci Ke kontrole na https://zvladnem.to/staff#review'};
+  const response=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+  if(!response.ok||typeof (await response.json())?.id!=='string')throw Error('review_notice_delivery_failed');
+  await env.DB.prepare('UPDATE intake_rate_limits SET count=0 WHERE bucket=?').bind(key).run();
+ }
+}
+export async function deliverNotifications(env,fetcher=fetch,inquiryId=null){
  if(!env.DB||!env.MAIL_API_KEY||!env.MAIL_FROM||!env.OPERATOR_EMAIL)return;
- const rows=await env.DB.prepare("SELECT o.*,i.email,i.name,i.phone,i.service,i.postcode,i.scope_json,i.timing,i.preferred_date,i.note,i.estimate_min_czk,i.estimate_max_czk,i.created_at,i.pricing_version,i.privacy_version FROM notification_outbox o JOIN inquiries i ON i.id=o.inquiry_id WHERE i.spam_state='clear' AND o.sent_at IS NULL AND o.needs_review=0 AND (o.next_attempt IS NULL OR o.next_attempt<=CURRENT_TIMESTAMP) AND (o.last_attempt IS NULL OR o.last_attempt<datetime('now','-2 minutes')) ORDER BY o.created_at,o.kind DESC LIMIT 10").all();
+ const rows=await env.DB.prepare("SELECT o.*,julianday(i.created_at)<=julianday('now','-30 days') AS photos_expired,i.email,i.name,i.phone,i.service,i.postcode,i.scope_json,i.timing,i.preferred_date,i.note,i.estimate_min_czk,i.estimate_max_czk,i.created_at,i.pricing_version,i.privacy_version FROM notification_outbox o JOIN inquiries i ON i.id=o.inquiry_id WHERE i.spam_state='clear' AND (? IS NULL OR i.id=?) AND o.sent_at IS NULL AND o.needs_review=0 AND (o.next_attempt IS NULL OR o.next_attempt<=CURRENT_TIMESTAMP) AND (o.last_attempt IS NULL OR o.last_attempt<datetime('now','-2 minutes')) ORDER BY o.created_at,o.kind DESC LIMIT 10").bind(inquiryId,inquiryId).all();
  for(const row of rows.results||[]){
   // Resend's idempotency window is 24h. Unknown outcomes past 23h need reconciliation,
   // not a blind resend. The inquiry and notification remain permanently recorded.
@@ -103,8 +126,12 @@ export async function deliverNotifications(env,fetcher=fetch){
    // The customer receipt never contains the original images; only the assigned operator receives them.
    let attachments=[];
    if(!customer&&JSON.parse(row.scope_json).photo_count){
-    const files=await env.DB.prepare('SELECT ordinal,content_b64 FROM inquiry_photos WHERE inquiry_id=? ORDER BY ordinal').bind(row.inquiry_id).all();
-    if(files.results?.length!==JSON.parse(row.scope_json).photo_count)throw Error('photo_count_mismatch');
+    const files=row.photos_expired?null:await env.DB.prepare('SELECT ordinal,content_b64 FROM inquiry_photos WHERE inquiry_id=? ORDER BY ordinal').bind(row.inquiry_id).all();
+    if(files?.results?.length!==JSON.parse(row.scope_json).photo_count){
+     // Missing/expired photos need an operator, not another blind provider retry.
+     await env.DB.prepare("UPDATE notification_outbox SET needs_review=1,last_error='photo_review_required' WHERE inquiry_id=? AND kind=? AND sent_at IS NULL").bind(row.inquiry_id,row.kind).run();
+     continue;
+    }
     attachments=files.results.map(f=>({filename:'foto-'+f.ordinal+'.jpg',content:f.content_b64,content_type:'image/jpeg'}));
    }
    const response=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':'inquiry/'+row.inquiry_id+'/'+row.kind},body:JSON.stringify({from:env.MAIL_FROM.replace(/^Vyřešíme\.to(?=\s*<)/,'Zvládnem.to'),to:[customer?row.email:env.OPERATOR_EMAIL],reply_to:customer?env.OPERATOR_EMAIL:(row.email||env.OPERATOR_EMAIL),subject,text:body,html:view.html,...(attachments.length?{attachments}:{})}),signal:AbortSignal.timeout(15000)});

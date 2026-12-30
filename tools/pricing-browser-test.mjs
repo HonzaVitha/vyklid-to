@@ -37,6 +37,7 @@ try{
  assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile admin overflow');
  assert.equal(await admin.getByLabel('Práce dvou pracovníků (Kč/h)',{exact:true}).inputValue(),'1400');
  assert.equal(await admin.getByLabel('Práce dvou pracovníků při vyklízení (Kč/h)',{exact:true}).inputValue(),'1200');
+ assert.equal(await admin.getByLabel('Byty a domy · objemový tarif před slevou (Kč/m³)',{exact:true}).inputValue(),'776.6667');
  await small.goto(movingUrl(2));await large.goto(movingUrl(3));await clear.goto(origin+'/');
  await clear.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
  await clear.locator('.option[data-type=flat]').click();
@@ -52,6 +53,8 @@ try{
  assert.equal(await small.locator('#moving [name="locality"]').count(),0);
  await small.locator('#company-job').check();
  assert.equal(await small.locator('#business-info').isVisible(),true);
+ const lines=(await clear.locator('#clearance-breakdown').textContent()).replace(/\s/g,'');
+ for(const item of ['Součetpoložek9100Kč','Odhadpředslevou11650Kč','Sleva10%spoukazem-1165Kč','Splatným10%poukazem10485Kč'])assert.ok(lines.includes(item),item);
  await clear.locator('#company-job').check();
  assert.equal(await clear.locator('#business-info').isVisible(),true);
  await clear.locator('#carry').evaluate(e=>{e.value='3';e.dispatchEvent(new Event('change'))});

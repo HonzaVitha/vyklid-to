@@ -803,7 +803,7 @@ test('TEST partner profiles, scoped offer email, partner acceptance, completion 
  assert.equal((await auth('set',{...other,token:otherKey})).status,200);
  const otherCookie=(await auth('login',other)).headers.get('Set-Cookie').split(';')[0];
  assert.equal((await go('jobs',otherCookie)).status,401);
- assert.equal((await call('partners/approve',{id:pid,evidence:'TEST acceptance'})).status,200);
+ assert.equal((await call('partners/approve',{id:pid,revision:2,contract_date:'2025-01-02',evidence:'TEST acceptance'})).status,200);
  assert.equal((await (await go('jobs',otherCookie)).json()).jobs.length,0);
  assert.equal((await go('jobs/complete',otherCookie,{id:job})).status,409);
  db.sql.prepare("UPDATE partners SET status='suspended' WHERE id=?").run(pid);
@@ -812,4 +812,103 @@ test('TEST partner profiles, scoped offer email, partner acceptance, completion 
  assert.equal((await confirm()).status,200);assert.equal((await confirm()).status,409);
  assert.equal(db.sql.prepare('SELECT fee_czk FROM commission_invoices WHERE job_id=?').get(job).fee_czk,1800);
  assert.equal(count(db,'commission_invoices'),1);
+});
+
+async function hourly(env){
+ const pending=[];
+ await worker.scheduled({cron:'0 * * * *',scheduledTime:Date.now()},env,{waitUntil(p){pending.push(p)}});
+ await Promise.all(pending);
+}
+
+test('TEST hourly trigger retries a failed outbox without another inquiry, respects backoff and claims each mail once',async t=>{
+ const db=database(),env=guardEnv(db);t.after(()=>db.sql.close());
+ const token=await newSession(env);db.sql.exec('UPDATE intake_guard_sessions SET issued_ms=issued_ms-3000');
+ const sent=[],tasks=[];
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  assert.equal(url,'https://api.resend.com/emails');sent.push(options.headers['Idempotency-Key']);
+  return sent.length<=2?new Response('{}',{status:429}):Response.json({id:'sim-'+sent.length});
+ });
+ const res=await worker.fetch(request(payload({guard_token:token})),env,{waitUntil(p){tasks.push(p)}});
+ assert.equal(res.status,201);await Promise.all(tasks);assert.equal(sent.length,2);
+ const {portal}=await import('./portal.mjs');
+ const queue=async()=>(await (await portal(new Request('https://preprod.example/api/portal/operations'),env,{role:'admin'})).json()).summary;
+ const before=await queue();assert.equal(before.mail_pending_test+before.mail_pending_live,2);
+ await hourly(env);assert.equal(sent.length,2);
+ db.sql.exec("UPDATE notification_outbox SET last_attempt=datetime('now','-65 minutes'),next_attempt=datetime('now','-5 minutes')");
+ await hourly({...env,INQUIRIES_ENABLED:'false'});assert.equal(sent.length,2);
+ await Promise.all([hourly(env),hourly(env)]);await hourly(env);
+ assert.equal(sent.length,4);assert.deepEqual(sent.slice(2).sort(),sent.slice(0,2).sort());
+ const after=await queue();assert.equal(after.mail_pending_test+after.mail_pending_live,0);
+ assert.equal(db.sql.prepare('SELECT count(*) n FROM notification_outbox WHERE sent_at IS NOT NULL AND attempts=2').get().n,2);
+});
+
+test('TEST hourly retention removes only expired sessions, old limits and 30-day photos even after uploads stop',async t=>{
+ const {TEST_JPEG}=await import('./test-photo-fixture.mjs');
+ const db=database(),env={...guardEnv(db),PHOTOS_ENABLED:'true',PORTALS_ENABLED:'true'};t.after(()=>db.sql.close());
+ const ids=[];
+ for(const days of [40,30,29]){
+  const guard_token=await newSession(env);db.sql.exec('UPDATE intake_guard_sessions SET issued_ms=issued_ms-3000');
+  const response=await worker.fetch(request(payload({guard_token,name:'TEST retention '+days,photos:[TEST_JPEG]})),env);
+  assert.equal(response.status,201);const {inquiry_id}=await response.json();ids.push(inquiry_id);
+  db.sql.prepare("UPDATE inquiries SET created_at=datetime('now',?) WHERE id=?").run('-'+days+' days',inquiry_id);
+ }
+ db.sql.exec(`UPDATE intake_guard_sessions SET expires_ms=0 WHERE request_key=(SELECT request_key FROM inquiries LIMIT 1);
+ INSERT INTO intake_rate_limits(bucket,expires_at) VALUES ('TEST-expired',datetime('now','-3 hours')),('TEST-active',datetime('now','+1 hour'));
+ INSERT INTO partners(id,company_name,email) VALUES('TEST-partner','TEST','test@example.invalid');
+ INSERT INTO partner_logins(partner_id,email) VALUES('TEST-partner','test@example.invalid');
+ INSERT INTO partner_sessions(digest,partner_id,generation,expires) VALUES ('TEST-expired','TEST-partner',0,0),('TEST-active','TEST-partner',0,unixepoch()+5000);`);
+ const mailed=[];
+ t.mock.method(globalThis,'fetch',async(_,options)=>{mailed.push(JSON.parse(options.body));return Response.json({id:'mocked'})});
+ env.PHOTOS_ENABLED='false';
+ await hourly(env);await hourly(env);
+ assert.equal(count(db,'inquiries'),3);assert.equal(count(db,'inquiry_photos'),1);
+ assert.equal(db.sql.prepare('SELECT inquiry_id FROM inquiry_photos').get().inquiry_id,ids[2]);
+ assert.equal(count(db,'intake_guard_sessions'),2);assert.equal(count(db,'partner_sessions'),1);
+ assert.equal(db.sql.prepare('SELECT digest FROM partner_sessions').get().digest,'TEST-active');
+ assert.equal(db.sql.prepare("SELECT bucket FROM intake_rate_limits WHERE bucket LIKE 'TEST-%'").get().bucket,'TEST-active');
+ assert.equal(db.sql.prepare("SELECT count(*) n FROM notification_outbox WHERE kind='operator' AND needs_review=1 AND last_error='photo_review_required'").get().n,2);
+ assert.equal(mailed.filter(x=>x.attachments).length,1);assert.ok(mailed.find(x=>x.attachments).subject.includes(ids[2]));
+});
+
+test('TEST quarantine sends a bounded, private queue notice and delivers only the released inquiry at once',async t=>{
+ const {portal}=await import('./portal.mjs');
+ const db=database(),env={...guardEnv(db),METRICS_ENABLED:'true',PORTALS_ENABLED:'true'};t.after(()=>db.sql.close());
+ const messages=[],pending=[],ctx={waitUntil(p){pending.push(p)}};
+ t.mock.method(globalThis,'fetch',async(_,options)=>{messages.push(JSON.parse(options.body));return Response.json({id:'sim-'+messages.length})});
+ const ids=[];
+ for(let n=0;n<2;n++){
+  const guard_token=await newSession(env);
+  const x=payload({guard_token,name:'TEST secret '+n,note:'TEST https://example.invalid/a https://example.invalid/b https://example.invalid/c'});
+  const answer=await (await worker.fetch(request(x),env,ctx)).json();
+  assert.ok(answer.review_pending);ids.push(answer.inquiry_id);
+  assert.equal((await worker.fetch(request(x),env,ctx)).status,200);
+ }
+ await Promise.all(pending);await hourly(env);
+ assert.equal(messages.length,1);assert.equal(count(db,'notification_outbox'),0);assert.equal(count(db,'daily_metrics'),0);
+ assert.deepEqual(messages[0].to,[env.OPERATOR_EMAIL]);assert.match(messages[0].subject,/TEST/);
+ assert.match(messages[0].text,/staff#review/);assert.doesNotMatch(JSON.stringify(messages[0]),/secret|example.invalid|test01|37901|attachments/);
+ const admin={subject:'TEST-admin',role:'admin'};
+ const decision=(id,value)=>portal(new Request('https://preprod.example/api/portal/review/decide',{method:'POST',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},body:JSON.stringify({id,decision:value,evidence:'TEST operator'})}),env,admin,ctx);
+ assert.equal((await decision(ids[1],'rejected')).status,200);assert.equal(messages.length,1);
+ // A separate clear record is already queued. Manual release cannot drain unrelated messages.
+ const guard_token=await newSession(env);db.sql.exec('UPDATE intake_guard_sessions SET issued_ms=issued_ms-3000');
+ assert.equal((await worker.fetch(request(payload({guard_token,name:'TEST unrelated'})),env)).status,201);
+ assert.equal((await decision(ids[0],'clear')).status,200);await Promise.all(pending);
+ assert.equal((await decision(ids[0],'clear')).status,409);assert.equal(messages.length,3);
+ assert.ok(messages.slice(1).every(m=>m.subject.includes(ids[0])));
+ assert.deepEqual(messages.slice(1).map(m=>m.to[0]).sort(),[env.OPERATOR_EMAIL,payload().email].sort());
+ assert.equal(db.sql.prepare('SELECT count(*) n FROM notification_outbox WHERE sent_at IS NULL').get().n,2);
+});
+
+test('TEST unresolved review alerts recover after provider failure, ignore resolved cases and never expose contacts',async t=>{
+ const db=database(),env={...guardEnv(db),PORTALS_ENABLED:'true'};t.after(()=>db.sql.close());
+ const guard_token=await newSession(env),keys=[],tasks=[];
+ t.mock.method(globalThis,'fetch',async(_,options)=>{keys.push(options.headers['Idempotency-Key']);return keys.length===1?new Response('{}',{status:503}):Response.json({id:'TEST-retry'})});
+ await worker.fetch(request(payload({guard_token})),env,{waitUntil(p){tasks.push(p)}});await Promise.all(tasks);
+ assert.equal(keys.length,1);
+ db.sql.exec("UPDATE intake_rate_limits SET expires_at=datetime('now','+22 hours') WHERE bucket LIKE 'review/%'");
+ await hourly(env);await hourly(env);
+ assert.equal(keys.length,2);assert.equal(keys[0],keys[1]);assert.equal(count(db,'notification_outbox'),0);
+ db.sql.exec("UPDATE inquiries SET spam_state='rejected';DELETE FROM intake_rate_limits WHERE bucket LIKE 'review/%'");
+ await hourly(env);assert.equal(keys.length,2);
 });

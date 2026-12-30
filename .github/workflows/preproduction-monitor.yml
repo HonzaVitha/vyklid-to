@@ -1,4 +1,4 @@
-name: Preproduction operations monitor
+name: Zvládnem.to production monitor
 on:
   schedule:
     - cron: '17 */6 * * *'
@@ -18,9 +18,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Read-only uptime, noindex, private API and queue checks
+      - name: Read-only live sites, indexing, private API, hourly schedule, queue and retention checks
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_MIGRATION_API_TOKEN: ${{ secrets.CLOUDFLARE_MIGRATION_API_TOKEN }}
           VYRESIME_PREPROD_DEPLOY: ${{ vars.VYRESIME_PREPROD_DEPLOY }}
-        run: node tools/preprod-ops-check.mjs
+        run: node tools/live-ops-check.mjs

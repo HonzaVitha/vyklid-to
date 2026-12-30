@@ -85,7 +85,7 @@ const quoteCases=[
 const get=(url,options={})=>fetch(url,{cache:'no-store',signal:AbortSignal.timeout(20000),...options});
 const liveRevision=async()=>Number((await sql('SELECT COALESCE(MAX(revision),0) AS revision FROM price_lists'))[0]?.revision);
 async function getList(host,legacy=false){
- const r=await get(host+'/api/pricing',{redirect:'error'});check(r.ok&&/no-store/i.test(r.headers.get('cache-control')||'')&&!['HIT','STALE','UPDATING','EXPIRED','REVALIDATED'].includes((r.headers.get('cf-cache-status')||'').toUpperCase())&&Number(r.headers.get('age')||0)===0,'Public pricing response not fresh.');
+ const r=await get(host+'/api/pricing?v=2',{redirect:'error'});check(r.ok&&/no-store/i.test(r.headers.get('cache-control')||'')&&!['HIT','STALE','UPDATING','EXPIRED','REVALIDATED'].includes((r.headers.get('cf-cache-status')||'').toUpperCase())&&Number(r.headers.get('age')||0)===0,'Public pricing response not fresh.');
  const list=await r.json();check(Number.isSafeInteger(list.revision)&&list.revision>=0,'Invalid pricing revision.');
  return {revision:list.revision,config:legacy?list.config:validatePricing(list.config)};
 }
@@ -188,6 +188,8 @@ try{
  check(applied.every(n=>files.includes(n))&&(!pending.length||(pending.join(',')===migration&&spawnSync('git',['log','-1','--format=%s'],{encoding:'utf8'}).stdout.includes('[partners-0108]'))),'Unexpected migration');
  check(applied.includes('0104_lead_marketing_delivery.sql')&&applied.includes('0106_price_lists.sql'),'Required prior deployment not finished.');
  priorList=await getList(hosts[0],true);
+ // Compare equivalent tariff documents during rollout without editing any stored revision.
+ if(Object.hasOwn(priorList.config.clearance,'targetAfterVoucher'))priorList.config=readStoredPricing(priorList.config);
  // Apply only the agreed revision-zero tariff. Never overwrite an admin edit.
  const previous=structuredClone(DEFAULT_PRICE_LIST);
  previous.config.moving.hourly=1200;

@@ -18,11 +18,11 @@ async function limit(env,bucket,maximum,seconds){
  return row.count<=maximum;
 }
 const active="p.status<>'suspended' AND lower(p.email)=a.email";
-export async function invite(env,id,subject,reset=false){
+export async function invite(env,id,subject,reset=false,expectedEmail){
  if(!guardReady(env)||!env.MAIL_API_KEY||!env.MAIL_FROM)return false;
  const db=env.DB;
  const p=await db.prepare("SELECT p.id,lower(p.email) email,a.verifier FROM partners p LEFT JOIN partner_logins a ON a.partner_id=p.id WHERE p.id=? AND p.status<>'suspended' AND (a.email IS NULL OR a.email=lower(p.email))").bind(id).first();
- if(!p||!!p.verifier!==reset||!await limit(env,'mail:'+id,4,3600))return false;
+ if(!p||!!p.verifier!==reset||(expectedEmail!==undefined&&expectedEmail!==p.email)||!await limit(env,'mail:'+id,4,3600))return false;
  if(id===TEST_ID&&p.email!==env.OPERATOR_EMAIL.toLowerCase())return false;
  const token=opaque(),digest=await hash(env,'link',token);
  const saved=await db.batch([
@@ -68,7 +68,7 @@ export async function loginApi(req,env,ctx,op){
  const ip=req.headers.get('CF-Connecting-IP')||'unknown';
  if(!await limit(env,op+':ip:'+ip,30,900)||!await limit(env,op+':email:'+email,op==='forgot'?3:10,900))return reply({},429);
  if(op==='forgot'){
- const send=async()=>{const r=await db.prepare('SELECT partner_id FROM partner_logins WHERE email=? AND verifier IS NOT NULL').bind(email).first();if(r)await invite(env,r.partner_id,'self',true)};
+ const send=async()=>{const r=await db.prepare('SELECT partner_id FROM partner_logins WHERE email=? AND verifier IS NOT NULL').bind(email).first();if(r)await invite(env,r.partner_id,'self',true,email)};
  ctx.waitUntil(send().catch(()=>{}));return reply({ok:true},202);
  }
  if(!valid(x.proof))return fail();

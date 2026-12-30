@@ -43,6 +43,7 @@ async function scenario(i){
  const count=i===0||i===6?10:1;
  const n=String(i+1).padStart(2,'0'),ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,locale:en?'en-GB':'cs-CZ',timezoneId:'Europe/Prague',extraHTTPHeaders:{'X-Local-Test-Client':String(i+1)}});
  const p=await ctx.newPage();p.setDefaultTimeout(15000);
+ let sessions=0;p.on('response',r=>{if(r.url()===site+'/api/inquiry-session'&&r.status()===201)sessions++});
  try{
   await p.goto(site+(en?'/en':'')+(moving?'/stehovani.html':'/'));
   const prompt=p.locator('.privacy-prompt');await prompt.getByRole('button',{name:en?'Essential only':'Pouze nezbytné',exact:true}).click();
@@ -90,7 +91,12 @@ async function scenario(i){
   await p.waitForTimeout(2100);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'horizontal overflow');
   const btn=moving?p.locator('#moving-send'):p.locator('#result button[type=submit]');
+  // Simulate an open form crossing the two-hour client TTL on both services.
+  // The replacement token goes through the real, unchanged server timing check.
+  const renew=i===0||i===6;
+  if(renew)await p.clock.setFixedTime(new Date(Date.now()+3*3600000));
   const [response]=await Promise.all([p.waitForResponse(r=>r.url()===site+'/api/inquiries'),btn.click()]);
+  if(renew)assert.equal(sessions,2,'expired guard session must have been renewed exactly once');
   const body=await response.json();assert.equal(response.status(),201,JSON.stringify(body));assert.equal(body.review_pending,false);
   await p.locator((moving?'#moving-receipt':'#receipt')+'[data-state=success]').waitFor();
   const row=sql.prepare('SELECT * FROM inquiries WHERE id=?').get(body.inquiry_id);
@@ -102,9 +108,9 @@ async function scenario(i){
 try{
  // Small groups keep the local browser and guard test representative.
  const rp=await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true,locale:'cs-CZ'});
- const list=await (await fetch(site+'/api/pricing')).json();
+ const list=await (await fetch(site+'/api/pricing?v=2')).json();
  list.config.moving.smallKm=25;list.config.moving.largeKm=40;list.revision=7;
- await rp.route('**/api/pricing',r=>r.fulfill({json:list}));
+ await rp.route('**/api/pricing?v=2',r=>r.fulfill({json:list}));
  rp.on('pageerror',err=>console.log('TEST browser error',err.message));
  await rp.goto(site+'/stehovani.html?qa=1&rooms=2&vehicle=van&km=20&f0=5&l0=0&f1=2&l1=0#rozsah');
  await rp.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();

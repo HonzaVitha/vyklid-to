@@ -1,8 +1,9 @@
 import {invite} from './partner-login.mjs';
-import {saveProfile,TEST_ID,testOffer,notifyOffer} from './partner-profiles.mjs';
+import {deliverNotifications} from './notifications.mjs';
+import {saveProfile,approveProfile,TEST_ID,testOffer,notifyOffer} from './partner-profiles.mjs';
 import {voucherPrice} from '../pricing.js';
 import {activePricing,pricingAdmin} from './price-admin.mjs';
-import {behaviorReady,makeReport,storeWeeklyReport,reportStatus} from './behavior.mjs';
+import {behaviorReady,makeReport,storeWeeklyReport,reportStatus,noTest} from './behavior.mjs';
 
 import {marketingAdmin} from './marketing-admin.mjs';
 // Server-side portal authorization. Never trust a browser-supplied role.
@@ -63,7 +64,7 @@ export async function identity(req,env,onDeny){
 const INQUIRY_STATES=['new','contacted','quoted','awaiting','no_response','lost','cancelled'];
 const CONVERTIBLE_STATES=['new','contacted','quoted','awaiting','no_response'];
 const convertibleSql="status IN ('new','contacted','quoted','awaiting','no_response')";
-export async function portal(req,env,actorOverride){
+export async function portal(req,env,actorOverride,ctx){
  const url=new URL(req.url);const actor=actorOverride||await identity(req,env);if(!actor)return reply({error:'Authentication required'},401);const admin=actor.role==='admin';if(!admin&&actor.role!=='partner')return reply({error:'Forbidden'},403);
  const path=url.pathname;
  if(path==='/api/portal/pricing')return pricingAdmin(req,env,actor);
@@ -79,14 +80,14 @@ export async function portal(req,env,actorOverride){
  if(path==='/api/portal/inquiries'&&admin){const r=await env.DB.prepare("SELECT i.id,i.service,i.created_at,i.postcode,i.name,i.phone,i.email,i.scope_json,i.note,i.timing,i.preferred_date,CASE WHEN i.pricing_version='manual-photo-v1' THEN NULL ELSE i.estimate_min_czk END AS estimate_min_czk,CASE WHEN i.pricing_version='manual-photo-v1' THEN NULL ELSE i.estimate_max_czk END AS estimate_max_czk,i.pricing_version,i.status FROM inquiries i WHERE i.spam_state='clear' AND NOT EXISTS(SELECT 1 FROM partner_jobs j WHERE j.inquiry_id=i.id) ORDER BY i.created_at DESC LIMIT 200").all();return reply({inquiries:r.results||[],moving_minimum:(await activePricing(env.DB)).config.moving.minimum})}
  if(path==='/api/portal/review'&&admin){const r=await env.DB.prepare("SELECT id,service,created_at,postcode,name,phone,email,scope_json,note,spam_reasons,CASE WHEN pricing_version='manual-photo-v1' THEN NULL ELSE estimate_min_czk END AS estimate_min_czk,CASE WHEN pricing_version='manual-photo-v1' THEN NULL ELSE estimate_max_czk END AS estimate_max_czk,pricing_version,timing,preferred_date FROM inquiries WHERE spam_state='review' ORDER BY created_at LIMIT 200").all();return reply({inquiries:r.results||[]})}
  if(path==='/api/portal/operations'&&admin){
-  const summary=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM inquiries WHERE spam_state='review') AS review_count,(SELECT COUNT(*) FROM notification_outbox WHERE sent_at IS NULL AND needs_review=1) AS mail_review,(SELECT COUNT(*) FROM notification_outbox WHERE sent_at IS NULL AND created_at<datetime('now','-10 minutes')) AS mail_delayed").first();
+  const summary=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM inquiries WHERE spam_state='review') AS review_count,(SELECT COUNT(*) FROM notification_outbox o JOIN inquiries i ON i.id=o.inquiry_id WHERE o.sent_at IS NULL AND "+noTest+") AS mail_pending_live,(SELECT COUNT(*) FROM notification_outbox o JOIN inquiries i ON i.id=o.inquiry_id WHERE o.sent_at IS NULL AND NOT ("+noTest+")) AS mail_pending_test,(SELECT COUNT(*) FROM notification_outbox WHERE sent_at IS NULL AND needs_review=1) AS mail_review,(SELECT COUNT(*) FROM notification_outbox WHERE sent_at IS NULL AND created_at<datetime('now','-10 minutes')) AS mail_delayed").first();
   const metrics=await env.DB.prepare("SELECT day,event,service,total FROM daily_metrics WHERE day>=date('now','-30 days') ORDER BY day DESC,event,service").all();
   const sources=await env.DB.prepare("SELECT day,event,service,source,total FROM daily_source_metrics WHERE day>=date('now','-30 days') ORDER BY day DESC,event,service,source").all();
   let behavior=null,behavior_status=null,behavior_error=false;
   if(behaviorReady(env))try{behavior=await makeReport(env.DB);behavior_status=await reportStatus(env.DB)}catch{behavior_error=true}
   return reply({summary,metrics:metrics.results||[],sources:sources.results||[],behavior,behavior_status,behavior_error,behavior_enabled:behaviorReady(env)})
  }
- if(path==='/api/portal/partners'&&admin){const r=await env.DB.prepare("SELECT p.id,company_name,company_id,email,status,contract_accepted_at,f.profile_json,f.revision,EXISTS(SELECT 1 FROM partner_logins a WHERE a.partner_id=p.id AND a.verifier IS NOT NULL AND a.email=lower(p.email)) AS activated FROM partners p LEFT JOIN partner_profiles f ON f.partner_id=p.id ORDER BY company_name LIMIT 200").all();return reply({partners:r.results||[]})}
+ if(path==='/api/portal/partners'&&admin){const r=await env.DB.prepare("SELECT p.id,company_name,company_id,email,status,contract_accepted_at,f.profile_json,COALESCE(f.revision,0) AS revision,EXISTS(SELECT 1 FROM partner_logins a WHERE a.partner_id=p.id AND a.verifier IS NOT NULL AND a.email=lower(p.email)) AS activated FROM partners p LEFT JOIN partner_profiles f ON f.partner_id=p.id ORDER BY company_name LIMIT 200").all();return reply({partners:r.results||[]})}
  if(path==='/api/portal/invoices'){const r=admin?await env.DB.prepare("SELECT id,job_id,partner_id,(SELECT i.name FROM partner_jobs j JOIN inquiries i ON j.inquiry_id=i.id WHERE j.id=commission_invoices.job_id) AS customer,fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=commission_invoices.job_id AND e.event_type='commission_standard20') AS standard_fee,status,invoice_number,due_at FROM commission_invoices ORDER BY id LIMIT 200").all():await env.DB.prepare("SELECT id,job_id,fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=commission_invoices.job_id AND e.event_type='commission_standard20') AS standard_fee,status,invoice_number,due_at FROM commission_invoices WHERE partner_id=? ORDER BY id LIMIT 200").bind(actor.partner_id).all();return reply({invoices:r.results||[]})}
  return reply({error:'Not found'},404)
  }
@@ -97,22 +98,20 @@ export async function portal(req,env,actorOverride){
  if(path==='/api/portal/partners/save'&&admin)return await saveProfile(env,x,actor,reply);
  const id=typeof x.id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(x.id)?x.id:null;if(!id)return reply({error:'Invalid ID'},400);
  if(path==='/api/portal/partners/invite'&&admin){
-  return await invite(env,id,actor.subject)?reply({ok:true}):reply({error:'Pozvánku nelze odeslat. Ověřte stav účtu nebo zkuste později.'},400);
+  return await invite(env,id,actor.subject,false,x.email)?reply({ok:true}):reply({error:'Pozvánku nelze odeslat. Ověřte stav účtu nebo zkuste později.'},400);
  }
- if(path==='/api/portal/partners/approve'&&admin){
-  if(id===TEST_ID||typeof x.evidence!=='string'||x.evidence.trim().length<5||x.evidence.length>300)return reply({},400);
-  const r=await env.DB.batch([
-   env.DB.prepare("UPDATE partners SET status='approved',contract_accepted_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending' AND contract_accepted_at IS NULL AND EXISTS(SELECT 1 FROM partner_logins a WHERE a.partner_id=partners.id AND a.email=lower(partners.email) AND a.verifier IS NOT NULL)").bind(id),
-   env.DB.prepare('UPDATE partner_logins SET approval_note=?,approved_by=? WHERE partner_id=? AND changes()=1').bind(x.evidence.trim(),actor.subject,id)]);
-  return r[1].meta.changes===1?reply({ok:true}):reply({},409);
- }
+ if(path==='/api/portal/partners/approve'&&admin)return await approveProfile(env,x,actor,reply);
  if(path==='/api/portal/review/decide'&&admin){
   if(!['clear','rejected'].includes(x.decision)||typeof x.evidence!=='string'||x.evidence.trim().length<5||x.evidence.length>500)return reply({error:'Review evidence required'},400);
   const r=await env.DB.batch([
    env.DB.prepare("UPDATE inquiries SET spam_state=? WHERE id=? AND spam_state='review'").bind(x.decision,id),
    env.DB.prepare("INSERT INTO inquiry_review_events(id,inquiry_id,actor_subject,decision,evidence) SELECT ?,id,?,?,? FROM inquiries WHERE id=? AND spam_state=? AND changes()=1").bind(crypto.randomUUID(),actor.subject,x.decision,x.evidence.trim(),id,x.decision),
    ...(env.LEAD_VOUCHERS_ENABLED==='true'&&x.decision==='rejected'?[env.DB.prepare("UPDATE lead_email_contacts SET voucher_inquiry_id=NULL,voucher_redeemed_at=NULL WHERE voucher_inquiry_id=? AND EXISTS(SELECT 1 FROM inquiries WHERE id=? AND spam_state='rejected')").bind(id,id)]:[])
-  ]);return r[0].meta?.changes===1?reply({ok:true}):reply({error:'Review conflict'},409)
+  ]);
+  if(r[0].meta?.changes!==1)return reply({error:'Review conflict'},409);
+  // guard_release has atomically queued this inquiry. Never drain unrelated mail here.
+  if(ctx&&x.decision==='clear')ctx.waitUntil(deliverNotifications(env,fetch,id).catch(()=>console.error('released_notification_failed')));
+  return reply({ok:true});
  }
  if(path==='/api/portal/inquiries/status'&&admin){
   if(!INQUIRY_STATES.includes(x.status)||!INQUIRY_STATES.includes(x.previous_status)||x.status===x.previous_status)return reply({error:'Invalid inquiry status'},400);
@@ -142,7 +141,7 @@ export async function portal(req,env,actorOverride){
  const pair=await env.DB.prepare("SELECT i.name,i.note,p.company_name,p.email,i.email customer,i.service,j.price_czk,j.fee_czk FROM partner_jobs j JOIN inquiries i ON i.id=j.inquiry_id JOIN partners p ON p.id=? WHERE j.id=?").bind(x.partner_id,id).first();
  if(!pair||testLabel(pair.name+' '+(pair.note||''))!==testLabel(pair.company_name))return reply({error:'TEST and live jobs must stay separate'},409);
  if(x.partner_id===TEST_ID&&!testOffer(pair,env))return reply({error:'TEST only'},409);
- const results=await env.DB.batch([env.DB.prepare("UPDATE partner_jobs SET status='offered',revision=revision+1 WHERE id=? AND revision=? AND status IN ('new','offered') AND EXISTS(SELECT 1 FROM partners WHERE id=? AND status='approved' AND (contract_accepted_at IS NOT NULL OR id='TEST-mail-partner'))").bind(id,x.revision,x.partner_id),env.DB.prepare("INSERT INTO job_offers(job_id,partner_id) SELECT id,? FROM partner_jobs WHERE id=? AND status='offered' AND revision=? AND changes()=1 ON CONFLICT(job_id,partner_id) DO UPDATE SET status='open'").bind(x.partner_id,id,x.revision+1),
+ const results=await env.DB.batch([env.DB.prepare("UPDATE partner_jobs SET status='offered',revision=revision+1 WHERE id=? AND revision=? AND status IN ('new','offered') AND EXISTS(SELECT 1 FROM partners WHERE id=? AND email=? AND status='approved' AND (contract_accepted_at IS NOT NULL OR id='TEST-mail-partner'))").bind(id,x.revision,x.partner_id,pair.email),env.DB.prepare("INSERT INTO job_offers(job_id,partner_id) SELECT id,? FROM partner_jobs WHERE id=? AND status='offered' AND revision=? AND changes()=1 ON CONFLICT(job_id,partner_id) DO UPDATE SET status='open'").bind(x.partner_id,id,x.revision+1),
  env.DB.prepare("INSERT INTO partner_offer_mail(job_id,partner_id,revision) SELECT ?,?,? WHERE changes()=1").bind(id,x.partner_id,x.revision+1)]);
  if(results[0].meta?.changes!==1)return reply({error:'Offer conflict'},409);
  const sent=x.notify===true&&env.MAIL_API_KEY&&env.MAIL_FROM?await notifyOffer(env,id,x.partner_id,x.revision+1,pair):false;

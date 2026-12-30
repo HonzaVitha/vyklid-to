@@ -2,17 +2,39 @@ import {language} from './i18n.js';
 const tr=(a,b)=>language==='en'?b:a;
 const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bnamesti\b/g,'nam').replace(/\btrida\b/g,'tr').replace(/[^a-z0-9/]+/g,' ').trim();
 const cache=new Map(),chosen=new WeakMap();
+const sourcePath='/assets/ruian-20261130/';
+const options={referrerPolicy:'no-referrer',credentials:'omit',cache:'force-cache',redirect:'error'};
 function read(name){
- if(!cache.has(name))cache.set(name,fetch('/assets/ruian-20261130/'+name+'.json',{referrerPolicy:'no-referrer'}).then(r=>{if(!r.ok)throw Error();return r.json()}).catch(e=>{cache.delete(name);throw e}));
+ if(!cache.has(name))cache.set(name,fetch(sourcePath+name+'.json',options).then(r=>{if(!r.ok)throw Error();return r.json()}).catch(e=>{cache.delete(name);throw e}));
  return cache.get(name);
 }
-let groups;
-async function lookup(text){
- if(!groups)groups=(await read('index')).map(([street,city,zip],id)=>({street,city,zip,id,key:clean(street+' '+city+' '+zip)}));
+// Keep the query in this tab. The same compact index serves every Czech town.
+// Consecutive streets share city and postcode. Their order is also the ID used
+// by the house-number and coordinate files, including repeated street names.
+async function streets(){
+ const packed=typeof DecompressionStream==='function';
+ const response=await fetch(sourcePath+'streets-v1.'+(packed?'bin':'json'),options);
+ if(!response.ok)throw Error('Street index');
+ const rows=await (packed?new Response(response.body.pipeThrough(new DecompressionStream('gzip'))):response).json();
+ const groups=[];
+ for(const row of rows){
+  const [city,zip]=row,suffix=clean(city+' '+zip);
+  for(let i=2;i<row.length;i++){
+   const street=row[i];
+   groups.push({street,city,zip,id:groups.length,key:clean(street)+' '+suffix});
+  }
+ }
+ return groups;
+}
+let index;
+export async function lookup(text,current=()=>true){
  const words=clean(text).split(' ').filter(Boolean);
  const number=words.findLast((w,i)=>words[i-1]!=='praha'&&/^\d{1,4}(?:\/\d*[a-z]?)?$/.test(w))||'';
  const terms=words.slice();if(number)terms.splice(terms.lastIndexOf(number),1);
- if(!terms.length)return [];
+ if(!terms.length||text.trim().length<3)return [];
+ index??=streets().catch(error=>{index=null;throw error});
+ const groups=await index;
+ if(!current())return [];
  const matches=[];
  for(const g of groups){
   if(terms.every(w=>/^\d+$/.test(w)?(' '+g.key+' ').includes(' '+w+' '):g.key.includes(w)))matches.push(g);
@@ -21,6 +43,7 @@ async function lookup(text){
  matches.sort((a,b)=>score(a)-score(b));
  const output=[];
  for(const g of matches.slice(0,16)){
+  if(!current())return [];
   const nums=(await read(Math.floor(g.id/256)))[g.id%256];
   const options=number?nums.filter(n=>n.startsWith(number)||n.includes('/'+number)).sort((a,b)=>Number(b===number)-Number(a===number)):nums;
   for(const n of options.slice(0,matches.length===1?6:2)){
@@ -48,7 +71,6 @@ function suggest(input,postal){
  let generation=0,timer,active=-1,auto='';
  function close(){generation++;clearTimeout(timer);list.replaceChildren();active=-1;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant')}
  input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');list.id='addr-'+crypto.randomUUID();input.setAttribute('aria-controls',list.id);list.setAttribute('role','listbox');close();
- input.addEventListener('focus',()=>{read('index').catch(()=>{})},{once:true});
  input.addEventListener('input',()=>{
   close();chosen.delete(input);
   if(postal)postal.closest('label').hidden=false;
@@ -57,7 +79,7 @@ function suggest(input,postal){
   const q=input.value.trim(),gen=generation;if(q.length<3)return;
   timer=setTimeout(async()=>{
    try{
-    const rows=await lookup(q);
+    const rows=await lookup(q,()=>gen===generation&&input.isConnected);
     if(gen!==generation||!input.isConnected)return;
     for(const row of rows){
      const b=el('button','adr-choice',row.address);b.type='button';b.tabIndex=-1;b.id=list.id+'-'+list.children.length;b.setAttribute('role','option');

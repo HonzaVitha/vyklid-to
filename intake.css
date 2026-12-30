@@ -25,7 +25,12 @@
 .voucher-check input{width:auto;min-width:16px;height:16px;margin-top:3px}
 .voucher-form small{font-size:.875rem;line-height:1.45}
 .voucher-open{margin:8px 0}
-.voucher-confirm{border:1px solid #9db19f;border-radius:8px;padding:12px;margin:10px 0}
+.voucher-confirm{box-sizing:border-box;width:min(100%,36rem);border:1px solid #9db19f;border-radius:8px;padding:16px;margin:12px auto;background:#fffdf8;display:grid;gap:12px;scroll-margin-top:90px}
+.voucher-confirm h3,.voucher-confirm p{margin:0}
+.voucher-confirm .voucher-check{font-weight:400;display:flex;align-items:flex-start;gap:8px}
+.voucher-confirm .voucher-check input{flex:0 0 18px;width:18px;height:18px}
+.voucher-confirm button{white-space:normal;min-height:44px}
+.voucher-confirm p:empty{display:none}
 @media(max-width:600px){.voucher-dialog{margin:auto auto 0;width:100%;max-width:100%;max-height:86dvh;border-radius:16px 16px 0 0;padding:20px}}
 
 .voucher-dialog{padding:0 18px 16px;margin:auto;width:min(96vw,540px);max-width:96vw;max-height:calc(min(100dvh,var(--voucher-height,100dvh)) - 16px);border-radius:16px;overscroll-behavior:contain}
