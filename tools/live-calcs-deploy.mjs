@@ -184,9 +184,9 @@ try{
  checkDatabase(await api('/d1/database/'+DB_ID),DB_ID);
  const cron=await api(schedules);check(Array.isArray(cron.schedules)&&cron.schedules.length===1&&cron.schedules[0].cron==='0 * * * *','Unexpected existing cron; stop.');
  const files=readdirSync(resolve(root,'backend/migrations')).filter(n=>n.endsWith('.sql')).sort(),applied=(await sql('SELECT name FROM d1_migrations ORDER BY id')).map(r=>r.name);
- const migration='0108_partner_login.sql',pending=files.filter(n=>!applied.includes(n));
- check(applied.every(n=>files.includes(n))&&(!pending.length||(pending.join(',')===migration&&spawnSync('git',['log','-1','--format=%s'],{encoding:'utf8'}).stdout.includes('[partners-0108]'))),'Unexpected migration');
- check(applied.includes('0104_lead_marketing_delivery.sql')&&applied.includes('0106_price_lists.sql'),'Required prior deployment not finished.');
+ const migration='0109_ad_spend.sql',pending=files.filter(n=>!applied.includes(n));
+ check(applied.every(n=>files.includes(n))&&(!pending.length||(pending.join(',')===migration&&spawnSync('git',['log','-1','--format=%s'],{encoding:'utf8'}).stdout.includes('[cost-0109]'))),'Unexpected migration');
+ check(applied.includes('0108_partner_login.sql')&&applied.includes('0104_lead_marketing_delivery.sql')&&applied.includes('0106_price_lists.sql'),'Required prior deployment not finished.');
  priorList=await getList(hosts[0],true);
  // Apply only the agreed revision-zero tariff. Never overwrite an admin edit.
  const previous=structuredClone(DEFAULT_PRICE_LIST);
@@ -216,7 +216,7 @@ try{
   for(const row of db.prepare('SELECT * FROM '+table+' ORDER BY '+key).iterate()){digest.update(JSON.stringify(row));digest.update('\n');count++;}
   return JSON.stringify([count,digest.digest('hex')]);
  };
- const tables=[['partner_profiles','partner_id'],['partner_offer_mail','job_id,partner_id,revision'],['partners','id'],['partner_jobs','id'],['commission_invoices','id'],['portal_users','subject'],['inquiries','id'],['inquiry_photos','inquiry_id,ordinal'],['notification_outbox','inquiry_id,kind']];
+ const tables=[['partner_logins','partner_id'],['partner_profiles','partner_id'],['partner_offer_mail','job_id,partner_id,revision'],['partners','id'],['partner_jobs','id'],['commission_invoices','id'],['portal_users','subject'],['inquiries','id'],['inquiry_photos','inquiry_id,ordinal'],['notification_outbox','inquiry_id,kind']];
  try{
   restored=new DatabaseSync(':memory:',{enableForeignKeyConstraints:false});
   restored.exec(readFileSync(dump,'utf8'));restored.exec('PRAGMA foreign_keys=ON');
@@ -228,7 +228,7 @@ try{
   restored.exec('BEGIN;\n'+readFileSync(resolve(root,'backend/migrations',migration),'utf8')+'\nCOMMIT;');
   check(integrity(),'migration integrity');
   check(JSON.stringify(snapshot)===JSON.stringify(tables.map(([table,key])=>hashTable(restored,table,key))),'migration changed existing data');
-  check(restored.prepare('SELECT count(*) n FROM partner_logins').get().n===0&&restored.prepare('SELECT count(*) n FROM partner_links').get().n===0&&restored.prepare('SELECT count(*) n FROM partner_sessions').get().n===0,'new tables');
+  check(restored.prepare('SELECT count(*) n FROM ad_spend').get().n===0,'new cost table');
  }catch{throw Error('Private restore or migration rehearsal failed; production untouched (private data withheld).');}
  console.log('Production export restored in isolated SQLite: integrity, FK and exact history verified. Migration rehearsal preserved all inquiry, photo and outbox row counts AND hashes. Private snapshot not logged or uploaded.');
  check(await active()===before,'Concurrent Worker change before migration.');
@@ -238,7 +238,7 @@ try{
  check(migrationHead.status===0&&migrationHead.stdout.trim().split(/\s+/)[0]===e.GITHUB_SHA,'Main advanced before deployment.');
 
  check(await liveRevision()===priorList.revision,'Concurrent pricing revision');
- wrangler('Apply approved partner profile schema 0108',['d1','migrations','apply','DB','--remote']);
+ wrangler('Apply approved ad spend schema 0109',['d1','migrations','apply','DB','--remote']);
  check(isDeepStrictEqual((await sql('SELECT name FROM d1_migrations ORDER BY id')).map(r=>r.name),[...applied,migration]),'Unexpected migration state');
  check(await active()===before,'Concurrent Worker');
  check(spawnSync('git',['ls-remote','origin','refs/heads/main'],{cwd:root,encoding:'utf8',timeout:20000}).stdout.trim().split(/\s+/)[0]===e.GITHUB_SHA,'Main advanced');

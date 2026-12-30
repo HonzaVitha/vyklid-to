@@ -59,7 +59,7 @@ export function eventPayload(name,service,id,choice,config=CONFIG){
 }
 // GA4 is opt-in on public production pages only. Scope cookies to each origin,
 // like the preference itself. Never use raw URLs, titles, form fields or IDs.
-const GA='G-17BKD2PP49', GA_SCOPE='zvladnem-ga4-v1';
+const GA='G-17BKD2PP49', GA_SCOPE='zvladnem-ga4-v2-cost';
 let started=false,expiry;
 function publicPage(){
  return location.protocol==='https:'&&['zvladnem.to','stehovani.zvladnem.to','vyklizeni.zvladnem.to'].includes(location.hostname)
@@ -191,6 +191,13 @@ function analyticsDimensions(){
  try{if(qa)sessionStorage.setItem('zvladnem-analytics-qa','1');qa=qa||sessionStorage.getItem('zvladnem-analytics-qa')==='1';}catch{}
  return {analytics_region:regionCategory(locality),analytics_screen:matchMedia('(max-width: 767px)').matches?'narrow':'wide',analytics_mode:qa?'qa':'live'};
 }
+export function costConsent(){
+ try{
+  if(!publicPage()||!detailed(active)||!loadChoice()?.analytics||analyticsDimensions().analytics_mode!=='live'||new URLSearchParams(location.search).has('ga_test'))return {};
+  const channel=gaSource();
+  return {ad_scope:'cost-v1',ad_channel:['google_ads','sklik'].includes(channel)?channel:'other'};
+ }catch{return {}}
+}
 export function analyticsConsent(){
  return active.analytics&&loadChoice()?.analytics===true?{analytics_consent:true,analytics_policy:policy(active),analytics_source:currentSource(),...(detailed(active)?analyticsDimensions():{})}:{};
 }
@@ -273,7 +280,7 @@ function init(){
  const save=button(t('Uložit výběr','Save choices'),()=>apply({analytics:box.checked,marketing:false}));
  controls.addEventListener('submit',e=>e.preventDefault());
  dialog.append(close,heading,description,essential,controls,marketing,message,buttons);document.body.append(dialog);
- const gaInfo=t('S vaším souhlasem měříme návštěvy a průchod kalkulací interně a pomocí Google Analytics 4 (cookies až 180 dní). Reklamní sledování je vypnuté.','With your consent we measure visits and calculator use internally and with Google Analytics 4 (cookies up to 180 days). Ad tracking is off.');
+ const gaInfo=t('S vaším souhlasem měříme návštěvy a průchod kalkulací interně a pomocí Google Analytics 4 (cookies až 180 dní). Zdroj návštěvy propojíme interně s poptávkou, zakázkou a provizí pro vyhodnocení reklamy. Reklamní sledování je vypnuté.','With your consent we measure visits and calculator use internally and with Google Analytics 4 (cookies up to 180 days). We link the traffic source to your inquiry, job and commission internally to measure ad performance. Ad tracking is off.');
  function refresh(){
   box.disabled=!active.analytics;box.checked=loadChoice()?.analytics===true;save.hidden=!active.analytics;
   caption.textContent=active.analytics&&detailed(active)?t('Povolit nepovinné souhrnné měření návštěvnosti.','Allow optional aggregate visitor measurement.'):active.analytics?t('Povolit nepovinné souhrnné měření návštěvnosti.','Allow optional aggregate visitor measurement.'):t('Analytika – momentálně vypnutá','Analytics – currently disabled');

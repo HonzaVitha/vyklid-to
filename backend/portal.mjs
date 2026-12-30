@@ -1,3 +1,4 @@
+import {adResults,saveSpend} from './ad-results.mjs';
 import {invite} from './partner-login.mjs';
 import {saveProfile,TEST_ID,testOffer,notifyOffer} from './partner-profiles.mjs';
 import {voucherPrice} from '../pricing.js';
@@ -66,10 +67,15 @@ const convertibleSql="status IN ('new','contacted','quoted','awaiting','no_respo
 export async function portal(req,env,actorOverride){
  const url=new URL(req.url);const actor=actorOverride||await identity(req,env);if(!actor)return reply({error:'Authentication required'},401);const admin=actor.role==='admin';if(!admin&&actor.role!=='partner')return reply({error:'Forbidden'},403);
  const path=url.pathname;
+ if(path==='/api/portal/ad-results'&&!admin)return reply({error:'Forbidden'},403);
  if(path==='/api/portal/pricing')return pricingAdmin(req,env,actor);
  if(path.startsWith('/api/portal/marketing/'))return marketingAdmin(req,env,actor);
  try{
  if(req.method==='GET'){
+ if(path==='/api/portal/ad-results'){
+  const result=await adResults(env.DB,Number(url.searchParams.get('days')||7),url.searchParams.get('end')||undefined);
+  return result?reply(result):reply({error:'Invalid period'},400);
+ }
  if(path==='/api/portal/me')return reply({role:actor.role});
  if(path==='/api/portal/jobs'){
  const fields="j.id,j.status,j.price_czk,j.fee_czk,EXISTS(SELECT 1 FROM job_events e WHERE e.job_id=j.id AND e.event_type='commission_standard20') AS standard_fee,j.scheduled_at,j.revision,i.service,i.postcode,CASE WHEN i.pricing_version='manual-photo-v1' THEN NULL ELSE i.estimate_min_czk END AS estimate_min_czk,CASE WHEN i.pricing_version='manual-photo-v1' THEN NULL ELSE i.estimate_max_czk END AS estimate_max_czk,i.pricing_version";
@@ -93,6 +99,7 @@ export async function portal(req,env,actorOverride){
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.startsWith('application/json'))return reply({error:'Invalid origin or content type'},403);
  const raw=await req.text();if(raw.length>10000)return reply({error:'Too large'},413);let x;try{x=JSON.parse(raw)}catch{return reply({error:'Invalid JSON'},400)}if(!x||typeof x!=='object')return reply({error:'Invalid data'},400);
+ if(path==='/api/portal/ad-results')return await saveSpend(env.DB,x.rows)?reply({ok:true}):reply({error:'Neplatné nebo duplicitní řádky nákladů.'},400);
  if(path==='/api/portal/behavior/report'&&admin){if(!behaviorReady(env))return reply({error:'Measurement disabled'},409);const created=await storeWeeklyReport(env.DB);return reply({created,...await reportStatus(env.DB)});}
  if(path==='/api/portal/partners/save'&&admin)return await saveProfile(env,x,actor,reply);
  const id=typeof x.id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(x.id)?x.id:null;if(!id)return reply({error:'Invalid ID'},400);
