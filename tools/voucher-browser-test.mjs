@@ -44,6 +44,13 @@ async function scenario(i){
   const result=await p.goto(url);assert.ok(result?.ok());
   const prompt=p.locator('.privacy-prompt');await prompt.getByRole('button',{name:en?'Essential only':'Pouze nezbytné',exact:true}).click();
   await p.locator('.voucher-open').waitFor();
+  if(i===1&&!live){
+   const note=p.locator('textarea[name=note]');
+   await note.fill('TEST complication');
+   await p.waitForTimeout(16200);
+   assert.equal(await p.locator('.voucher-dialog[open]').count(),0);
+   assert.equal(await note.inputValue(),'TEST complication');
+  }
   if(i===0&&!live)await p.locator('.voucher-dialog[open]').waitFor();else await p.locator('.voucher-open').click();
   const dialog=p.locator('.voucher-dialog[open]');await dialog.waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'horizontal overflow');
