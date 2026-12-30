@@ -140,7 +140,7 @@ export default {
    const res=bundled?new Response(CALCULATOR_HTML[filename],{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}}):await env.ASSETS.fetch(seoAssetRequest(req,originalUrl,seoEnv));
    const headers=new Headers(res.headers);
    headers.set('X-Robots-Tag','noindex');headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','strict-origin-when-cross-origin');headers.set('X-Frame-Options','DENY');headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
-   headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://api.mapy.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+   headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://api.mapy.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
    if(headers.get('Content-Type')?.includes('text/html'))headers.set('Cache-Control',bundled?'no-store':'no-cache');
    return seoAssetResponse(res,headers,req,originalUrl,seoEnv);
   }
