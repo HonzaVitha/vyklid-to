@@ -999,6 +999,48 @@ function retentionFixture(t){
  return {db,add};
 }
 
+test('TEST: approved hourly expiry covers whole sets, including unresolved mail, without deleting inquiries',async t=>{
+ const {db,add}=retentionFixture(t),log=t.mock.method(console,'log',()=>{});
+ const env={DB:db,PHOTO_RETENTION_MODE:'expire-30d',PHOTOS_ENABLED:'false'};
+ const health=async cfg=>(await (await worker.fetch(new Request('https://zvladnem.to/api/health'),cfg)).json()).photo_retention_days;
+ assert.equal(await health(env),30);
+ assert.equal(await health({...env,PHOTO_RETENTION_MODE:'audit'}),null);
+ add('TEST-29',29);add('TEST-boundary',30,'success',10);add('TEST-40',40);
+ for(const state of ['queued','manual','ambiguous','missing','review','rejected'])add('TEST-'+state,31,state);
+ for(let i=0;i<11;i++)add('TEST-batch-'+i,32,'success',2);
+ db.sql.exec("INSERT INTO notification_outbox(inquiry_id,kind) VALUES('TEST-queued','customer')");
+ const pending=[],mail=count(db,'notification_outbox');
+ await worker.scheduled({cron:'* * * * *'},env,{waitUntil(p){pending.push(p)}});
+ await Promise.all(pending);await hourly({...env,PHOTO_RETENTION_MODE:'audit'});
+ assert.equal(count(db,'inquiry_photos'),40);
+ await hourly(env);
+ assert.deepEqual(log.mock.calls.at(-1).arguments,['photo_retention',{mode:'expire',removed:39,ready:0,held:0}]);
+ assert.equal(count(db,'inquiry_photos'),1);
+ assert.equal(db.sql.prepare('SELECT inquiry_id FROM inquiry_photos').get().inquiry_id,'TEST-29');
+ assert.equal(count(db,'inquiries'),20);
+ assert.equal(count(db,'notification_outbox'),mail);
+ assert.equal(db.sql.prepare("SELECT spam_state FROM inquiries WHERE id='TEST-review'").get().spam_state,'review');
+ assert.equal(db.sql.prepare("SELECT last_error FROM notification_outbox WHERE inquiry_id='TEST-queued' AND kind='operator' AND needs_review=1").get().last_error,'photo_review_required');
+ assert.equal(db.sql.prepare("SELECT needs_review FROM notification_outbox WHERE inquiry_id='TEST-queued' AND kind='customer'").get().needs_review,0);
+ await hourly(env);
+ assert.deepEqual(log.mock.calls.at(-1).arguments,['photo_retention',{mode:'expire',removed:0,ready:0,held:0}]);
+});
+
+test('TEST: failed expiry rolls back the queue change, the next hourly run recovers',async t=>{
+ const {db,add}=retentionFixture(t),errors=t.mock.method(console,'error',()=>{});
+ const env={DB:db,PHOTO_RETENTION_MODE:'expire-30d'};
+ add('TEST-rollback',40,'queued');
+ db.sql.exec("CREATE TRIGGER stop_delete BEFORE DELETE ON inquiry_photos BEGIN SELECT RAISE(ABORT,'TEST failure'); END");
+ await hourly(env);
+ assert.deepEqual(errors.mock.calls.map(c=>c.arguments),[['photo_retention_failed']]);
+ assert.equal(count(db,'inquiry_photos'),1);
+ assert.equal(db.sql.prepare('SELECT needs_review FROM notification_outbox').get().needs_review,0);
+ db.sql.exec('DROP TRIGGER stop_delete');
+ await hourly(env);
+ assert.equal(count(db,'inquiry_photos'),0);
+ assert.equal(db.sql.prepare('SELECT needs_review FROM notification_outbox').get().needs_review,1);
+});
+
 test('TEST: hourly retention only audits totals, even with a stale delete flag or uploads disabled',async t=>{
  const {db,add}=retentionFixture(t),log=t.mock.method(console,'log',()=>{});
  add('TEST-29',29);add('TEST-30',30,'success',10);add('TEST-31',31);add('TEST-queued',31,'queued');
