@@ -30,6 +30,8 @@ jobs:
         run: node tools/partner-profile-browser-test.mjs
       - name: TEST photo estimates through both real UI forms (isolated SQLite, simulated providers)
         run: node tools/photo-browser-test.mjs
+      - name: TEST calculator events and consent (local pages, intercepted metrics only)
+        run: node tools/calculator-metrics-test.mjs
       - name: TEST 5+5 voucher captures and confirmations (isolated SQLite, simulated mail)
         run: node tools/voucher-browser-test.mjs
       - name: TEST lead dashboard (isolated SQLite, desktop and mobile)
@@ -507,7 +509,9 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
-          import {SEO_HOSTS,indexNowKeys} from './backend/seo.mjs';
+          import {SEO_HOSTS,indexNowKeys,publicSEO,sitemapUrls} from './backend/seo.mjs';
+          globalThis.SEO_PRODUCTION=true;
+          const scope=publicSEO({INQUIRIES_ENABLED:'true',PORTALS_ENABLED:'true'});
           const batches=[];
           for(const host of SEO_HOSTS){
             const base='https://'+host,key=indexNowKeys[host];
@@ -519,11 +523,14 @@ jobs:
             assert.equal(await get('/'+key+'.txt'),key);
             const xml=await get('/sitemap.xml');
             const urlList=Array.from(xml.matchAll(/<loc>([^<]+)<\/loc>/g),m=>m[1]);
-            assert.equal(urlList.length,host==='zvladnem.to'?5:240);
+            const approved=sitemapUrls(host,scope);
+            assert.ok(approved.length>0&&approved.length<=10000);
             assert.equal(new Set(urlList).size,urlList.length);
+            assert.deepEqual([...urlList].sort(),[...approved].sort());
             for(const url of urlList){
               assert.ok(url.startsWith(base+'/'));
-              assert.match(url.slice(base.length),/^\/(?:en\/|en\/stehovani|en\/jak-to-funguje|lokality|jak-to-funguje|stehovani|lokalni\/(?:vyklizeni|stehovani)\/[a-z0-9-]+)?$/);
+              const parsed=new URL(url);
+              assert.ok(parsed.origin===base&&!parsed.search&&!parsed.hash);
             }
             batches.push({host,key,urlList});
           }

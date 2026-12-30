@@ -123,7 +123,7 @@ async function verifyPublic(list){
  for(const [host,page,marker] of [[hosts[1],'/','id="carry"'],[hosts[2],'/stehovani','name="rooms"']]){
   const r=await get(host+page),html=await r.text();
   check(r.ok&&html.includes(marker)&&html.includes(dir.slice(1)+'intake.js')&&!html.includes('Lokalita nakládky (nepovinné)'),'Public calculator HTML not current '+host+' status='+r.status+' scope='+html.includes(marker)+' module='+html.includes(dir.slice(1)+'intake.js')+' obsolete='+html.includes('Lokalita nakládky (nepovinné)'));
-  for(const name of ['pricing.js','intake.js','address-book.js','road-worker.js','lead-discount.js','calculator.js']){
+  for(const name of ['pricing.js','intake.js','address-book.js','road-worker.js','lead-discount.js','calculator.js','consent.js','hosting.js']){
    const js=await get(host+dir+name),actual=Buffer.from(await js.arrayBuffer()),expected=readFileSync(resolve(path,versions[0],name));
    check(js.ok&&actual.equals(expected),'Versioned module differs '+host+dir+name);
   }
@@ -191,6 +191,30 @@ async function verifyPublic(list){
     check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&getComputedStyle(document.body).fontSize==='15px'),'Mobile layout '+url);
     console.log('Mobile layout and pricing OK '+url);
    }finally{await p.close()}
+  }
+  // Check real service handoff without creating an inquiry or submitting contact data.
+  {
+   const page=await browser.newPage({locale:'cs-CZ',viewport:{width:360,height:800}});
+   page.setDefaultTimeout(15000);
+   try{
+    await page.goto(hosts[0]+'/?qa=1&locality=ceske-budejovice&rooms=2',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>new URL(document.querySelector('[data-service-link=clearance]').href).searchParams.get('locality')==='ceske-budejovice');
+    const entries=[];
+    for(const [service,host] of [['clearance',hosts[1]],['moving',hosts[2]]]){
+     const url=new URL(await page.locator('[data-service-link='+service+']').first().getAttribute('href'));
+     check(url.origin===host&&url.searchParams.get('qa')==='1'&&url.searchParams.get('locality')==='ceske-budejovice'&&url.searchParams.get('rooms')===(service==='moving'?'2':null),'Incorrect homepage handoff');
+     entries.push([service,url.href]);
+    }
+    for(const [service,href] of entries){
+     await page.goto(href,{waitUntil:'domcontentloaded'});
+     await page.locator('.area-hint').waitFor();
+     check((await page.locator('.area-hint').innerText()).includes('České Budějovice'),'Missing preferred area');
+     if(service==='clearance'){
+      check(await page.locator('.option[aria-pressed=true]').getAttribute('data-type')==='flat'&&await page.locator('#volume').inputValue()==='15','Missing default flat');
+     }else check(await page.locator('[name=rooms]').inputValue()==='2','Missing room count');
+    }
+    console.log('Live TEST České Budějovice – both hub links, flat by default and two rooms OK');
+   }finally{await page.close()}
   }
   // Follow actual model links in QA mode, without creating an intake session or sending an enquiry.
   for(const [host,area,key,value] of [[hosts[1],'vyklizeni','size','15'],[hosts[2],'stehovani','rooms','2']]){

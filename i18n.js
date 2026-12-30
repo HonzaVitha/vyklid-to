@@ -12,7 +12,8 @@ export function translate(text,locale=language){
  return text;
 }
 // Only calculator choices and sections are carried across languages; never contacts or notes.
-if(typeof document!=='undefined'){
+// The service hub filters its own public presets in hosting.js.
+if(typeof document!=='undefined'&&document.body?.dataset?.layout!=='service-hub'){
  document.querySelectorAll('[data-language-switch]').forEach(link=>{
   const target=new URL(link.href);target.search=location.search;target.hash=location.hash;link.href=target.href;
  });

@@ -1,4 +1,4 @@
-import {testClearance} from './clearance-check.mjs';
+import {testClearance,testLocalEntry} from './clearance-check.mjs';
 import {testRoad} from './road-check.mjs';
 // TEST only: real browser -> actual Worker -> isolated SQLite -> mocked mail; AI disabled.
 // Never uses a real provider, domain, customer, supplier, production D1 or secret.
@@ -145,7 +145,8 @@ try{
  await rp.locator('.privacy-prompt').getByRole('button',{name:'Pouze nezbytné',exact:true}).click();
  await testRoad(rp,list);
  await rp.goto(site+'/?qa=1');
- await testClearance(rp,list);await rp.close();
+ await testClearance(rp,list);
+ await testLocalEntry(rp,site);await rp.close();
  for(let i=0;i<10;i+=2)await Promise.all([scenario(i),scenario(i+1)]);
  assert.equal(aiCalls,0);assert.equal(sql.prepare('SELECT count(*) n FROM inquiries').get().n,10);
  assert.equal(sql.prepare('SELECT count(*) n FROM inquiry_photos').get().n,28);

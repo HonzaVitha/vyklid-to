@@ -1,3 +1,4 @@
+import {testLabel} from './inquiry-kind.mjs';
 // Protected HTML and script are served by the Worker only after verifying Access identity.
 import {STAFF_LAYOUT_CSS,PRICING_LAYOUT_CSS} from "./staff-layout.mjs";
 export const STAFF_HTML=`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Zakázky | Zvládnem.to</title><style>
@@ -41,7 +42,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
    for(const tr of t.querySelectorAll('tbody tr'))Array.from(tr.cells).forEach((cell,i)=>{cell.setAttribute('role','cell');cell.setAttribute('data-label',headers[i]?.textContent||'');});
   }
  }
- const isTestRecord=row=>/(?:^|\s)(?:TEST|REG)(?:[\s–—:#-]|$)/i.test(String(row.name||'')+' '+String(row.note||''));
+ const isTestRecord=row=>row.is_test!=null?Boolean(row.is_test):${testLabel}.test(String(row.name||'')+' '+String(row.note||''));
  function recordFilter(rows,tab){
   const toolbar=el('div',undefined,root);toolbar.className='record-toolbar';
   const search=field(toolbar,'Hledat v seznamu','search');search.required=false;search.placeholder='Jméno, e-mail, PSČ…';search.setAttribute('autocomplete','off');
@@ -510,7 +511,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
     }
     if(tab==='jobs'){
      if(role==='admin'&&['new','offered'].includes(state)){
-      const select=selectField(controls,'Schválený partner',[['','Vyberte'],...partners.filter(p=>p.status==='approved'&&(p.contract_accepted_at||p.id==='TEST-mail-partner')&&isTestRecord(row)===isTestRecord({name:p.company_name})).map(p=>[p.id,p.company_name])],'');
+      const select=selectField(controls,'Schválený partner',[['','Vyberte'],...partners.filter(p=>p.status==='approved'&&(p.contract_accepted_at||p.id==='TEST-mail-partner')&&isTestRecord(row)===p.id.startsWith('TEST-')&&(isTestRecord(row)||!isTestRecord({name:p.company_name,note:p.id}))).map(p=>[p.id,p.company_name])],'');
       button(controls,'Nabídnout partnerovi',async()=>{if(!select.value)throw Error('Vyberte schváleného partnera.');if(!confirm('Nabídnout zakázku vybranému partnerovi?'))return;const out=await api('jobs/offer',{notify:true,id:row.id,revision:row.revision,partner_id:select.value});await show(active);if(out.sent===false)throw Error('Nabídka uložena, odeslání e-mailu se nepodařilo potvrdit.');});
      }
      if(role==='admin'&&state==='offered'&&offers.length){

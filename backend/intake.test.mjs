@@ -1115,3 +1115,90 @@ test('TEST ad spend: new opt-in only, attribution survives retries, commissions 
  db.sql.exec("UPDATE commission_invoices SET status='void'");assert.equal((await report()).fees,0);
  db.sql.exec("UPDATE inquiries SET note='TEST 42'");assert.equal((await report()).leads,0);
 });
+
+test('TEST ordinary prose: new opt-in through real-shaped offer, completion, one invoice and reports',async t=>{
+ const {portal}=await import('./portal.mjs'),{BEHAVIOR_POLICY,makeReport}=await import('./behavior.mjs');
+ const {adResults}=await import('./ad-results.mjs'),{leadDashboard}=await import('./lead-dashboard.mjs');
+ const db=database(),env={...environment(db),METRICS_ENABLED:'true',METRICS_DETAIL_ENABLED:'true'};
+ t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ const input=payload({name:'Klient',note:'test výtahu',email:'client@example.invalid',
+  analytics_consent:true,analytics_policy:BEHAVIOR_POLICY,analytics_mode:'live',ad_scope:'cost-v1',ad_channel:'sklik'});
+ const accepted=await worker.fetch(request(input),env);
+ assert.equal(accepted.status,201);
+ const {inquiry_id,test_inquiry}=await accepted.json();assert.equal(test_inquiry,false);
+ assert.equal((await worker.fetch(request(input),env)).status,200);
+ assert.equal(db.sql.prepare("SELECT total FROM daily_behavior_metrics WHERE event='generate_lead' AND mode='live'").get().total,1);
+ const admin={role:'admin',subject:'TEST-admin'},supplier={role:'partner',subject:'fixture',partner_id:'vendor'};
+ const call=(path,data,actor=admin)=>portal(new Request('https://preprod.example/api/portal/'+path,{
+  method:data?'POST':'GET',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},
+  body:data?JSON.stringify(data):undefined}),env,actor);
+ const {inquiries}=await (await call('inquiries')).json();
+ assert.equal(inquiries[0].is_test,0);assert.equal(inquiries[0].note,input.note);
+ const {summary}=await (await call('operations')).json();assert.deepEqual([summary.mail_pending_live,summary.mail_pending_test],[2,0]);
+ assert.equal((await leadDashboard(env,7,'all')).inquiries.total,1);
+ for(const [id,company] of [['vendor','Firma'],['TEST-P','Firma ze simulace']])
+  db.sql.prepare("INSERT INTO partners(id,company_name,email,status,contract_accepted_at) VALUES (?,?,?,'approved',CURRENT_TIMESTAMP)").run(id,company,id+'@example.invalid');
+ const created=await call('jobs/create',{id:inquiry_id,price_czk:10000,commission:'standard20',confirmed_total:10000});
+ assert.equal(created.status,201);const {id}=await created.json();
+ assert.equal((await (await call('jobs')).json()).jobs[0].is_test,0);
+ assert.equal((await call('jobs/offer',{id,partner_id:'TEST-P',revision:0})).status,409);
+ assert.equal((await call('jobs/offer',{id,partner_id:'vendor',revision:0})).status,200);
+ for(const step of ['accept','complete'])assert.equal((await call('jobs/'+step,{id},supplier)).status,200);
+ const confirm=()=>call('jobs/confirm',{id,customer_confirmation_verified:true,evidence:'TEST synthetic confirmation'});
+ assert.equal((await confirm()).status,200);assert.equal((await confirm()).status,409);
+ assert.equal(count(db,'commission_invoices'),1);
+ for(const actor of [admin,supplier])assert.deepEqual((await (await call('invoices',null,actor)).json()).invoices.map(x=>x.fee_czk),[2000]);
+ db.sql.exec("UPDATE inquiries SET created_at='2026-12-22 12:00:00';UPDATE partner_jobs SET created_at='2026-12-22 12:00:00';UPDATE job_events SET created_at='2026-12-22 12:00:00'");
+ const {business}=await makeReport(db,'2026-12-28');
+ assert.deepEqual([business.inquiries,business.jobs_created,business.jobs_completed,business.commission_recorded],[1,1,1,2000]);
+ const ad=await adResults(db,7,'2026-12-27','2026-12-30');
+ const row=ad.rows.find(x=>x.service==='clearance'&&x.channel==='sklik');
+ assert.deepEqual([ad.excluded,row.leads,row.done,row.fees,row.paid],[0,1,1,2000,0]);
+});
+
+test('TEST markers: historical records stay protected and a browser cannot whitelist a TEST or REG offer',async t=>{
+ const {classifyInquiry,testInquiry,noTest}=await import('./inquiry-kind.mjs');
+ const {portal}=await import('./portal.mjs');
+ const db=database(),env=environment(db);t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ const call=(path,data,actor={role:'admin',subject:'TEST-admin'})=>portal(new Request('https://preprod.example/api/portal/'+path,{
+  method:'POST',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},body:JSON.stringify(data)}),env,actor);
+ db.sql.exec("INSERT INTO partners(id,company_name,email,status,contract_accepted_at) VALUES ('vendor','Firma','vendor@example.invalid','approved',CURRENT_TIMESTAMP)");
+ const check=db.sql.prepare('SELECT '+noTest+' AS live FROM inquiries i WHERE id=?');
+ const base={name:'Klient',email:'client@example.invalid',note:'test výtahu'};
+ const markers=['TEST','TEST 01','TEST REG 52542815734 01','TEST PHOTO 123 02','RETEST 01','REG01','REG-02','TEST01','TEST-mail-partner','reg_02','[test]','Test: simulace','test 123','test nevolat','test only','test výtahu / TEST','test výtahu REG','Test poptávky','test objednávka','test odeslání','Test formuláře','test request','test booking'];
+ for(const [index,fields] of [...markers.map(note=>({note})),...markers.map(name=>({name})),
+   {email:'operator+test-voucher-a@example.invalid'},{email:'operator+retest-01@example.invalid'},{analytics_mode:'qa'}].entries()){
+  const data={...base,...fields,scope:{}};
+  classifyInquiry(data,fields.analytics_mode);assert.equal(testInquiry(data),true,JSON.stringify(fields));
+  const result=await worker.fetch(request(payload({...base,...fields,phone:'+420000000'+String(index).padStart(3,'0'),
+   scope:{test_context:'prose-v1'},test_context:'prose-v1',test_inquiry:false})),env);
+  assert.equal(result.status,201,JSON.stringify(fields));
+  const {inquiry_id,test_inquiry}=await result.json();assert.equal(test_inquiry,true);
+  assert.equal(check.get(inquiry_id).live,0,JSON.stringify(fields));
+  const {id}=await (await call('jobs/create',{id:inquiry_id,price_czk:10000,commission:'standard20',confirmed_total:10000})).json();
+  assert.ok(id);assert.equal((await call('jobs/offer',{id,partner_id:'vendor',revision:0})).status,409);
+  db.sql.exec('DELETE FROM intake_rate_limits');
+ }
+ assert.equal(count(db,'job_offers'),0);assert.equal(count(db,'commission_invoices'),0);
+ // A previously open offer must not let either actor bypass the current filter.
+ const {id}=db.sql.prepare("SELECT id FROM partner_jobs LIMIT 1").get();
+ db.sql.prepare("UPDATE partner_jobs SET status='offered',revision=1 WHERE id=?").run(id);
+ db.sql.prepare("INSERT INTO job_offers(job_id,partner_id) VALUES (?,'vendor')").run(id);
+ assert.equal((await call('jobs/accept',{id},{role:'partner',partner_id:'vendor',subject:'fixture'})).status,409);
+ assert.equal((await call('jobs/progress',{id,partner_id:'vendor',revision:1,action:'accept',evidence:'TEST fixture'})).status,409);
+ assert.equal(db.sql.prepare("SELECT status FROM partner_jobs WHERE id=?").get(id).status,'offered');
+ for(const note of ['Převoz regálu','Regály','Naložit REGÁL']){
+  const data={...base,note,scope:{}};classifyInquiry(data,'live');assert.equal(testInquiry(data),false,note);
+  const result=await worker.fetch(request(payload({...base,note})),env);
+  assert.equal(result.status,201);const {inquiry_id}=await result.json();
+  assert.equal(check.get(inquiry_id).live,1,note);
+ }
+ for(const note of ['Test nosnosti předem','Zajistíme test zařízení','test výtahu','Otázka na test před přesunem','test výtahu a převoz regálu']){
+  const data={...base,note,scope:{}};classifyInquiry(data,'live');assert.equal(testInquiry(data),false,note);
+  const legacy=crypto.randomUUID();
+  db.sql.prepare("INSERT INTO inquiries(id,request_key,service,postcode,scope_json,estimate_min_czk,estimate_max_czk,pricing_version,name,phone,timing,spam_state,note) VALUES (?,?,'flat','37901','{}',3000,5000,'fixture','Klient','000000000','specific','clear',?)").run(legacy,legacy,note);
+  assert.equal(check.get(legacy).live,0,note);
+  db.sql.prepare("UPDATE inquiries SET scope_json=? WHERE id=?").run(JSON.stringify(data.scope),legacy);
+  assert.equal(check.get(legacy).live,1,note);
+ }
+});

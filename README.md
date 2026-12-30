@@ -2,6 +2,10 @@
 
 ## Aktuální provoz k 30. 12. 2026
 
+Rozcestník předává ověřenou lokalitu a volby vybrané služby. Obecné vyklízení začíná bytem, výslovná volba jednoho kusu má přednost. Po sestavení spusť také `node tools/calculator-metrics-test.mjs` pro kontrolu souhlasu a prvního kroku bez odeslání poptávky.
+
+Testy označ vždy velkým TEST a používej vyhrazeného TEST partnera. Při nabídce i převzetí se ověřuje oddělení od ostrých zakázek. Pouze příjem nové poptávky rozlišuje běžný text jako „test výtahu“ od označení simulace. Starší nejednoznačné případy ověř ručně. Záznamy ani potvrzené provize se zpětně nepřepisují.
+
 [Zvládnem.to](https://zvladnem.to/) je rozcestník. Živé kalkulačky mají samostatné adresy [Vyklízení](https://vyklizeni.zvladnem.to/) a [Stěhování](https://stehovani.zvladnem.to/stehovani). Anglické verze jsou pod `/en/`. Web přijímá nezávazné poptávky z celé ČR se zaměřením na Prahu a jižní Čechy. Cenu, termín a možnost realizace potvrzujeme jednotlivě. Zákazník uzavírá smlouvu přímo s realizátorem.
 
 Ostrý Worker povoluje indexaci schválených stránek přes `backend/seo.mjs`. Každý ze tří hostů má vlastní `robots.txt` a `/sitemap.xml`. Skutečné zařazení do výsledků vyhledávání ověřujte zvlášť. Náhledy, interní stránky a API zachovávají `noindex`. GitHub Pages slouží jako historický vstup. Zákaznické odkazy přesměruje `hosting.js` na správnou hlavní nebo servisní doménu.

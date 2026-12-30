@@ -64,6 +64,9 @@ test('TEST partner approval requires a verified login, matching revision, a real
  const [p]=await list();assert.equal(p.contract_accepted_at,approval.contract_date);assert.equal(p.status,'approved');assert.equal(p.revision,2);
  const audit=sql.prepare('SELECT approved_by,approval_note FROM partner_logins WHERE partner_id=?').get(id);
  assert.equal(audit.approved_by,admin.subject);assert.equal(audit.approval_note,approval.evidence);
+ // A reserved TEST mailbox still blocks delivery after supplier approval.
+ assert.equal((await offer()).status,409);assert.equal(mails.length,1);
+ sql.exec("UPDATE inquiries SET email='fixture@example.invalid' WHERE id='TEST-p'");
  assert.equal((await (await offer()).json()).sent,true);assert.deepEqual(mails.at(-1).to,[contact.email]);
  assert.equal((await call('jobs/accept',{id:job},await session(cookie))).status,200);
 });
