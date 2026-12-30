@@ -156,3 +156,7 @@ Před nasazením výslovně schválit a ověřit aditivní D1 migraci `0106_pric
 
 ## 30. 12. 2026 – GA4 na zákaznickém webu
 Jan schválil GA4 pro zvladnem.to a obě kalkulačky. Stream G-17BKD2PP49, jen po nové volbě na jednotlivých hostech. Zachovat oddělení QA (?qa=1), TEST a interních stránek. Bez reklamních funkcí. Ověřit příjem v GA4 po nasazení a opakovat test souhlasů při změně měření.
+
+
+### 30. 12. 2026 – podrobnější GA4
+Jan chce rozšířit analytiku. Rozměry událostí service, source_group, site_language, page_kind, quote_mode. GA4 odděluje google_ads a sklik, TEST přes ga_test=1 má source_group=test a žádnou konverzi. Pro běžné QA dál používat qa=1 bez GA. Neodesílat hodnoty polí, texty chyb, adresy, fotky ani identifikátory. Sleduj calculator_edit_start, estimate_completed, inquiry_start, inquiry_edit_start, submit_attempt a generate_lead. Počítej průchody po relacích a službách. Interní data a GA4 nesčítat.

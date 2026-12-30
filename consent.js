@@ -93,6 +93,60 @@ function syncGoogle(){
  window['ga-disable-'+GA]=false;
 }
 function tag(){window.dataLayer.push(arguments);}
+// GA-only categories. Never forward arbitrary UTM, ad IDs or field contents.
+const sourceKey='zvladnem-ga-channel';
+export function gaChannel(url,base){
+ const params=new URL(url).searchParams;
+ const origin=(params.get('utm_source')||'').toLowerCase();
+ if(['gclid','gbraid','wbraid'].some(k=>params.has(k)))return 'google_ads';
+ if(params.has('sznclid')||origin==='sklik')return 'sklik';
+ if(base==='paid'&&['google','googleads','google_ads'].includes(origin))return 'google_ads';
+ if(base==='paid'&&['seznam','seznam.cz'].includes(origin))return 'sklik';
+ return base;
+}
+function gaSource(){
+ const source=gaChannel(location.href,currentSource());
+ try{
+  const prior=sessionStorage.getItem(sourceKey);
+  if(['google_ads','sklik'].includes(prior)&&['paid','direct'].includes(source)&&classifySource(location.href,document.referrer)==='direct')return prior;
+  sessionStorage.setItem(sourceKey,source);
+ }catch{}
+ return source;
+}
+function campaign(source){
+ const name=new URLSearchParams(location.search).get('utm_campaign');
+ const allowed=['stehovani_cb_trebon','vyklizeni_cb_trebon','stehovani_praha','vyklizeni_praha'];
+ if(source==='direct')return {};
+ const paid=['google_ads','sklik','paid'].includes(source);
+ return {campaign_source:source==='google_ads'?'google':source,campaign_medium:paid?'cpc':({google:'organic',seznam:'organic',bing:'organic',social:'social'})[source]||'referral',
+  ...(paid&&allowed.includes(name)?{campaign_name:name}:{})};
+}
+function gaContext(){
+ const type=pageService();
+ const page_kind=location.pathname.includes('/lokalni/')?'local':type==='hub'?'hub':document.querySelector('#moving,#kalkulace')?'calculator':'information';
+ const quote_mode=page_kind!=='calculator'?'none':document.querySelector('#manual-photo-mode')?.checked?'photo':'standard';
+ return {source_group:new URLSearchParams(location.search).get('ga_test')==='1'?'test':gaSource(),page_kind,quote_mode,site_language:document.documentElement.lang.startsWith('en')?'en':'cs'};
+}
+function observeSteps(){
+ const seen=new Set();
+ const record=name=>{
+  if(!loadChoice()?.analytics||seen.has(name))return;
+  seen.add(name);
+  measure(name,pageService());
+ };
+ document.addEventListener('input',e=>{
+  if(!e.isTrusted)return;
+  if(e.target.closest?.('#moving-live,#result')&&e.target.matches('input,textarea,select'))record('inquiry_edit_start');
+  else if(e.target.closest?.('#moving,#kalkulace')&&e.target.matches('input,select,textarea'))record('calculator_edit_start');
+ },true);
+ document.addEventListener('change',e=>{
+  if(e.target.id==='manual-photo-mode')record(e.target.checked?'photo_quote_selected':'standard_quote_restored');
+ },true);
+ document.addEventListener('invalid',e=>{
+  if(e.target.closest?.('#moving-live,#result'))record('inquiry_invalid');
+  else if(e.target.closest?.('#moving,#kalkulace'))record('calculator_invalid');
+ },true);
+}
 function measure(name,service){
  try{
   if(!publicPage()||!loadChoice()?.analytics||analyticsDimensions().analytics_mode!=='live')return;
@@ -108,16 +162,16 @@ function measure(name,service){
    tag('config',GA,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,
     cookie_domain:location.hostname,cookie_expires:MAX_AGE/1000,cookie_update:false,cookie_flags:'SameSite=Lax;Secure',
     page_location:location.origin+page,page_referrer:'',page_title:(test?'TEST | ':'')+'Zvládnem.to | '+pageService(),ignore_referrer:true,
-    ...(test?{debug_mode:true,campaign_source:'TEST',campaign_medium:'test'}:currentSource()==='direct'?{}:{campaign_source:currentSource(),campaign_medium:({paid:'cpc',google:'organic',seznam:'organic',bing:'organic',social:'social'})[currentSource()]||'referral'})});
+    ...(test?{debug_mode:true,campaign_source:'TEST',campaign_medium:'test'}:campaign(gaSource()))});
    const script=document.createElement('script');script.async=true;script.referrerPolicy='no-referrer';
    script.src='https://www.googletagmanager.com/gtag/js?id='+GA;
    document.head.append(script);started=true;
   }
-  if(!window['ga-disable-'+GA])tag('event',name,{send_to:GA,service,source_group:currentSource()});
+  if(!window['ga-disable-'+GA])tag('event',name,{send_to:GA,service,...gaContext()});
  }catch{/* Measurement must never disrupt the calculator. */}
 }
 export function confirmedLead(result,payload){
- if(result?.new_inquiry!==true||result.review_pending!==false||/\b(?:test|reg)\d*\b/i.test([payload.name,payload.note,payload.email].join(' ')))return;
+ if(new URLSearchParams(location.search).get('ga_test')==='1'||result?.new_inquiry!==true||result.review_pending!==false||/\b(?:test|reg)\d*\b/i.test([payload.name,payload.note,payload.email].join(' ')))return;
  measure('generate_lead',pageService());
 }
 function loadChoice(){try{
@@ -162,6 +216,7 @@ function pageService(){
  return 'clearance';
 }
 function observeBehavior(){
+ if(publicPage())observeSteps();
  // Static semantic targets only. Never record text, coordinates, form values or raw URLs.
  document.addEventListener('click',e=>{
   if(!detailed(active)||!loadChoice()?.analytics)return;
@@ -202,7 +257,7 @@ function init(){
  let prompt=null,pageCounted=false;
  function countPage(){if(!pageCounted&&analyticsConsent().analytics_consent){pageCounted=true;emitEvent('page_view',pageService());}}
  function apply(choice){
-  if(!choice.analytics)try{sessionStorage.removeItem('vyresime-source-v2');sessionStorage.removeItem('zvladnem-analytics-qa')}catch{}
+  if(!choice.analytics)try{sessionStorage.removeItem(sourceKey);sessionStorage.removeItem('vyresime-source-v2');sessionStorage.removeItem('zvladnem-analytics-qa')}catch{}
   if(!persistChoice(choice)){
    // Fail closed on storage errors. Nothing is transmitted without a currently readable grant.
    active=CONFIG;stopGoogle();if(prompt)prompt.remove();message.textContent=t('Volbu nelze uložit. Měření zůstává vypnuté.','The choice could not be saved. Measurement remains disabled.');return;
