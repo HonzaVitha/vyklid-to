@@ -17,7 +17,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
  const el=(tag,txt,parent)=>{const a=document.createElement(tag);if(txt!==undefined)a.textContent=String(txt);if(parent)parent.append(a);return a;};
  const feeInfo=net=>'Provize bez DPH '+money(net)+' · DPH 21 % '+money(net*21/100)+' · včetně DPH '+money(net*121/100);
  const money=n=>Number.isFinite(n)?n.toLocaleString('cs-CZ')+' Kč':'—';
- async function api(path,data){const r=await fetch('/api/portal/'+path,{cache:'no-store',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});if(!r.ok&&(path==='pricing'||path.startsWith('partners/'))&&r.status===400){const body=await r.json();throw Error(body.error||'Zkontrolujte zadané údaje.');}if(!r.ok)throw Error(r.status===401?'Přihlášení není platné.':r.status===409?'Stav se mezitím změnil. Obnovte seznam.':'Operace nebyla potvrzena ('+r.status+').');return r.json();}
+ async function api(path,data){const r=await fetch('/api/portal/'+path,{cache:'no-store',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});if(!r.ok&&(path==='ad-results'||path==='pricing'||path.startsWith('partners/'))&&r.status===400){const body=await r.json();throw Error(body.error||'Zkontrolujte zadané údaje.');}if(!r.ok)throw Error(r.status===401?'Přihlášení není platné.':r.status===409?'Stav se mezitím změnil. Obnovte seznam.':'Operace nebyla potvrzena ('+r.status+').');return r.json();}
  function button(parent,txt,fn){const b=el('button',txt,parent);b.type='button';b.addEventListener('click',async()=>{if(busy)return;busy=true;b.disabled=true;const picker=$('section-select');if(parent===nav&&picker)picker.disabled=true;try{await fn();if(parent!==nav)status.textContent='Operace potvrzena.';}catch(e){status.textContent=e.message;}finally{busy=false;b.disabled=false;if(parent===nav&&picker)picker.disabled=false;syncNavigation();}});return b;}
  function syncNavigation(){
   const selected=navTabs.find(([id])=>id===active),picker=$('section-select');
@@ -344,10 +344,64 @@ export const STAFF_JS=String.raw`(function browserApp(){
   if(!rows.some(x=>x.id==='TEST-mail-partner'))button(root,'Založit TEST partnera pro schránku provozovatele',async()=>{if(confirm('Založit TEST partnera výhradně pro testovací nabídky?')){await api('partners/save',{test:true});await show('partners')}});
   rows.forEach(editor);
  }
+ let adRange={days:7,end:''};
+ function adDashboard(data){
+  const platforms=[['google_ads','Google Ads'],['sklik','Sklik']],services=[['moving','Stěhování'],['clearance','Vyklízení']];
+  const names=Object.fromEntries([...platforms,...services,['unknown','Bez přiřazení'],['other','Ostatní zdroje']]);
+  const czk=v=>v==null?'—':v.toLocaleString('cs-CZ',{maximumFractionDigits:2})+' Kč';
+  const box=el('article',undefined,root);
+  el('h2','Reklama a provize',box);
+  const filters=el('div',undefined,box);filters.className='lead-filters';
+  const days=selectField(filters,'Období',[['1','1 den'],['7','7 dní'],['30','30 dní'],['90','90 dní']],String(data.days));
+  const end=field(filters,'Do dne včetně','date');end.value=data.end;end.max=data.today;end.min='2026-01-01';
+  button(filters,'Zobrazit',async()=>{if(!end.reportValidity())throw Error('Zkontrolujte datum.');adRange={days:Number(days.value),end:end.value};await show('ad-results')});
+  el('p',shortDay(data.start)+' – '+shortDay(data.end)+' · Praha. Rozhoduje den přijetí poptávky. Pozdější dokončení a úhrady se promítnou zpětně. Mimo přehled je '+data.excluded+' testovacích záznamů.',box);
+  el('p','Výsledek počítáme až po zadání všech denních nákladů kanálu a služby. Nulu zadejte jen za ověřený den bez útraty. Bez přiřazení zůstávají i starší poptávky a poptávky bez souhlasu.',box);
+  const rows=data.rows.map(r=>({...r,label:names[r.channel]+' · '+names[r.service],coverage:r.covered+'/'+data.days,spend:czk(r.spent),costLead:czk(r.cpl),costJob:czk(r.cpa),net:czk(r.balance),received:czk(r.cash),multiple:r.roas==null?'—':r.roas.toLocaleString('cs-CZ',{maximumFractionDigits:2})+'×',commission:czk(r.fees),revenue:czk(r.turnover),paidTotal:czk(r.paid)}));
+  const paid=rows.filter(r=>['google_ads','sklik'].includes(r.channel));
+  el('h3','Kolik stojí získání zákazníka',box);
+  dashboardTable(box,paid,[['label','Zdroj a služba'],['coverage','Dny s náklady'],['spend','Zadaná útrata'],['leads','Poptávky'],['costLead','Za poptávku'],['done','Dokončeno'],['costJob','Za dokončení']]);
+  el('h3','Zakázky a provize',box);
+  dashboardTable(box,rows.filter(r=>paid.includes(r)||r.leads),[['label','Zdroj a služba'],['leads','Poptávky'],['jobs','Zakázky'],['done','Dokončeno'],['revenue','Cena dokončených'],['commission','Provize bez DPH'],['paidTotal','Uhrazeno']]);
+  el('h3','Výsledek po odečtení reklamy',box);
+  el('p','Provize zahrnuje i návrhy vyúčtování za dokončené zakázky. Uhrazeno počítá pouze doložené platby. Další náklady firmy zde nejsou zahrnuté.',box);
+  dashboardTable(box,paid,[['label','Zdroj a služba'],['multiple','Provize / reklama'],['net','Provize − reklama'],['received','Uhrazeno − reklama']]);
+  const entry=el('article',undefined,root);el('h3','Skutečná denní útrata bez DPH',entry);
+  el('p','Zadejte součet všech kampaní dané služby za den v Kč. Nezadávejte dobití kreditu ani rozpočet. Uložením nahradíte dosavadní částku pro stejný den, zdroj a službu.',entry);
+  const fields=el('div',undefined,entry);fields.className='lead-filters';
+  const day=field(fields,'Den útraty','date');day.value=data.end;day.max=data.today;day.min=data.start;
+  const channel=selectField(fields,'Reklamní systém',platforms,'google_ads'),service=selectField(fields,'Služba reklamy',services,'moving'),amount=field(fields,'Útrata v Kč','number');
+  amount.min='0';amount.max='10000000';amount.step='0.01';
+  const persist=async rows=>{
+   if(rows.length<1||rows.length>90||rows.some(r=>r.day<data.start||r.day>data.end))throw Error('Vyberte 1 až 90 položek ve zobrazeném období.');
+   const matches=rows.filter(r=>data.costs.some(x=>x.day===r.day&&x.service===r.service&&x.channel===r.channel&&x.halere!==r.halere));
+   if(matches.length&&!confirm('Změnit již uložené částky? Počet změn '+matches.length+'.'))return;
+   await api('ad-results',{rows});await show('ad-results');
+  };
+  button(fields,'Uložit náklad',async()=>{
+   if(!day.reportValidity()||!amount.reportValidity())throw Error('Vyplňte den a útratu v Kč.');
+   await persist([{day:day.value,channel:channel.value,service:service.value,halere:Math.round(Number(amount.value)*100)}]);
+  });
+  const bulk=el('details',undefined,entry);el('summary','Hromadný import denních součtů',bulk);
+  el('p','Jeden řádek na den, systém a službu. Bez záhlaví. Oddělte středníkem nebo tabulátorem. Použijte google_ads nebo sklik a moving nebo clearance.',bulk);
+  const input=field(bulk,'Datum RRRR-MM-DD · systém · služba · Kč','textarea');input.rows=5;input.placeholder='RRRR-MM-DD;google_ads;moving;částka';
+  button(bulk,'Importovat náklady',async()=>{
+   if(!input.value.trim())throw Error('Vložte řádky s náklady.');
+   const rows=input.value.trim().split(/\r?\n/).map((line,i)=>{
+    const parts=line.split(/[;\t]/).map(s=>s.trim()),[day,channel,service,value]=parts;
+    if(parts.length!==4||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!platforms.some(v=>v[0]===channel)||!services.some(v=>v[0]===service)||!/^\d+(?:[.,]\d{1,2})?$/.test(value))throw Error('Zkontrolujte řádek '+(i+1));
+    return {day,channel,service,halere:Math.round(Number(value.replace(',','.'))*100)};
+   });await persist(rows);
+  });
+  el('h3','Uložené denní náklady',entry);
+  if(!data.costs.length)el('p','Za vybrané období nejsou doložené náklady.',entry);
+  else dashboardTable(entry,data.costs.map(r=>({date:shortDay(r.day),system:names[r.channel],service:names[r.service],sum:czk(r.halere/100)})),[['date','Den'],['system','Systém'],['service','Služba'],['sum','Kč bez DPH']]);
+ }
  async function show(tab){
   active=tab;root.replaceChildren();status.textContent='Načítám…';
-  const data=tab==='marketing/contacts'?await api('marketing/contacts/search',contactFilters):tab==='marketing/dashboard'?await api('marketing/dashboard?days='+dashboardFilters.days+'&service='+dashboardFilters.service):await api(tab);
-  if(tab==='pricing'){renderPricing(data);}
+  const data=tab==='ad-results'?await api('ad-results?days='+adRange.days+'&end='+adRange.end):tab==='marketing/contacts'?await api('marketing/contacts/search',contactFilters):tab==='marketing/dashboard'?await api('marketing/dashboard?days='+dashboardFilters.days+'&service='+dashboardFilters.service):await api(tab);
+  if(tab==='ad-results'){adDashboard(data);}
+  else if(tab==='pricing'){renderPricing(data);}
   else if(tab==='marketing/dashboard'){renderLeadDashboard(data);}
   else if(tab==='marketing/contacts'){await showContacts(data);}
   else if(tab==='marketing/campaigns'){showCampaigns(data);}
@@ -478,7 +532,7 @@ export const STAFF_JS=String.raw`(function browserApp(){
  async function start(){try{
   ({role}=await api('me'));$('title').textContent=role==='admin'?'Administrace':'Moje zakázky';
   if(role==='admin')partners=(await api('partners')).partners;
-  const tabs=role==='admin'?[['inquiries','Poptávky'],['review','Ke kontrole'],['jobs','Zakázky'],['partners','Partneři'],['invoices','Provize'],['operations','Provoz a měření'],['marketing/dashboard','Přehled leadů'],['marketing/contacts','E-mailové kontakty'],['marketing/campaigns','E-mailové kampaně'],['pricing','Ceník']]:[['jobs','Zakázky']];
+  const tabs=role==='admin'?[['inquiries','Poptávky'],['review','Ke kontrole'],['jobs','Zakázky'],['partners','Partneři'],['invoices','Provize'],['operations','Provoz a měření'],['ad-results','Reklama a provize'],['marketing/dashboard','Přehled leadů'],['marketing/contacts','E-mailové kontakty'],['marketing/campaigns','E-mailové kampaně'],['pricing','Ceník']]:[['jobs','Zakázky']];
   for(const [id,title] of tabs)button(nav,title,()=>show(id));
   const section=location.hash==='#leads'?'marketing/dashboard':location.hash.slice(1);
   await show(tabs.some(([id])=>id===section)?section:tabs[0][0]);

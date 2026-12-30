@@ -125,3 +125,6 @@ Jan schválil GA4 pro zvladnem.to a obě kalkulačky. Stream G-17BKD2PP49, jen p
 
 ### 30. 12. 2026 – podrobnější GA4
 Jan chce rozšířit analytiku. Rozměry událostí service, source_group, site_language, page_kind, quote_mode. GA4 odděluje google_ads a sklik, TEST přes ga_test=1 má source_group=test a žádnou konverzi. Pro běžné QA dál používat qa=1 bez GA. Neodesílat hodnoty polí, texty chyb, adresy, fotky ani identifikátory. Sleduj calculator_edit_start, estimate_completed, inquiry_start, inquiry_edit_start, submit_attempt a generate_lead. Počítej průchody po relacích a službách. Interní data a GA4 nesčítat.
+
+## 30. 12. 2026 – reklama a provize
+Jan schválil tabulku denních nákladů 0109 po privátním exportu a ověřené zkušební obnově. Pouze marker [cost-0109] s kontrolou hlavní větve. Přehled správce /staff#ad-results. Schválený nový souhlas váže kategorii kanálu na poptávku, bez osobních údajů v GA4. Náklady jsou skutečné denní součty v Kč bez DPH za kanál a službu, den podle Prahy. Bez úplných nákladů nezobrazovat návratnost. Nezaměnit kredit, rozpočet, návrh provize a úhradu. Žádné zpětné odhady zdroje.

@@ -1083,3 +1083,35 @@ test('TEST: isolated retention bounds the backlog by inquiry',async t=>{
  assert.deepEqual(await retainPhotos(db,'delete'),{mode:'delete',removed:20,ready:2,held:0});
  assert.equal(count(db,'inquiry_photos'),2);
 });
+
+test('TEST ad spend: new opt-in only, attribution survives retries, commissions and paid amounts stay separate',async t=>{
+ const {portal}=await import('./portal.mjs'),{pragueDay}=await import('./metrics.mjs');
+ const {BEHAVIOR_POLICY}=await import('./behavior.mjs'),{attribution}=await import('./ad-results.mjs');
+ const db=database(),env={...environment(db),METRICS_ENABLED:'true',METRICS_DETAIL_ENABLED:'true'};
+ t.after(()=>db.sql.close());t.mock.method(globalThis,'fetch',proof);
+ const x=payload({name:'Ukázka',email:'fiction@example.org',note:'',analytics_consent:true,analytics_policy:BEHAVIOR_POLICY,analytics_mode:'live',ad_scope:'cost-v1',ad_channel:'sklik'});
+ for(const variant of [{ad_scope:null},{analytics_consent:false},{analytics_policy:'old'},{analytics_mode:'qa'}])assert.equal(attribution(env,{...x,...variant},x),'{}');
+ assert.equal(attribution(env,x,{note:'REG01'}),'{}');
+ assert(!attribution(env,{...x,ad_channel:'secret@example.com'},x).includes('secret'));
+ const first=await worker.fetch(request(x),env);assert.equal(first.status,201);
+ const id=(await first.json()).inquiry_id;
+ assert.equal((await worker.fetch(request({...x,ad_channel:'google_ads'}),env)).status,200);
+ assert.equal(JSON.parse(db.sql.prepare('SELECT attribution_json FROM inquiries WHERE id=?').get(id).attribution_json).channel,'sklik');
+ const admin={role:'admin',subject:'admin'},partner={role:'partner',partner_id:'test'};
+ const day=pragueDay(),api=(rows,actor=admin,days=1)=>portal(new Request('https://preprod.example/api/portal/ad-results?days='+days,rows?{method:'POST',headers:{Origin:'https://preprod.example','Content-Type':'application/json'},body:JSON.stringify({rows})}:{}),env,actor);
+ const row={day,channel:'sklik',service:'clearance',halere:12345};
+ for(const body of [undefined,[row]])assert.equal((await api(body,partner)).status,403);
+ assert.equal((await api(null,null)).status,401);
+ for(const rows of [[row,row],[{...row,day:'2025-02-31'}],[{...row,halere:-2}],[{...row,service:'bad'}]])assert.equal((await api(rows)).status,400);
+ const report=async(days=1)=>{const a=await (await api(null,admin,days)).json();assert(!JSON.stringify(a).includes('fiction'));return a.rows.find(r=>r.service==='clearance'&&r.channel==='sklik')};
+ assert.equal((await report()).spent,null);
+ for(let i=0;i<2;i++)assert.equal((await api([row])).status,200);
+ assert.equal(count(db,'ad_spend'),1);assert.equal((await report(7)).cpl,null);
+ db.sql.exec("INSERT INTO partners(id,company_name,email) VALUES('p','Example','p@example.org')");
+ db.sql.prepare("INSERT INTO partner_jobs(id,inquiry_id,status,price_czk,fee_czk,partner_id) VALUES('j',?,'done',9000,1800,'p')").run(id);
+ db.sql.exec("INSERT INTO commission_invoices(id,job_id,partner_id,fee_czk) VALUES('c','j','p',1800)");
+ let r=await report();assert.deepEqual([r.leads,r.jobs,r.done,r.fees,r.paid,r.cpl,r.cpa,r.balance],[1,1,1,1800,0,123.45,123.45,1676.55]);
+ db.sql.exec("UPDATE commission_invoices SET status='paid'");assert.equal((await report()).cash,1676.55);
+ db.sql.exec("UPDATE commission_invoices SET status='void'");assert.equal((await report()).fees,0);
+ db.sql.exec("UPDATE inquiries SET note='TEST 42'");assert.equal((await report()).leads,0);
+});

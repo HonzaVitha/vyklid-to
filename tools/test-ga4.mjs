@@ -110,7 +110,7 @@ export async function verifyGA(local=false){
  const before=hits.length;
  await p.reload();await p.waitForTimeout(650);
  assert.equal(tags.length,1+others.length);assert.equal(hits.length,before);assert.equal((await cookies()).length,0);
- await p.goto(url+'?qa=1');await settings.click();await p.locator('dialog.privacy-dialog .privacy-accept').click();await p.waitForTimeout(500);
+ await p.goto(url+'?qa=1');await prompt.locator('.privacy-accept').click();await prompt.waitFor({state:'detached'});await p.waitForTimeout(500);
  assert.equal(tags.length,1+others.length);assert.equal((await cookies()).length,0);
  if(local){
   await ctx.clearCookies();
