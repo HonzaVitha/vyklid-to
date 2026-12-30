@@ -499,3 +499,35 @@ jobs:
           LIVE_CALCS_AUTH: live-calcs-291226
         run: node tools/live-calcs-deploy.mjs
 
+
+      - name: Submit the three verified public sitemaps to Seznam once
+        if: success() && contains(github.event.head_commit.message, '[seznam-301226]')
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {SEO_HOSTS,indexNowKeys} from './backend/seo.mjs';
+          const batches=[];
+          for(const host of SEO_HOSTS){
+            const base='https://'+host,key=indexNowKeys[host];
+            const get=async path=>{
+              const r=await fetch(base+path,{redirect:'error',signal:AbortSignal.timeout(15000)});
+              assert.equal(r.status,200);
+              return r.text();
+            };
+            assert.equal(await get('/'+key+'.txt'),key);
+            const xml=await get('/sitemap.xml');
+            const urlList=Array.from(xml.matchAll(/<loc>([^<]+)<\/loc>/g),m=>m[1]);
+            assert.equal(urlList.length,host==='zvladnem.to'?5:196);
+            assert.equal(new Set(urlList).size,urlList.length);
+            for(const url of urlList){
+              assert.ok(url.startsWith(base+'/'));
+              assert.match(url.slice(base.length),/^\/(?:en\/|en\/stehovani|en\/jak-to-funguje|lokality|jak-to-funguje|stehovani|lokalni\/(?:vyklizeni|stehovani)\/[a-z0-9-]+)?$/);
+            }
+            batches.push({host,key,urlList});
+          }
+          for(const batch of batches){
+            const r=await fetch('https://search.seznam.cz/indexnow',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify(batch),signal:AbortSignal.timeout(30000)});
+            console.log('Seznam IndexNow',batch.host,batch.urlList.length,'HTTP',r.status);
+            if(![200,202].includes(r.status))process.exitCode=1;
+          }
+          JS
