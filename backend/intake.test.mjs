@@ -742,7 +742,7 @@ test('TEST standard commission uses agreed total after a single voucher, without
 
 test('TEST partner profiles, scoped offer email, partner acceptance, completion and one commission',async t=>{
  const {portal}=await import('./portal.mjs');
- const db=database(),env={...environment(db),PORTALS_ENABLED:'true',INTAKE_GUARD_SECRET:'only-for-this-test-1234567890123456789'};
+ const db=database(),env={...environment(db),PORTALS_ENABLED:'true',INTAKE_PROTECTION:'guard',INTAKE_GUARD_SECRET:'only-for-this-test-1234567890123456789'};
  t.after(()=>db.sql.close());
  const admin={role:'admin',subject:'TEST-admin'},partner={role:'partner',subject:'TEST-partner',partner_id:'TEST-mail-partner'};
  const post=(path,data)=>new Request('https://zvladnem.to/api/'+path,{method:'POST',headers:{Origin:'https://zvladnem.to','Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -797,6 +797,17 @@ test('TEST partner profiles, scoped offer email, partner acceptance, completion 
  const second=(await auth('login',next)).headers.get('Set-Cookie').split(';')[0];
  assert.equal((await auth('logout',{},second)).status,200);
  assert.equal((await go('jobs',second)).status,401);
+ await send(async()=>{assert.equal((await call('partners/invite',{id:pid})).status,200)});
+ const otherKey=mail[2].text.match(/pozvanka=([a-f0-9]{64})/)[1];
+ const other={email:p.email,proof:'d'.repeat(64)};
+ assert.equal((await auth('set',{...other,token:otherKey})).status,200);
+ const otherCookie=(await auth('login',other)).headers.get('Set-Cookie').split(';')[0];
+ assert.equal((await go('jobs',otherCookie)).status,401);
+ assert.equal((await call('partners/approve',{id:pid,evidence:'TEST acceptance'})).status,200);
+ assert.equal((await (await go('jobs',otherCookie)).json()).jobs.length,0);
+ assert.equal((await go('jobs/complete',otherCookie,{id:job})).status,409);
+ db.sql.prepare("UPDATE partners SET status='suspended' WHERE id=?").run(pid);
+ assert.equal((await go('jobs',otherCookie)).status,401);
  const confirm=()=>call('jobs/confirm',{id:job,customer_confirmation_verified:true,evidence:'TEST customer verified'});
  assert.equal((await confirm()).status,200);assert.equal((await confirm()).status,409);
  assert.equal(db.sql.prepare('SELECT fee_czk FROM commission_invoices WHERE job_id=?').get(job).fee_czk,1800);
