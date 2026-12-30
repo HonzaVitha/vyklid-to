@@ -45,11 +45,11 @@ export function initDiscount({moving,form,live,send}){
  }
  const actions=node('div','',{class:'voucher-actions'});actions.append(submit,close);
  f.append(emailLabel,hp,privacyLabel,consentLabel,conditions,actions,status);dialog.append(top,desc,f);document.body.append(dialog);
- let source='popup',sessionPromise=null,shown=false,requested=false,busy=false;
+ let source='calculator',sessionPromise=null,requested=false,busy=false;
  const loadSession=()=>{sessionPromise=post('/api/inquiry-session',{}).then(s=>({token:s.token,at:Date.now()})).catch(()=>null);return sessionPromise;};
  function open(reason){
   if(dialog.open||document.querySelector('.privacy-dialog[open]'))return;
-  source=reason;shown=true;if(emailField.value&&!email.value)email.value=emailField.value;status.textContent='';dialog.showModal();fit();dialog.scrollTop=0;
+  source=reason;if(emailField.value&&!email.value)email.value=emailField.value;status.textContent='';dialog.showModal();fit();dialog.scrollTop=0;
   loadSession();
  }
  const fit=()=>{if(dialog.open)dialog.style.setProperty('--voucher-height',(window.visualViewport?.height||innerHeight)+'px')};
@@ -74,7 +74,7 @@ export function initDiscount({moving,form,live,send}){
  const fromMail=location.hash.match(/^#voucher=(ZV-[0-9a-f]{32}-[0-9a-f]{32})$/i);
  if(fromMail){
   code.value=fromMail[1];history.replaceState(null,'',location.pathname+location.search);
-  shown=true;
+
   const panel=node('section','',{class:'voucher-confirm'});
   panel.append(node('h3',tr('Váš poukaz na 10 %','Your 10% voucher')));
   const [confirmLabel,confirmMarketing]=checkbox(tr('Potvrzuji, že chci obchodní sdělení, pokud jsem si je vyžádal/a.','I confirm marketing emails if I requested them.'));
@@ -83,17 +83,6 @@ export function initDiscount({moving,form,live,send}){
   confirm.addEventListener('click',()=>action('/api/voucher/confirm'));revoke.addEventListener('click',()=>action('/api/voucher/revoke'));
   panel.append(confirmLabel,confirm,revoke,notice);button.after(panel);
  }
- // No analytics identifiers, persistent marketing cookies or exit-tracking.
- const started=Date.now();const tick=setInterval(()=>{
-  if(shown||Date.now()-started>90000){clearInterval(tick);return;}
-  if(Date.now()-started>=15000&&document.visibilityState==='visible'&&!document.querySelector('dialog[open],.privacy-prompt')&&!form.contains(document.activeElement)&&!(moving?!live.hidden:form.style.display==='block'))open('popup');
- },1000);
- const monitor=new AbortController();
- const cancelPrompt=e=>{
-  if(e.target.closest?.('.privacy-prompt'))return;
-  clearInterval(tick);monitor.abort();
- };
- for(const action of ['pointerdown','keydown','input','focusin'])document.addEventListener(action,cancelPrompt,{capture:true,signal:monitor.signal});
- if(document.activeElement?.matches('input,textarea,select'))cancelPrompt();
+ // Only an explicit click may interrupt the form.
  return code;
 }
