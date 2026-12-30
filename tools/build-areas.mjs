@@ -19,6 +19,9 @@ function page(title,desc,body,data){
  return localPage('<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,follow"><title>'+title+' | Zvládnem.to</title><meta name="description" content="'+desc+'"><style>'+style+'</style><script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org',...data})+'</script></head><body><nav>'+link('https://zvladnem.to/','Zvládnem.to')+link(hub,'Všechny lokality')+link('https://magazin.calverdeneditorial.com/','Život prakticky')+'</nav><main>'+body+'</main><footer>'+promise+' Dostupnost, cenu a termín potvrdíme individuálně. Službu zprostředkovává Jan Vitha, IČO 88542190. '+link('https://zvladnem.to/jak-to-funguje','Jak to funguje a kontakt')+' · '+link('https://zvladnem.to/privacy.html','Soukromí')+'</footer></body></html>');
 }
 export async function buildAreas(out){
+ // Central Bohemia: ČSÚ, 1 Jan 2026, status město/statutární město, population > 5000.
+ // https://csu.gov.cz/stc/pocet-obyvatel-v-obcich-stredoceskeho-kraje-k-1-1-2026
+ // Street examples use the pinned RÚIAN 2026-11-30 address index.
  const groups=[...new Set(areas.map(a=>a.group))];
  let html='<h1>Stěhování a vyklízení podle lokality</h1><p>Vyberte město nebo městskou část a službu. Najdete doporučení k příjezdu i kalkulaci bez zadání kontaktu.</p><label class="place-filter" hidden>Najít město nebo čtvrť<input type="search" id="find-place" placeholder="Např. Třeboň, Praha 2 nebo Libeň"></label><output id="place-count" aria-live="polite"></output><script defer src="/assets/local-search.js"></script><div id="jump-groups">'+groups.map((g,i)=>link('#g'+i,g)).join('')+'</div>';
  for(const [i,g] of groups.entries()){
@@ -32,7 +35,9 @@ export async function buildAreas(out){
     const map='https://mapy.com/cs/zakladni?q='+encodeURIComponent(a.name+(prg?'':', '+a.group));
     const guide=move?'<h2>Jak odhadnout čas na obou adresách</h2><p>Pro nakládku i vykládku si poznamenejte patro, rozměry výtahu a délku cesty od auta. Při deseti cestách s krabicemi znamená dalších 25 metrů od vchodu asi půl kilometru chůze tam a zpět.</p><p>Přidejte počet krabic, největší kus a čas převzetí klíčů. Pokud odvážíte jen část vybavení, označte nábytek, který zůstává.</p>':'<h2>Co se odváží a co zůstává?</h2><p>Projděte byt, sklep i půdu. Označte věci pro rodinu a k dalšímu použití. U zbytku sepište velké kusy a počet pytlů. Pokud má skříň 2 × 1 × 0,6 m, vcelku zabere přibližně 1,2 m³. Uveďte, jestli ji lze rozebrat.</p><p>Spotřebiče a suť uveďte zvlášť. Předem si potvrďte, zda nabídka zahrnuje snesení, dopravu i předání odpadu.</p>';
     const help=prg?link('https://parking.praha.eu/cs/mapa/','Ověřit parkovací úsek v Praze')+(!move?' · '+link('https://odpady.mojepraha.eu/vok','Kontejnery pro domácnosti')+' (ne pro firemní odvoz)':''):'';
-    const [near,examples]=facts[a.id];
+    const [near,examples]=a.streets
+     ? [areas.filter(b=>b.group===a.group&&b.id!==a.id).map(b=>b.id),a.streets.map(street=>[street,a.name,a.zip])]
+     : facts[a.id];
     const related=near.map(id=>byId.get(id)).sort(sort);
     const label=prg?'Související části Prahy':'Další města v okrese';
     const links='<div class="near"><h2>'+label+'</h2>'+related.map(b=>link(url(k,b),b.name)).join('')+'</div>';
@@ -43,18 +48,18 @@ export async function buildAreas(out){
     const streetHelp=move?'U obou domů si na mapě najděte příjezd ke vchodu. Při domluvě s řidičem přidejte číslo domu a upřesněte, z které strany se nakládá.':'Na mapě si označte místo pro přistavení auta. U sklepa či dvora ověřte, zda se k němu vjíždí ze stejné ulice jako k hlavnímu vchodu.';
     const place='<section><h2>'+(move?'Příjezd ke stěhování':'Kudy odvézt vybavení')+' – '+names(a)+'</h2><p>'+streetHelp+'</p>'+streetRows+'<small>Vybrané adresní oblasti podle ČÚZK, RÚIAN 11/2026. PSČ se může v jedné ulici lišit podle čísla domu.</small></section>';
     const crumbs={'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[['Zvládnem.to','https://zvladnem.to/'],['Lokality',hub],[title,url(k,a)]].map(([name,item],i)=>({'@type':'ListItem',position:i+1,name,item}))};
-    const body='<small>'+a.group+'</small><h1>'+title+'</h1><p>'+a.tip+'</p><p>'+link(map,'Mapa pro plánování příjezdu – '+a.name)+(help?' · '+help:'')+'</p><p class="cta">'+link(calc,'Spočítat cenu '+s.toLowerCase())+'</p>'+localModel(move)+'<img class="local-photo" src="/assets/'+(move?'hero':'clear')+'.webp" width="640" height="250" alt="" loading="lazy"><section>'+guide+'<p>'+adviceFor(a,move,examples)+'</p></section>'+place+links+'<script type="application/ld+json">'+JSON.stringify(crumbs)+'</script><p>'+link(mag+article+'.html','Život prakticky – '+(prg?'parkování a odvoz věcí v Praze':move?'příprava na stěhování':'co s vybavením bytu'))+'</p><p>'+link(url(other,a),services[other]+' – '+a.name)+' · '+link(hub+'#g'+i,'Další lokality')+'</p>';
+    const body='<small>'+(a.streets?'Středočeský kraj · ':'')+a.group+'</small><h1>'+title+'</h1><p>'+(!move&&a.clearTip?a.clearTip:a.tip)+'</p><p>'+link(map,'Mapa pro plánování příjezdu – '+a.name)+(help?' · '+help:'')+'</p><p class="cta">'+link(calc,'Spočítat cenu '+s.toLowerCase())+'</p>'+localModel(move)+'<img class="local-photo" src="/assets/'+(move?'hero':'clear')+'.webp" width="640" height="250" alt="" loading="lazy"><section>'+guide+'<p>'+adviceFor(a,move,examples)+'</p></section>'+place+links+'<script type="application/ld+json">'+JSON.stringify(crumbs)+'</script><p>'+link(mag+article+'.html','Život prakticky – '+(prg?'parkování a odvoz věcí v Praze':move?'příprava na stěhování':'co s vybavením bytu'))+'</p><p>'+link(url(other,a),services[other]+' – '+a.name)+' · '+link(hub+'#g'+i,'Další lokality')+'</p>';
     await writeFile(new URL(path(k,a).slice(1)+'.html',out),page(title,title+'. '+(move?'Odhad podle místností, pater a trasy. ':'Odhad podle vybavení a přístupu. ')+'Příjezd a PSČ pro '+examples.slice(0,2).map(x=>x[0]).join(', ')+'.',body,{'@type':'Service',name:title,url:url(k,a),serviceType:s,areaServed:{'@type':prg?(a.group.includes('• čtvrti')||a.group.includes('místní názvy')?'Place':'AdministrativeArea'):'City',name:a.name}}));
    }
   }
   html+='</section>';
  }
- await writeFile(new URL('lokality.html',out),page('Lokality pro stěhování a vyklízení','Přehled 56 měst jižních Čech a 57 městských částí Prahy včetně čtvrtí a místních názvů. Vyberte lokalitu, ověřte přístup k domu a zjistěte orientační cenu.',html,{'@type':'CollectionPage',name:'Lokality služeb',url:hub}));
+ await writeFile(new URL('lokality.html',out),page('Lokality pro stěhování a vyklízení','Stěhování a vyklízení v Praze, jižních Čechách a 44 městech Středočeského kraje. Vyberte lokalitu, ověřte přístup k domu a zjistěte orientační cenu.',html,{'@type':'CollectionPage',name:'Lokality služeb',url:hub}));
  for(const file of ['home.html','index.html','stehovani.html','jak-to-funguje.html']){
   const dest=new URL(file,out),source=await readFile(dest,'utf8');
-  const top=['ceske-budejovice','trebon','tabor','praha-1','praha-2','praha-vinohrady','praha-liben'].map(x=>byId.get(x));
-  const cross=file==='index.html'||file==='stehovani.html'?'<section class="guide"><h2>Praha a jižní Čechy</h2>'+top.map(x=>link(url(file==='index.html'?'vyklizeni':'stehovani',x),x.name)).join(' · ')+'</section>':'';
-  const extra=cross+'<p style="max-width:70ch;margin:1.5rem auto;padding:0 1rem;line-height:1.6">'+promise+' Dostupnost a termín potvrdíme individuálně. '+link(hub,'Města jižních Čech a městské části Prahy')+'</p>';
+  const top=['ceske-budejovice','trebon','tabor','praha-1','praha-2','praha-vinohrady','praha-liben','kladno','mlada-boleslav','kolin','pribram'].map(x=>byId.get(x));
+  const cross=file==='index.html'||file==='stehovani.html'?'<section class="guide"><h2>Praha, jižní a střední Čechy</h2>'+top.map(x=>link(url(file==='index.html'?'vyklizeni':'stehovani',x),x.name)).join(' · ')+'</section>':'';
+  const extra=cross+'<p style="max-width:70ch;margin:1.5rem auto;padding:0 1rem;line-height:1.6">'+promise+' Dostupnost a termín potvrdíme individuálně. '+link(hub,'Praha, Jihočeský a Středočeský kraj')+'</p>';
   await writeFile(dest,source.replace('</main>',extra+'</main>'));
  }
 }

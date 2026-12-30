@@ -40,7 +40,7 @@ export async function compact(out){
     let idx=0;
     html=html.replace(/<p class="price-range">/g,()=>'<p>'+descriptions[+m][idx++]+'</p><p class="price-range">')
      .replace('<section class="info-panel"',guide(services[+m],m?'Co se bude stěhovat?':'Co potřebujete vyklidit?')+'<section class="info-panel"')
-     .replace('</head>','<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org','@type':'Service',name:title,serviceType:m?'Stěhování':'Vyklízení',areaServed:['Praha','Jihočeský kraj'],url:m?'https://stehovani.zvladnem.to/stehovani':'https://vyklizeni.zvladnem.to/'})+'</script></head>');
+     .replace('</head>','<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org','@type':'Service',name:title,serviceType:m?'Stěhování':'Vyklízení',areaServed:['Praha','Jihočeský kraj','Středočeský kraj'],url:m?'https://stehovani.zvladnem.to/stehovani':'https://vyklizeni.zvladnem.to/'})+'</script></head>');
    }
   }
   await writeFile(file,html);

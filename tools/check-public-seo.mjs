@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {publicSEO,seoAssetResponse,sitemapUrls,SEO_HOSTS} from '../backend/seo.mjs';
 import areas from '../backend/areas.json' with {type:'json'};
 assert.equal(areas.filter(x=>x.id.startsWith('praha-')).length,138);
-assert.equal(new Set(areas.map(x=>x.tip)).size,194);
+assert.equal(new Set(areas.map(x=>x.tip)).size,238);
 globalThis.SEO_PRODUCTION=true;
 const env=publicSEO({INQUIRIES_ENABLED:'true',PORTALS_ENABLED:'true'});
 const seen=new Set(),hub=readFileSync('backend/public/lokality.html','utf8');
@@ -22,8 +22,8 @@ for(const host of SEO_HOSTS)for(const addr of sitemapUrls(host,env)){
  }
  seen.add(addr);
 }
-assert.equal(seen.size,397);
-console.log('Verified 397 public canonical URLs and 388 regional service links');
+assert.equal(seen.size,485);
+console.log('Verified 485 public canonical URLs and 476 regional service links');
 
 // The deployment must serve exact generated calculator pages without relying on
 // stale canonical-path HTML in the static asset manifest or CDN.
@@ -54,6 +54,22 @@ for(const addr of seen){
  assert.ok(html.includes('class="street"')&&html.includes('class="near"'));
  for(const [,link] of html.matchAll(/href="(https:\/\/[^"]+\.zvladnem\.to\/lokalni\/[^"]+)"/g))assert.ok(seen.has(link),link);
 }
-assert.equal(titles.size,388);
+assert.equal(titles.size,476);
 for(const id of ['praha-vinohrady','praha-liben','praha-bubenec',...Array.from({length:22},(_,i)=>'praha-'+(i+1))])assert.ok(areas.some(a=>a.id===id));
-console.log('Verified 388 distinct titles, meta descriptions, breadcrumb URLs and cross-links');
+console.log('Verified 476 distinct titles, meta descriptions, breadcrumb URLs and cross-links');
+
+const central=areas.filter(a=>a.streets);
+assert.equal(central.length,44);
+assert.equal(new Set(central.map(a=>a.code)).size,44);
+assert.equal(new Set(central.map(a=>a.group)).size,12);
+assert.equal(new Set(central.map(a=>a.clearTip)).size,44);
+for(const a of central){
+ assert.ok(a.population>5000&&a.streets.length===4&&/^\d{5}$/.test(a.zip),a.id);
+ for(const service of ['vyklizeni','stehovani']){
+  const path='/lokalni/'+service+'/'+a.id;
+  assert.ok(seen.has('https://'+service+'.zvladnem.to'+path));
+  const html=readFileSync('backend/public'+path+'.html','utf8');
+  assert.ok(html.includes(service==='stehovani'?a.tip:a.clearTip));
+  assert.ok(a.streets.every(street=>html.includes('>'+street+'</a>')));
+ }
+}
